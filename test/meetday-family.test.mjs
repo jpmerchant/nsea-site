@@ -137,6 +137,26 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   assert.deepEqual(list.json.links.map((l) => [l.label, l.inMeet, l.swimmers]), [['Fishman', 1, ['Coral Fishman']]]);
   assert.deepEqual(list.json.swimmers.map((s) => [s.name, s.families.map((f) => [f.family, f.hasLink])]), [['Fishman, Coral', [['Fishman', true]]], ['Lane, Penny', [['Lane', false]]], ['Reef, Rocco', []]]);
 
+  // Unmatched swimmer (nickname on the roster, no USA ID in the meet file): named, with same-last-name guesses first; matching fixes it
+  env.db.exec(`INSERT INTO roster_swimmer VALUES ('BBBBBBBBBBBBB3', 'Rocky Reef', 'active', 'Senior'), ('BBBBBBBBBBBBB4', 'Sandy Shore', 'alumni', 'Alumni');
+    INSERT INTO roster_family (email, family_name) VALUES ('reef@x.org', 'Reef'), ('shore@x.org', 'Shore');
+    INSERT INTO family_swimmer (email, usa_id, source) VALUES ('reef@x.org', 'BBBBBBBBBBBBB3', 'captyn'), ('shore@x.org', 'BBBBBBBBBBBBB4', 'captyn');`);
+  const un = await admin('GET', '/meetday/families', {}, '?meet=fam-meet');
+  const rocco = un.json.swimmers.find((s) => s.name === 'Reef, Rocco');
+  assert.deepEqual(rocco.families, []);
+  assert.deepEqual(rocco.suggest, ['BBBBBBBBBBBBB3']);
+  assert.deepEqual(un.json.rosterChoices.map((c) => c.name), ['Rocky Reef', 'Sandy Shore'], 'swimmers already in the meet are not offered; active before alumni');
+  assert.equal((await admin('POST', '/meetday/family-match', { meet: 'fam-meet', swimmerId: 3, usaId: 'AAAAAAAAAAAAA1' })).status, 409, 'Coral is already in the meet');
+  assert.equal((await admin('POST', '/meetday/family-match', { meet: 'fam-meet', swimmerId: 3, usaId: 'ZZZZZZZZZZZZZ9' })).status, 404);
+  const mt = await admin('POST', '/meetday/family-match', { meet: 'fam-meet', swimmerId: 3, usaId: 'bbbbbbbbbbbbb3' });
+  assert.equal(mt.status, 200); assert.equal(mt.json.name, 'Rocky Reef');
+  const fixed = await admin('GET', '/meetday/families', {}, '?meet=fam-meet');
+  assert.deepEqual(fixed.json.swimmers.find((s) => s.name === 'Reef, Rocco').families.map((f) => f.family), ['Reef']);
+  assert.deepEqual(fixed.json.rosterChoices, [], 'nothing left to match');
+  // Reloading a meet file without that ID keeps the hand match
+  assert.equal((await admin('POST', '/meetday/meet', { pkg: P, replace: true })).status, 200);
+  assert.deepEqual((await admin('GET', '/meetday/families', {}, '?meet=fam-meet')).json.swimmers.find((s) => s.name === 'Reef, Rocco').families.map((f) => f.family), ['Reef']);
+
   // Feedback
   assert.equal((await fam('POST', '/feedback', { body: { meet: 'fam-meet', page: 'today', text: 'Loved the heat times' } })).status, 200);
   assert.deepEqual((await admin('GET', '/meetday/families', {}, '?meet=fam-meet')).json.feedback.map((f) => [f.family, f.text]), [['Fishman', 'Loved the heat times']]);

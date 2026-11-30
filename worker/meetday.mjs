@@ -34,10 +34,16 @@ export async function handleMeetdayAdmin(env, me, method, path, body, audit, url
   if (method === 'POST' && path === '/meetday/meet') {
     const pkg = body.pkg;
     if (!pkg || pkg.format !== 'nsea-meetday/1' || !ID.test(String(pkg.id || ''))) return fail(400, 'That is not a Meet Day package.');
+    const ex = await env.DB.prepare(`SELECT id, pkg FROM meetday_meet WHERE id = ?`).bind(pkg.id).first();
+    if (ex && !owner && !body.replace) return fail(409, 'This meet is already loaded.');
+    // Keep USA Swimming IDs a coach matched by hand (Families card) when a meet file without them replaces this one.
+    if (ex) {
+      const old = new Map((JSON.parse(ex.pkg).swimmers || []).filter((s) => s.usaId).map((s) => [`${s.id}|${s.name}`, s.usaId]));
+      const used = new Set((pkg.swimmers || []).map((s) => s.usaId).filter(Boolean));
+      for (const s of pkg.swimmers || []) { const u = old.get(`${s.id}|${s.name}`); if (!s.usaId && u && !used.has(u)) { s.usaId = u; used.add(u); } }
+    }
     const text = JSON.stringify(pkg);
     if (text.length > MAX_PKG) return fail(400, 'That meet package is too large.');
-    const ex = await env.DB.prepare(`SELECT id FROM meetday_meet WHERE id = ?`).bind(pkg.id).first();
-    if (ex && !owner && !body.replace) return fail(409, 'This meet is already loaded.');
     await env.DB.prepare(`INSERT INTO meetday_meet (id, name, start_date, end_date, pkg, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, datetime('now'), ?)
         ON CONFLICT(id) DO UPDATE SET name = excluded.name, start_date = excluded.start_date, end_date = excluded.end_date, pkg = excluded.pkg, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
       .bind(pkg.id, clean(pkg.name, 120), clean(pkg.start, 10), clean(pkg.end, 10), text, me.email).run();
