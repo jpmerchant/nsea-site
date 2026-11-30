@@ -39,6 +39,7 @@ async function meetState(env, id) {
   return st;
 }
 export const _clearFamilyCache = () => cache.clear();
+const lastName = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0];
 
 async function linkOf(env, req, url) {
   const k = String(req.headers.get('x-family-key') || url.searchParams.get('k') || '');
@@ -140,11 +141,28 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     }
     const swimmers = st ? st.pkg.swimmers.map((s) => {
       const fams = [...new Map(roster.filter((x) => findSwimmers({ swimmers: [s] }, [x]).size).map((x) => [x.email.toLowerCase(), { email: x.email, family: x.family_name || x.email, hasLink: links.some((l) => !l.revoked_at && l.email.toLowerCase() === x.email.toLowerCase()) }])).values()];
-      return { id: s.id, name: s.name, families: fams };
+      return { id: s.id, name: s.name, usaId: s.usaId || null, families: fams };
     }).sort((a, b) => a.name.localeCompare(b.name)) : [];
+    // For swimmers with no roster family: roster swimmers who do have a family and aren't already matched in this meet,
+    // best guesses (same last name) first, so a coach can match them by hand (POST /meetday/family-match).
+    const unmatched = swimmers.filter((s) => !s.families.length);
+    let rosterChoices = [];
+    if (unmatched.length) {
+      const taken = new Set(st.pkg.swimmers.map((s) => s.usaId).filter(Boolean));
+      const seen = new Map();
+      for (const x of roster) if (!taken.has(x.usa_id) && !seen.has(x.usa_id)) seen.set(x.usa_id, x);
+      const status = new Map((await env.DB.prepare(`SELECT usa_id, status FROM roster_swimmer`).all()).results.map((r) => [r.usa_id, r.status]));
+      const rank = { active: 0, alumni: 1 };
+      rosterChoices = [...seen.values()].map((x) => ({ usaId: x.usa_id, name: x.name, status: status.get(x.usa_id) || '' }))
+        .sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || lastName(a.name).localeCompare(lastName(b.name)) || a.name.localeCompare(b.name));
+      for (const s of unmatched) {
+        const last = s.name.split(',')[0].trim().toLowerCase();
+        s.suggest = rosterChoices.filter((c) => c.name.toLowerCase().endsWith(' ' + last)).map((c) => c.usaId);
+      }
+    }
     const fb = (await env.DB.prepare(`SELECT f.id, f.meet_id AS meet, f.page, f.text, f.created_at AS at, coalesce(l.label, r.family_name, l.email) AS family
         FROM meetday_feedback f JOIN meetday_family_link l ON l.id = f.link_id LEFT JOIN roster_family r ON r.email = l.email ORDER BY f.id DESC LIMIT 100`).all()).results;
-    return json({ links: out, swimmers, feedback: fb, on: st ? st.on : false, infoText: st ? infoText(familyInfo(st.pkg, st.ops, { fallback: true })) : '', infoSaved: st ? familyInfo(st.pkg, st.ops).length > 0 : false });
+    return json({ links: out, swimmers, rosterChoices, feedback: fb, on: st ? st.on : false, infoText: st ? infoText(familyInfo(st.pkg, st.ops, { fallback: true })) : '', infoSaved: st ? familyInfo(st.pkg, st.ops).length > 0 : false });
   }
   if (method === 'POST' && path === '/meetday/family-link') {
     const email = String(body.email || '').toLowerCase().trim();
@@ -155,6 +173,26 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     await env.DB.prepare(`INSERT INTO meetday_family_link (token, email, label, created_by) VALUES (?, ?, ?, ?)`).bind(token, fam.email, label, me.email).run();
     await audit('meetday', 'family link', label);
     return json({ ok: true, url: `${url.origin}/meetday/#k=${token}` });
+  }
+  // Match a meet swimmer to a roster swimmer by hand (e.g. "Annelise" in the entry file, "AJ" in Captyn, and a meet file
+  // built without USA Swimming IDs): writes that roster swimmer's USA ID into the meet file, so families and links follow.
+  if (method === 'POST' && path === '/meetday/family-match') {
+    const meet = String(body.meet || ''), sid = +body.swimmerId, usaId = String(body.usaId || '').toUpperCase().trim();
+    if (!MEET.test(meet) || !Number.isInteger(sid) || !/^[0-9A-Z*]{6,20}$/.test(usaId)) return fail(400, 'Bad match');
+    const row = await env.DB.prepare(`SELECT pkg FROM meetday_meet WHERE id = ?`).bind(meet).first();
+    if (!row) return fail(404, 'Meet not found');
+    const r = await env.DB.prepare(`SELECT s.name FROM roster_swimmer s WHERE s.usa_id = ? AND EXISTS (SELECT 1 FROM family_swimmer f WHERE f.usa_id = s.usa_id)`).bind(usaId).first();
+    if (!r) return fail(404, 'That swimmer has no family on the roster.');
+    const pkg = JSON.parse(row.pkg);
+    const sw = (pkg.swimmers || []).find((s) => s.id === sid);
+    if (!sw) return fail(404, 'Swimmer not in this meet');
+    const other = pkg.swimmers.find((s) => s.id !== sid && s.usaId === usaId);
+    if (other) return fail(409, `${r.name} is already matched to ${other.name} in this meet.`);
+    sw.usaId = usaId;
+    await env.DB.prepare(`UPDATE meetday_meet SET pkg = ?, updated_at = datetime('now'), updated_by = ? WHERE id = ?`).bind(JSON.stringify(pkg), me.email, meet).run();
+    cache.delete(meet);
+    await audit('meetday', 'match swimmer', `${meet}: ${sw.name} = ${r.name}`);
+    return json({ ok: true, name: r.name });
   }
   if (method === 'POST' && path === '/meetday/family-link/revoke') {
     const id = +body.id;

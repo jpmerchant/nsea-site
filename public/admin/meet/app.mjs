@@ -728,7 +728,7 @@ async function loadFamilies() {
     <label class="f" for="fam-pick">Make a link: swimmer in this meet</label>
     <select id="fam-pick"><option value="">— pick a swimmer —</option>${pick.map((x) => `<option value="${x.id}">${esc(x.name)}${x.families.every((f) => f.hasLink) ? ' ✓' : ''}</option>`).join('')}</select>
     <div id="fam-fams"></div>
-    ${F.swimmers.length > pick.length ? `<p class="small muted">${F.swimmers.length - pick.length} swimmer${F.swimmers.length - pick.length > 1 ? 's' : ''} in this meet ${F.swimmers.length - pick.length > 1 ? 'have' : 'has'} no family on the roster (Families & Roster in the admin console).</p>` : ''}
+    ${famUnmatched(F)}
     <h4 style="margin:14px 0 4px">Feedback from families (${F.feedback.length})</h4>
     ${F.feedback.length ? `<ul class="small" style="padding-left:18px">${F.feedback.slice(0, 30).map((f) => `<li style="margin:4px 0">${esc(f.text)}<br><span class="muted">${esc(f.family)} · ${esc(f.page || '')} · ${esc(new Date(f.at.replace(' ', 'T') + 'Z').toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet.</p>'}`;
   const sel = $('#fam-pick');
@@ -736,6 +736,20 @@ async function loadFamilies() {
     const sw = F.swimmers.find((x) => String(x.id) === sel.value);
     $('#fam-fams').innerHTML = !sw ? '' : `<div class="btns" style="margin-top:6px">${sw.families.map((f) => f.hasLink ? `<span class="small muted">${esc(f.family)}: has a link ✓</span>` : `<button class="btn solid sm" data-act="fam-make" data-email="${esc(f.email)}" data-label="${esc(f.family)}">Make link: ${esc(f.family)} family</button>`).join(' ')}</div>`;
   };
+}
+
+// Swimmers in this meet with no roster family: name each one, with a picker to match them to a roster swimmer
+// (usually a nickname in Captyn, e.g. "AJ" for "Annelise"). Matching saves that swimmer's USA Swimming ID into the meet file.
+function famUnmatched(F) {
+  const un = F.swimmers.filter((x) => !x.families.length);
+  if (!un.length) return '';
+  const choices = F.rosterChoices || [];
+  const opt = (c) => `<option value="${esc(c.usaId)}">${esc(c.name)}${c.status && c.status !== 'active' ? ` (${esc(c.status)})` : ''}</option>`;
+  return `<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--coral);border-radius:8px"><p class="small" style="margin:0 0 6px"><b>${un.length} swimmer${un.length > 1 ? 's' : ''} in this meet ${un.length > 1 ? 'have' : 'has'} no family on the roster</b>, so no family link can be made yet. Usually the roster has the swimmer under a nickname. Pick who they are on the roster:</p>
+    ${un.map((x) => { const sug = new Set(x.suggest || []), likely = choices.filter((c) => sug.has(c.usaId)), rest = choices.filter((c) => !sug.has(c.usaId));
+      return `<label class="f" for="fam-m-${x.id}">${esc(x.name)}${x.usaId ? ' <span class="muted">(USA ID not on the roster)</span>' : ''}</label>
+      <div class="timein"><select id="fam-m-${x.id}"><option value="">— roster swimmer —</option>${likely.length ? `<optgroup label="Same last name">${likely.map(opt).join('')}</optgroup>` : ''}<optgroup label="${likely.length ? 'Everyone else' : 'Roster swimmers with a family'}">${rest.map(opt).join('')}</optgroup></select><button class="btn sm solid" data-act="fam-match" data-id="${x.id}" data-name="${esc(x.name)}">Match</button></div>`; }).join('')}
+    <p class="small muted" style="margin:8px 0 0">Not on the roster at all (new swimmer, or a family not in Captyn)? Add them in Families &amp; Roster in the admin console, then come back here.</p></div>`;
 }
 
 function currentSession() {
@@ -1028,6 +1042,7 @@ document.addEventListener('click', async (ev) => {
     if (a === 'fam-make') { const r = await api('POST', '/meetday/family-link', { email: t.dataset.email, label: t.dataset.label }); try { await navigator.clipboard.writeText(r.url); toast('Link made and copied'); } catch { toast('Link made'); } loadFamilies(); return; }
     if (a === 'fam-copy') { await navigator.clipboard.writeText(t.dataset.url); toast('Link copied'); return; }
     if (a === 'fam-share') { try { await navigator.share({ title: 'NSEA Meet Day', text: `Meet Day for the ${t.dataset.label} family (private link, please don't share):`, url: t.dataset.url }); } catch { /* cancelled */ } return; }
+    if (a === 'fam-match') { const v = $('#fam-m-' + t.dataset.id).value; if (!v) { toast('Pick a roster swimmer first'); return; } const r = await api('POST', '/meetday/family-match', { meet: S.meetId, swimmerId: +t.dataset.id, usaId: v }); toast(`${t.dataset.name} matched to ${r.name}`); loadFamilies(); return; }
     if (a === 'fam-revoke') { if (!confirm(`Turn off the ${t.dataset.label} family link? It stops working on their phones right away.`)) return; await api('POST', '/meetday/family-link/revoke', { id: +t.dataset.id }); toast('Link turned off'); loadFamilies(); return; }
     if (a === 'mm-copy') { await navigator.clipboard.writeText($('#mm-url').value); toast('Address copied'); return; }
     if (a === 'save-times') {
