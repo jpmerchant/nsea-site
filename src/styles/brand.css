@@ -366,3 +366,43 @@ main{padding:28px 0 64px;min-height:50vh}
 .mc-grid td input{margin-left:6px;width:18px;height:18px;vertical-align:middle}
 .mc-json{width:100%;font-family:var(--f-mono);font-size:12px}
 .mc-day{margin:0 0 14px}.mc-day .cp-inline{margin:0 0 6px}.mc-days h4{margin:14px 0 2px}
+
+/* Coaching Schedule */
+.cs-ctl{align-items:end;gap:8px}
+.cs-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cs-grid td{vertical-align:top;text-align:left;white-space:normal;min-width:110px}
+.cs-grid th.cs-today{background:#E6F4F1}
+.cs-cell{font-size:13px;line-height:1.35;padding:2px 0}
+.cs-cell+.cs-cell{border-top:1px dashed var(--line);margin-top:4px;padding-top:4px}
+.cs-time{color:#555;font-variant-numeric:tabular-nums}
+.cs-people{display:inline-flex;flex-wrap:wrap;gap:4px}
+.cs-p{display:inline-block;background:#E6F4F1;border-radius:999px;padding:1px 8px;font-size:12px}
+.cs-p.cs-cover{background:#FFF1D6}
+.cs-p.cs-out{background:#eee;color:#777}
+.cs-p.cs-part{background:#FFF1D6}
+.cs-p.cs-pend{background:#fff;border:1px dashed #8a5a00;color:#8a5a00}
+.cs-p.cs-hole{background:#a02a17;color:#fff;font-weight:700}
+.cs-dry,.cs-dryrow th,.cs-dryrow td{background:#F6F8FB}
+.cs-cancel{opacity:.55;text-decoration:line-through}
+.cs-cancel .cs-people{display:none}
+.cs-holecell{box-shadow:inset 3px 0 0 #a02a17;padding-left:6px}
+.cs-outcell{color:#777}
+.cs-pendcell{color:#8a5a00}
+.cs-off{color:#aaa;text-align:center}
+.cs-pick{display:flex;flex-direction:column;gap:2px;font-size:12px;margin-top:4px}
+.cs-slot{border-top:1px solid var(--line);padding:8px 0}
+.cs-slot .cp-inline{margin-top:6px}
+.cs-lines{margin:6px 0 0 18px;padding:0;font-size:14px}
+.cs-req.cs-hl{box-shadow:0 0 0 3px var(--coral);border-radius:8px}
+.cs-hours summary{cursor:pointer;padding:6px 0}
+.cs-hours ul{font-size:13px;margin:4px 0 8px 18px}
+.cs-notelabel{display:block;margin-top:12px}.cs-notebox{display:block;width:100%;margin-top:4px;font:inherit}
+.cs-pickable{cursor:pointer;border-radius:6px}.cs-pickable:hover,.cs-pickable:focus{outline:2px solid var(--teal);outline-offset:1px}
+.cs-p.cs-assigned{background:#DDEBFF}
+.cs-p.cs-turn{background:#FFF1D6;color:#8a5a00;font-weight:700;border:1px dashed #8a5a00}
+.cs-turncell{box-shadow:inset 3px 0 0 #d99a00;padding-left:6px}
+.cs-turntext{color:#8a5a00}
+.cs-assign{border:2px solid var(--teal)}
+.cs-altcell{background:#FFF8EA}
+.cs-altlbl{display:block;margin-top:4px}
+.cs-assignsel{margin-left:8px;font-size:13px}

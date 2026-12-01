@@ -1,0 +1,734 @@
+// Coaching Schedule (/api/admin/coachsched/*): who is on deck for every practice, coach time off, hours and the meet log.
+//
+// * The weekly grid (site_data 'coaching-schedule') puts coaches on each group/session/weekday of a practice season,
+//   plus dryland blocks. Dryland is its own slot for coverage only; it never shows on the public practice schedule.
+//   Practice times, cancellations and moves come from the Practice Schedule (base + approved changes), so this module
+//   never keeps a second copy of the schedule.
+// * Time off: a coach picks the practices they will miss (or arrive late to / leave early from), says how each one is
+//   covered, and JP approves, denies or asks for more. A named covering coach is asked to confirm. Editing an approved
+//   request sends it back for approval. "Change the practice time" / "cancel the practice" (last resort) drop a
+//   suggestion into the Practice Schedule queue once JP approves.
+// * Alerts: JP gets a push (ntfy, its own topic). Anything within `chat_days` (7) of today goes to the coaches'
+//   Google Chat space (incoming webhook), including requests made earlier that move into the window (daily cron).
+//   Pending and approved requests are written straight onto the Coaches Calendar (service account), and taken off
+//   when denied or withdrawn.
+// * Hours: practice coverage only (not a timesheet), per two-week pay period. Meets don't count toward hours; the meet
+//   log (days and sessions per meet) comes from Meet Coaching assignments.
+// Who sees what: every coach sees the full coaching schedule; hours, time-off tally and meet log are each coach's own;
+// managers (owner or the "staff" role) see everyone and decide requests.
+import { json, fail, clean } from './util.mjs';
+import { isManager, linkedCoach } from './staff.mjs';
+import { loadConfig as loadSched, seasonFor, baseTime, addDays, dow, mondayOf, etToday, parseRange } from './schedule.mjs';
+import { SCHED_GROUPS } from '../src/data/schedule-defaults.mjs';
+import { saInfo, putEvent, deleteEvent } from './google.mjs';
+
+const KEY = 'coaching-schedule';
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const SESSIONS = ['AM', 'PM'];
+const PARTS = ['all', 'late', 'early'];
+export const COVER_HOW = ['coach', 'already', 'time', 'cancel', 'none'];
+const LIVE = ['pending', 'info', 'approved'];
+export const COACHES_CAL = 'c_bgfeutp46die53q8k0jneq9c00@group.calendar.google.com';
+const TOPIC_OK = /^[A-Za-z0-9_-]{12,64}$/;
+const WEBHOOK_OK = /^https:\/\/chat\.googleapis\.com\/v1\/spaces\/[A-Za-z0-9_-]+\/messages\?\S+$/;
+const DAY3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// ---------- small helpers ----------
+export const toMin = (hm) => (HM.test(hm || '') ? +hm.slice(0, 2) * 60 + +hm.slice(3) : null);
+const hm4 = (s) => s.slice(0, 2) + ':' + s.slice(2);
+export function fmt12(hm) { const m = toMin(hm); if (m == null) return ''; const h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); }
+const span = (a, b) => (a && b ? fmt12(a) + ' - ' + fmt12(b) : '');
+export const shortDay = (d) => `${DAY3[dow(d)]} ${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || n;
+export function datesBetween(a, b, max = 400) { const out = []; for (let d = a; d <= b && out.length < max; d = addDays(d, 1)) out.push(d); return out; }
+const daysApart = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+export function slotLabel(cfg, slot) {
+  if (slot === 'day') return 'whole day';
+  if (slot.startsWith('dry:')) { const b = (cfg.dryland || []).find((x) => 'dry:' + x.id === slot); return b ? b.label : 'Dryland'; }
+  return slot.replace('|', ' ');
+}
+// Total minutes covered by a list of [start, end] minute pairs (overlaps counted once).
+export function unionMinutes(list) {
+  const s = list.filter((x) => x[1] > x[0]).sort((a, b) => a[0] - b[0]);
+  let total = 0, cs = null, ce = null;
+  for (const [a, b] of s) {
+    if (cs === null || a > ce) { if (cs !== null) total += ce - cs; cs = a; ce = b; } else ce = Math.max(ce, b);
+  }
+  return cs === null ? total : total + ce - cs;
+}
+
+// ---------- config ----------
+export function defaults() {
+  return { grid: {}, alt: {}, dryland: [], settings: { notify: true, ntfy_topic: '', chat_webhook: '', chat_days: 7, calendar_id: COACHES_CAL, pay_start: '2026-11-23', pay_days: 14 } };
+}
+export async function loadCfg(env) {
+  const d = defaults();
+  const r = await env.DB.prepare(`SELECT json FROM site_data WHERE key = ?`).bind(KEY).first();
+  if (!r) return d;
+  try { const s = JSON.parse(r.json); return { grid: s.grid || {}, alt: s.alt || {}, dryland: Array.isArray(s.dryland) ? s.dryland : [], settings: { ...d.settings, ...(s.settings || {}) } }; } catch { return d; }
+}
+async function saveCfg(env, cfg, by) {
+  await env.DB.prepare(`INSERT INTO site_data (key, json, updated_by) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json, updated_at = datetime('now'), updated_by = excluded.updated_by`)
+    .bind(KEY, JSON.stringify(cfg), by).run();
+}
+export const newTopic = () => 'nsea-coaching-' + [...crypto.getRandomValues(new Uint8Array(10))].map((x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+
+// Grid: { seasonId: { 'Breakers|PM': [[coachIds Mon], [Tue], ... [Sat]] } }. Dryland: [{ id, label, season, groups, days: [0..5], start, end, coaches: { dow: [ids] } }]
+export function parseGrid(body, sched, coachIds) {
+  const season = (sched.seasons || []).find((s) => s.id === body.season);
+  if (!season) return { error: 'Choose a season.' };
+  const ok = (list) => [...new Set((Array.isArray(list) ? list : []).map(Number).filter((c) => coachIds.has(c)))];
+  const grid = {}, alt = {};
+  for (const g of SCHED_GROUPS) for (const s of SESSIONS) {
+    if (!season.base[g] || !season.base[g][s]) continue;
+    const row = (body.grid || {})[`${g}|${s}`];
+    grid[`${g}|${s}`] = [0, 1, 2, 3, 4, 5].map((i) => ok(Array.isArray(row) ? row[i] : []));
+    // Alternating days: the ticked coaches take turns; JP picks who is on for each date (Coaching Schedule › Schedule)
+    const a = [...new Set(((body.alt || {})[`${g}|${s}`] || []).map(Number).filter((d) => d >= 0 && d <= 5 && grid[`${g}|${s}`][d].length >= 2))].sort();
+    if (a.length) alt[`${g}|${s}`] = a;
+  }
+  const dryland = [];
+  for (const b of Array.isArray(body.dryland) ? body.dryland : []) {
+    const label = clean(b.label, 60), start = clean(b.start, 5), end = clean(b.end, 5);
+    if (!label) return { error: 'Each dryland block needs a name.' };
+    if (!HM.test(start) || !HM.test(end) || toMin(end) <= toMin(start)) return { error: `“${label}”: give a start and end time (for example 17:30 and 18:00).` };
+    const days = [...new Set((Array.isArray(b.days) ? b.days : []).map(Number).filter((d) => d >= 0 && d <= 5))].sort();
+    if (!days.length) return { error: `“${label}”: choose at least one day.` };
+    const groups = (Array.isArray(b.groups) ? b.groups : []).filter((g) => SCHED_GROUPS.includes(g));
+    const coaches = {};
+    for (const d of days) coaches[d] = ok((b.coaches || {})[d]);
+    const id = /^[a-z0-9-]{1,24}$/.test(b.id || '') ? b.id : label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'dry';
+    if (dryland.some((x) => x.id === id)) return { error: `Two dryland blocks are called “${label}”.` };
+    dryland.push({ id, label, season: season.id, groups, days, start, end, coaches });
+  }
+  return { season: season.id, grid, alt, dryland };
+}
+
+// ---------- the effective schedule ----------
+const activeOn = (c, d) => (!c.started_on || c.started_on <= d) && (!c.ended_on || c.ended_on >= d);
+function rangeOf(text, session) { const r = parseRange(text, session); return r ? { start: hm4(r.start), end: hm4(r.end) } : null; }
+
+// One entry per practice (group/session) and dryland block on each date, with coaches, time off and cover applied.
+// changes: approved Practice Schedule changes; lines: time-off lines joined with request status and coach_id.
+export function buildDays(sched, cfg, coaches, changes, lines, dates, assigns = []) {
+  const byId = Object.fromEntries(coaches.map((c) => [c.id, c]));
+  const person = (id, role) => ({ id, name: byId[id] ? firstName(byId[id].name) : '?', role, status: 'on', at: '' });
+  const out = [];
+  for (const d of dates) {
+    const season = seasonFor(sched, d);
+    if (!season) continue;
+    const wd = dow(d), grid = (cfg.grid || {})[season.id] || {}, alt = (cfg.alt || {})[season.id] || {};
+    const todays = [];
+    for (const g of SCHED_GROUPS) for (const s of SESSIONS) {
+      const base = baseTime(sched, d, g, s);
+      const mine = (changes || []).filter((x) => x.date === d && x.session === s && (x.group_name === g || x.group_name === 'All') && x.kind !== 'info');
+      if (base == null && !mine.some((x) => x.kind === 'add')) continue;
+      let text = base || 'Off', changed = false, cancelled = false, note = '';
+      for (const x of mine) {
+        changed = true; if (x.note) note = x.note;
+        if (x.kind === 'cancel') { cancelled = true; }
+        else if (x.kind === 'time') { text = x.value || text; cancelled = false; }
+        else if (x.kind === 'replace' || x.kind === 'add') { text = x.value || text; cancelled = false; }
+      }
+      if (!changed && text === 'Off') continue;
+      if (changed && !cancelled && text === 'Off') continue;
+      const t = rangeOf(text, s) || (changed && !cancelled ? rangeOf(base || '', s) : null);
+      const ids = wd < 6 && grid[`${g}|${s}`] ? grid[`${g}|${s}`][wd] || [] : [];
+      const rot = wd < 6 && (alt[`${g}|${s}`] || []).includes(wd);
+      const live = ids.filter((id) => byId[id] && activeOn(byId[id], d));
+      todays.push({ date: d, key: `${g}|${s}`, kind: 'pool', group: g, groups: [g], session: s, label: `${g} ${s}`, text: cancelled ? 'Cancelled' : text,
+        start: t ? t.start : '', end: t ? t.end : '', changed, cancelled, note,
+        rotation: rot ? live.map((id) => ({ id, name: firstName(byId[id].name) })) : null,
+        coaches: rot ? [] : live.map((id) => person(id, 'regular')), pending: [] });
+    }
+    for (const b of cfg.dryland || []) {
+      if (b.season !== season.id || !b.days.includes(wd)) continue;
+      const pools = todays.filter((e) => e.kind === 'pool' && b.groups.includes(e.group) && e.session === 'PM');
+      const cancelled = b.groups.length > 0 && pools.length > 0 && pools.every((e) => e.cancelled);
+      const ids = (b.coaches || {})[wd] || [];
+      todays.push({ date: d, key: 'dry:' + b.id, kind: 'dryland', group: '', groups: b.groups, session: 'PM', label: b.label, text: cancelled ? 'Cancelled' : span(b.start, b.end),
+        start: b.start, end: b.end, changed: false, cancelled, note: cancelled ? 'Practice cancelled' : '',
+        coaches: ids.filter((id) => byId[id] && activeOn(byId[id], d)).map((id) => person(id, 'regular')), pending: [] });
+    }
+    for (const a of (assigns || []).filter((x) => x.date === d)) {
+      const e = todays.find((x) => x.key === a.slot);
+      if (!e) continue;
+      if (a.kind === 'remove') e.coaches = e.coaches.filter((c) => c.id !== a.coach_id);
+      else if (byId[a.coach_id] && !e.coaches.some((c) => c.id === a.coach_id)) { const p = person(a.coach_id, 'regular'); p.assigned = true; e.coaches.push(p); }
+      e.adjusted = true;
+    }
+    for (const ln of (lines || []).filter((l) => l.date === d && LIVE.includes(l.status))) {
+      const e = todays.find((x) => x.key === ln.slot);
+      if (!e) continue;
+      const cover = ln.cover_how === 'coach' && ln.cover_id && ln.cover_status !== 'declined' ? ln.cover_id : null;
+      if (ln.status === 'approved') {
+        let c = e.coaches.find((x) => x.id === ln.coach_id);
+        if (!c && e.rotation) continue; // not their turn on an alternating day: nothing to cover
+        if (!c) { c = person(ln.coach_id, 'regular'); e.coaches.push(c); }
+        c.status = ln.part === 'all' ? 'out' : ln.part; c.at = ln.at_time || ''; c.request_id = ln.request_id;
+        if (cover && !e.coaches.some((x) => x.id === cover && x.status === 'on')) {
+          const cv = person(cover, 'cover'); cv.for = ln.coach_id; cv.part = ln.part; cv.at = ln.at_time || ''; cv.confirmed = ln.cover_status === 'accepted';
+          e.coaches = e.coaches.filter((x) => x.id !== cover); e.coaches.push(cv);
+        }
+      } else {
+        e.pending.push({ request_id: ln.request_id, coach_id: ln.coach_id, name: byId[ln.coach_id] ? firstName(byId[ln.coach_id].name) : '?', part: ln.part, at: ln.at_time || '',
+          cover: cover && byId[cover] ? firstName(byId[cover].name) : '', how: ln.cover_how, status: ln.status });
+      }
+    }
+    for (const e of todays) {
+      e.onDeck = e.coaches.filter((c) => c.status !== 'out').length;
+      e.toAssign = !e.cancelled && !!e.rotation && e.onDeck === 0;
+      e.uncovered = !e.cancelled && e.onDeck === 0 && !e.toAssign;
+    }
+    todays.sort((a, b) => (a.start || '99') < (b.start || '99') ? -1 : (a.start || '99') > (b.start || '99') ? 1 : a.label < b.label ? -1 : 1);
+    out.push(...todays);
+  }
+  return out;
+}
+
+// Minutes each coach was on deck, per date: [{ coach_id, date, minutes, slots: [...] }]
+export function coverageMinutes(entries) {
+  const per = {};
+  for (const e of entries) {
+    if (e.cancelled) continue;
+    const s = toMin(e.start), t = toMin(e.end);
+    if (s == null || t == null) continue;
+    for (const c of e.coaches) {
+      let iv = null; const at = toMin(c.at);
+      if (c.role === 'cover') iv = c.part === 'late' && at != null ? [s, at] : c.part === 'early' && at != null ? [at, t] : [s, t];
+      else if (c.status === 'on') iv = [s, t];
+      else if (c.status === 'late' && at != null) iv = [Math.max(s, at), t];
+      else if (c.status === 'early' && at != null) iv = [s, Math.min(t, at)];
+      if (!iv || iv[1] <= iv[0]) continue;
+      const k = c.id + '|' + e.date;
+      (per[k] = per[k] || { coach_id: c.id, date: e.date, iv: [], slots: [] }).iv.push(iv);
+      per[k].slots.push(e.label + (c.role === 'cover' ? ' (cover)' : c.status !== 'on' ? ` (${c.status} ${fmt12(c.at)})` : ''));
+    }
+  }
+  return Object.values(per).map((x) => ({ coach_id: x.coach_id, date: x.date, minutes: unionMinutes(x.iv), slots: x.slots }));
+}
+
+export function payPeriod(settings, d) {
+  const anchor = DATE.test(settings.pay_start || '') ? settings.pay_start : '2026-11-23';
+  const len = Math.max(7, Math.min(31, +settings.pay_days || 14));
+  const k = Math.floor(daysApart(anchor, d) / len);
+  const start = addDays(anchor, k * len), end = addDays(start, len - 1);
+  return { start, end, due: addDays(end, 1) };
+}
+
+// ---------- loading ----------
+async function coachList(env) {
+  return (await env.DB.prepare(`SELECT id, name, email, active, started_on, ended_on FROM coach_authors ORDER BY sort, name`).all()).results;
+}
+async function approvedChanges(env, from, to) {
+  return (await env.DB.prepare(`SELECT date, group_name, session, kind, value, note FROM sched_changes WHERE status = 'approved' AND date >= ? AND date <= ?`).bind(from, to).all()).results;
+}
+async function assignsBetween(env, from, to) {
+  return (await env.DB.prepare(`SELECT date, slot, coach_id, kind, note FROM co_assign WHERE date >= ? AND date <= ?`).bind(from, to).all()).results;
+}
+async function linesBetween(env, from, to) {
+  return (await env.DB.prepare(`SELECT l.*, r.status, r.coach_id FROM co_lines l JOIN co_requests r ON r.id = l.request_id WHERE l.date >= ? AND l.date <= ?`).bind(from, to).all()).results;
+}
+export async function scheduleFor(env, from, to, ctx = {}) {
+  const [sched, cfg, coaches, changes, lines, assigns] = await Promise.all([ctx.sched || loadSched(env), ctx.cfg || loadCfg(env), ctx.coaches || coachList(env), approvedChanges(env, from, to), linesBetween(env, from, to), assignsBetween(env, from, to)]);
+  return { sched, cfg, coaches, entries: buildDays(sched, cfg, coaches, changes, lines, datesBetween(from, to), assigns) };
+}
+async function loadRequest(env, id) {
+  const r = await env.DB.prepare(`SELECT * FROM co_requests WHERE id = ?`).bind(id).first();
+  if (!r) return null;
+  r.lines = (await env.DB.prepare(`SELECT * FROM co_lines WHERE request_id = ? ORDER BY date, id`).bind(id).all()).results;
+  return r;
+}
+
+// ---------- notifications ----------
+async function push(env, cfg, title, body, click, fetchImpl = fetch) {
+  const s = cfg.settings;
+  if (!s.notify || !TOPIC_OK.test(s.ntfy_topic || '')) return false;
+  try {
+    const r = await fetchImpl('https://ntfy.sh/' + s.ntfy_topic, { method: 'POST',
+      headers: { Title: title, Tags: 'swimmer', Click: click, Actions: `view, Open request, ${click}`, Priority: 'default' }, body,
+      signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined });
+    return r.ok;
+  } catch { return false; }
+}
+async function chat(env, cfg, text, fetchImpl = fetch) {
+  const url = cfg.settings.chat_webhook;
+  if (!WEBHOOK_OK.test(url || '')) return false;
+  try {
+    const r = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
+    return r.ok;
+  } catch { return false; }
+}
+function coverText(cfg, l, byId) {
+  if (l.cover_how === 'coach') return l.cover_id && byId[l.cover_id] ? `${firstName(byId[l.cover_id].name)} covering${l.cover_status === 'accepted' ? '' : l.cover_status === 'declined' ? ' (declined)' : ' (not confirmed yet)'}` : 'no cover named';
+  return { already: 'others already on deck', time: 'practice time to change', cancel: 'practice to be cancelled', none: 'not covered yet' }[l.cover_how] || '';
+}
+function lineText(cfg, l, byId) {
+  const part = l.part === 'late' ? ` (in at ${fmt12(l.at_time)})` : l.part === 'early' ? ` (leaving at ${fmt12(l.at_time)})` : '';
+  return `${slotLabel(cfg, l.slot)}${part}${l.slot === 'day' ? '' : ': ' + coverText(cfg, l, byId)}${l.cover_note ? ' – ' + l.cover_note : ''}`;
+}
+const STATE_WORD = { pending: 'pending', info: 'pending', approved: 'approved', denied: 'denied', withdrawn: 'withdrawn' };
+
+// Brings the Coaches Calendar and the Chat in line with one request. Safe to run again at any time.
+export async function syncRequest(env, id, ctx = {}, fetchImpl = fetch) {
+  const cfg = ctx.cfg || await loadCfg(env), coaches = ctx.coaches || await coachList(env), byId = Object.fromEntries(coaches.map((c) => [c.id, c]));
+  const r = await loadRequest(env, id);
+  if (!r) return;
+  const today = ctx.today || etToday(), origin = ctx.origin || 'https://nsea-site.jp-a16.workers.dev';
+  const sched = ctx.sched || await loadSched(env);
+  const name = byId[r.coach_id] ? byId[r.coach_id].name : 'A coach';
+  const posts = (await env.DB.prepare(`SELECT * FROM co_posts WHERE request_id = ?`).bind(id).all()).results;
+  const dates = [...new Set(r.lines.map((l) => l.date))];
+  const all = [...new Set([...dates, ...posts.map((p) => p.date)])].filter((d) => d >= today).sort();
+  const word = STATE_WORD[r.status];
+  const calOn = !!saInfo(env) && !!cfg.settings.calendar_id;
+  const chatLines = [];
+  let entries = null;
+  for (const d of all) {
+    const mine = r.lines.filter((l) => l.date === d);
+    const live = mine.length && LIVE.includes(r.status);
+    let p = posts.find((x) => x.date === d);
+    if (!p) { await env.DB.prepare(`INSERT INTO co_posts (request_id, date) VALUES (?, ?)`).bind(id, d).run(); p = { request_id: id, date: d, cal_event_id: null, cal_state: '', chat_state: '' }; }
+    // calendar
+    if (calOn) {
+      try {
+        if (live) {
+          if (!entries) entries = buildDays(sched, cfg, coaches, await approvedChanges(env, all[0], all[all.length - 1]), [], all);
+          const times = [];
+          for (const l of mine) {
+            const e = entries.find((x) => x.date === d && x.key === l.slot);
+            if (!e || !e.start) continue;
+            const a = toMin(e.start), b = toMin(e.end), at = toMin(l.at_time);
+            times.push(l.part === 'late' && at != null ? [a, at] : l.part === 'early' && at != null ? [at, b] : [a, b]);
+          }
+          const lo = times.length ? Math.min(...times.map((x) => x[0])) : null, hi = times.length ? Math.max(...times.map((x) => x[1])) : null;
+          const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+          const ev = { date: d, start: lo != null && hi > lo ? hhmm(lo) : '', end: lo != null && hi > lo ? hhmm(hi) : '',
+            summary: `${word === 'approved' ? '' : 'PENDING · '}${firstName(name)} out · ${mine.map((l) => slotLabel(cfg, l.slot)).join(', ')}`,
+            description: `${name}: time off (${r.status === 'info' ? 'pending, JP asked for more information' : word}).\n` + mine.map((l) => '• ' + lineText(cfg, l, byId)).join('\n') +
+              (r.note ? `\n\nNote: ${r.note}` : '') + `\n\nCoaching Schedule: ${origin}/admin/#timeoff-${id}` };
+          const evId = await putEvent(env, cfg.settings.calendar_id, p.cal_event_id, ev, fetchImpl);
+          await env.DB.prepare(`UPDATE co_posts SET cal_event_id = ?, cal_state = ?, cal_error = '' WHERE request_id = ? AND date = ?`).bind(evId, r.status, id, d).run();
+        } else if (p.cal_event_id) {
+          await deleteEvent(env, cfg.settings.calendar_id, p.cal_event_id, fetchImpl);
+          await env.DB.prepare(`UPDATE co_posts SET cal_event_id = NULL, cal_state = '', cal_error = '' WHERE request_id = ? AND date = ?`).bind(id, d).run();
+        }
+      } catch (e) {
+        await env.DB.prepare(`UPDATE co_posts SET cal_error = ? WHERE request_id = ? AND date = ?`).bind(clean(e.message, 200), id, d).run();
+      }
+    }
+    // chat: only days within the window; a day that drops out of the request counts as withdrawn
+    if (daysApart(today, d) <= (+cfg.settings.chat_days || 7)) {
+      const st = live ? word : (p.chat_state ? (r.status === 'denied' ? 'denied' : 'withdrawn') : '');
+      const sig = st + (live ? ':' + mine.map((l) => l.slot + l.part + l.at_time + l.cover_how + (l.cover_id || '') + l.cover_status).join(',') : '');
+      if (st && sig !== p.chat_state) chatLines.push({ d, st, sig, text: live ? mine.map((l) => lineText(cfg, l, byId)).join('; ') : '' });
+    }
+  }
+  if (chatLines.length && WEBHOOK_OK.test(cfg.settings.chat_webhook || '')) {
+    const head = `*${name}* · time off`;
+    const text = head + '\n' + chatLines.map((c) => `${shortDay(c.d)} · *${c.st}*${c.text ? ' · ' + c.text : ''}`).join('\n') +
+      (r.status === 'denied' && r.reply ? `\nJP: ${r.reply}` : '');
+    if (await chat(env, cfg, text, fetchImpl))
+      for (const c of chatLines) await env.DB.prepare(`UPDATE co_posts SET chat_state = ?, chat_at = datetime('now') WHERE request_id = ? AND date = ?`).bind(c.sig, id, c.d).run();
+  }
+}
+
+// Daily (cron): requests moving into the Chat window get posted; calendar catches up; JP gets one digest push.
+export async function runDaily(env, fetchImpl = fetch, now = new Date()) {
+  const today = etToday(now), cfg = await loadCfg(env), coaches = await coachList(env), sched = await loadSched(env);
+  const ids = (await env.DB.prepare(`SELECT DISTINCT l.request_id id FROM co_lines l WHERE l.date >= ? AND l.date <= ?`).bind(today, addDays(today, 60)).all()).results.map((x) => x.id);
+  for (const id of ids) await syncRequest(env, id, { cfg, coaches, sched, today }, fetchImpl).catch((e) => console.error('coach sync', id, e && e.message));
+  const soon = addDays(today, +cfg.settings.chat_days || 7);
+  const { entries } = await scheduleFor(env, today, soon, { cfg, coaches, sched });
+  const holes = entries.filter((e) => e.uncovered || e.toAssign);
+  const pend = (await env.DB.prepare(`SELECT COUNT(DISTINCT r.id) n FROM co_requests r JOIN co_lines l ON l.request_id = r.id WHERE r.status IN ('pending','info') AND l.date >= ? AND l.date <= ?`).bind(today, soon).first()).n;
+  const asked = (await env.DB.prepare(`SELECT COUNT(*) n FROM co_lines l JOIN co_requests r ON r.id = l.request_id WHERE l.cover_status = 'asked' AND r.status IN ('pending','approved') AND l.date >= ? AND l.date <= ?`).bind(today, soon).first()).n;
+  if (holes.length || pend) {
+    const parts = [];
+    if (pend) parts.push(`${pend} time-off request${pend === 1 ? '' : 's'} in the next week still waiting for you`);
+    if (holes.length) parts.push(`no coach set: ${holes.slice(0, 6).map((e) => shortDay(e.date) + ' ' + e.label + (e.toAssign ? ' (whose turn?)' : '')).join(', ')}${holes.length > 6 ? '…' : ''}`);
+    if (asked) parts.push(`${asked} cover${asked === 1 ? '' : 's'} not confirmed yet`);
+    await push(env, cfg, 'Coaching schedule: this week', parts.join('. ') + '.', 'https://nsea-site.jp-a16.workers.dev/admin/#coachsched', fetchImpl);
+  }
+  return { synced: ids.length, holes: holes.length, pending: pend };
+}
+
+// ---------- requests ----------
+// Lines from the form: [{ date, slot, part, at_time, cover_id, cover_how, cover_note }]
+export function parseLines(list, coachId, coachIds, today, manager) {
+  const out = [];
+  for (const l of Array.isArray(list) ? list : []) {
+    const date = clean(l.date, 10), slot = clean(l.slot, 40);
+    if (!DATE.test(date)) return { error: 'Each day needs a date.' };
+    if (!manager && date < today) return { error: `${shortDay(date)} has already passed.` };
+    if (daysApart(today, date) > 400) return { error: 'Requests can be at most a year ahead.' };
+    if (!/^([A-Za-z]+\|(AM|PM)|dry:[a-z0-9-]{1,24}|day)$/.test(slot)) return { error: 'Choose the practice for each line.' };
+    const part = PARTS.includes(l.part) ? l.part : 'all', at = clean(l.at_time, 5);
+    if (part !== 'all' && !HM.test(at)) return { error: `${shortDay(date)}: give the time you'll arrive or leave.` };
+    let how = COVER_HOW.includes(l.cover_how) ? l.cover_how : null;
+    if (slot !== 'day' && !how) return { error: `${shortDay(date)} ${slot.replace('|', ' ')}: say how it will be covered.` };
+    let cover = l.cover_id ? +l.cover_id : null;
+    if (how === 'coach') {
+      if (!cover || !coachIds.has(cover)) return { error: `${shortDay(date)} ${slot.replace('|', ' ')}: choose the covering coach.` };
+      if (cover === coachId) return { error: 'You can’t cover your own practice.' };
+    } else cover = null;
+    if (slot === 'day') how = 'none';
+    if (out.some((x) => x.date === date && x.slot === slot)) return { error: `${shortDay(date)} ${slot.replace('|', ' ')} is listed twice.` };
+    out.push({ date, slot, part, at_time: part === 'all' ? '' : at, cover_id: cover, cover_how: how, cover_note: clean(l.cover_note, 200) });
+  }
+  if (!out.length) return { error: 'Choose at least one practice.' };
+  if (out.length > 120) return { error: 'That is too many practices for one request. Split it up.' };
+  return { lines: out.sort((a, b) => (a.date + a.slot < b.date + b.slot ? -1 : 1)) };
+}
+async function history(env, id, by, action, detail = '') {
+  await env.DB.prepare(`INSERT INTO co_history (request_id, by_email, action, detail) VALUES (?, ?, ?, ?)`).bind(id, by, action, clean(detail, 400)).run();
+}
+// Replaces a request's lines, keeping cover answers and Captyn ticks for lines that didn't change.
+async function writeLines(env, id, lines, old = []) {
+  await env.DB.prepare(`DELETE FROM co_lines WHERE request_id = ?`).bind(id).run();
+  for (const l of lines) {
+    const o = old.find((x) => x.date === l.date && x.slot === l.slot);
+    const same = o && o.cover_id === l.cover_id && o.cover_how === l.cover_how;
+    const cs = l.cover_how === 'coach' ? (same && o.cover_status ? o.cover_status : 'asked') : '';
+    await env.DB.prepare(`INSERT INTO co_lines (request_id, date, slot, part, at_time, cover_id, cover_how, cover_note, cover_status, captyn, sched_change_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, l.date, l.slot, l.part, l.at_time, l.cover_id, l.cover_how, l.cover_note, cs, same ? o.captyn : 0, o ? o.sched_change_id : null).run();
+  }
+}
+// "Change the practice time" / "cancel" -> a suggestion in the Practice Schedule queue (JP still approves it there).
+async function scheduleSuggestions(env, r, cfg, by) {
+  for (const l of r.lines) {
+    if (!['time', 'cancel'].includes(l.cover_how) || l.sched_change_id || l.slot === 'day') continue;
+    let group, session;
+    if (l.slot.startsWith('dry:')) continue; // dryland isn't on the practice schedule
+    [group, session] = l.slot.split('|');
+    const ref = `coach-out:${l.id}`;
+    const res = await env.DB.prepare(`INSERT INTO sched_changes (source_ref, date, group_name, session, kind, value, note, reason, source, confidence, status, created_by)
+      VALUES (?, ?, ?, ?, ?, '', '', ?, 'coach', 'likely', 'suggested', ?) ON CONFLICT(source_ref) DO NOTHING`)
+      .bind(ref, l.date, group, session, l.cover_how === 'cancel' ? 'cancel' : 'time', `Coach out (time-off request #${r.id})${l.cover_note ? ': ' + l.cover_note : ''}`, by).run();
+    if (res.meta.changes) await env.DB.prepare(`UPDATE co_lines SET sched_change_id = ? WHERE id = ?`).bind(res.meta.last_row_id, l.id).run();
+  }
+}
+
+// ---------- tally and meet log ----------
+async function tally(env, sched, cfg, coaches, seasonId) {
+  const season = (sched.seasons || []).find((s) => s.id === seasonId) || seasonFor(sched, etToday()) || sched.seasons[0];
+  const lines = (await env.DB.prepare(`SELECT l.date, l.slot, l.part, l.cover_id, l.cover_how, l.cover_status, r.coach_id FROM co_lines l JOIN co_requests r ON r.id = l.request_id
+    WHERE r.status = 'approved' AND l.date >= ? AND l.date <= ?`).bind(season.start, season.end).all()).results;
+  // Only practices that actually ran count (a day off that the holiday schedule cancelled anyway isn't time off)
+  const dates = [...new Set(lines.map((l) => l.date))].sort();
+  const entries = dates.length ? buildDays(sched, cfg, coaches, await approvedChanges(env, dates[0], dates[dates.length - 1]), [], dates) : [];
+  const ran = (l) => entries.some((e) => e.date === l.date && e.key === l.slot && !e.cancelled);
+  const rows = coaches.map((c) => {
+    const mine = lines.filter((l) => l.coach_id === c.id && l.slot !== 'day' && ran(l));
+    const days = new Set(mine.map((l) => l.date));
+    return { coach_id: c.id, name: c.name, days: days.size, practices: mine.filter((l) => l.part === 'all').length, partial: mine.filter((l) => l.part !== 'all').length,
+      covered: lines.filter((l) => l.cover_id === c.id && l.cover_how === 'coach' && l.cover_status !== 'declined' && ran(l)).length,
+      dates: [...days].sort() };
+  });
+  const meets = (await env.DB.prepare(`SELECT m.id, m.name, m.start_on, m.end_on, m.status, a.coach_id, s.day FROM mc_assign a JOIN mc_sessions s ON s.id = a.session_id JOIN mc_meets m ON m.id = s.meet_id
+    WHERE s.removed = 0 AND m.start_on >= ? AND m.start_on <= ? ORDER BY m.start_on`).bind(season.start, season.end).all()).results;
+  const meetLog = coaches.map((c) => {
+    const mine = meets.filter((x) => x.coach_id === c.id), by = {};
+    for (const x of mine) { const k = x.id; (by[k] = by[k] || { meet_id: x.id, name: x.name, start_on: x.start_on, end_on: x.end_on, status: x.status, days: new Set(), sessions: 0 }); by[k].days.add(x.day); by[k].sessions++; }
+    const list = Object.values(by).map((m) => ({ ...m, days: m.days.size }));
+    return { coach_id: c.id, name: c.name, meets: list, totalDays: list.reduce((a, m) => a + m.days, 0), totalSessions: list.reduce((a, m) => a + m.sessions, 0) };
+  });
+  return { season: { id: season.id, label: season.label, start: season.start, end: season.end }, rows, meetLog };
+}
+
+// ---------- API ----------
+export async function handleCoachSchedAdmin(env, me, method, path, body, audit, origin = 'https://nsea-site.jp-a16.workers.dev', fetchImpl = fetch) {
+  const manager = isManager(me);
+  const mine = await linkedCoach(env, me);
+  const myId = mine ? mine.id : null;
+  if (!manager && !myId) return fail(403, 'The coaching schedule is for coaches with a staff record.');
+  const log = (action, detail) => audit('coachsched', action, detail);
+  const today = etToday();
+  const [cfg, sched, coaches] = await Promise.all([loadCfg(env), loadSched(env), coachList(env)]);
+  const coachIds = new Set(coaches.map((c) => c.id)), byId = Object.fromEntries(coaches.map((c) => [c.id, c]));
+  const ctx = { cfg, sched, coaches, today, origin };
+  const sync = (id) => syncRequest(env, id, ctx, fetchImpl).catch((e) => console.error('coach sync', e && e.message));
+  const link = (id) => `${origin}/admin/#timeoff-${id}`;
+  const current = (c) => !!c.active && (!c.ended_on || c.ended_on >= today);
+  const pubCoaches = coaches.map((c) => ({ id: c.id, name: c.name, first: firstName(c.name), active: current(c) ? 1 : 0, started_on: c.started_on, ended_on: c.ended_on, linked: !!c.email }));
+
+  // The schedule for a week (any coach): entries plus a summary per coach.
+  if (method === 'GET' && path === '/coachsched') {
+    const monday = mondayOf(DATE.test(body.week || '') ? body.week : today);
+    const { entries } = await scheduleFor(env, monday, addDays(monday, 6), ctx);
+    const minutes = coverageMinutes(entries);
+    const waiting = manager ? (await env.DB.prepare(`SELECT COUNT(*) n FROM co_requests WHERE status = 'pending'`).first()).n : 0;
+    const askedMe = myId ? (await env.DB.prepare(`SELECT COUNT(*) n FROM co_lines l JOIN co_requests r ON r.id = l.request_id WHERE l.cover_id = ? AND l.cover_status = 'asked' AND r.status IN ('pending','info','approved') AND l.date >= ?`).bind(myId, today).first()).n : 0;
+    return json({ manager, mineId: myId, today, monday, coaches: pubCoaches, groups: SCHED_GROUPS, entries, waiting, askedMe,
+      weekMinutes: manager ? minutes : minutes.filter((m) => m.coach_id === myId) });
+  }
+
+  // Grid (read: everyone; write: managers)
+  if (method === 'GET' && path === '/coachsched/grid') {
+    return json({ manager, coaches: pubCoaches, groups: SCHED_GROUPS,
+      seasons: sched.seasons.map((s) => ({ id: s.id, label: s.label, start: s.start, end: s.end, base: s.base })), grid: cfg.grid, alt: cfg.alt || {}, dryland: cfg.dryland });
+  }
+  if (method === 'POST' && path === '/coachsched/grid') {
+    if (!manager) return fail(403, 'Only an owner or the Staff records role can change the coaching grid.');
+    const p = parseGrid(body, sched, coachIds);
+    if (p.error) return fail(400, p.error);
+    cfg.grid[p.season] = p.grid;
+    cfg.alt = { ...(cfg.alt || {}), [p.season]: p.alt };
+    cfg.dryland = [...cfg.dryland.filter((b) => b.season !== p.season), ...p.dryland];
+    await saveCfg(env, cfg, me.email);
+    await log('edit grid', p.season);
+    return json({ ok: true });
+  }
+
+  // Settings (managers)
+  if (path === '/coachsched/settings' || path === '/coachsched/test') {
+    if (!manager) return fail(403, 'Only an owner or the Staff records role can change these settings.');
+    const sa = saInfo(env);
+    if (method === 'GET') return json({ settings: { ...cfg.settings, chat_webhook: cfg.settings.chat_webhook ? cfg.settings.chat_webhook.replace(/(key|token)=[^&]+/g, '$1=…') : '', chat_set: !!cfg.settings.chat_webhook },
+      serviceAccount: sa ? sa.email : null, period: payPeriod(cfg.settings, today) });
+    if (method === 'POST' && path === '/coachsched/settings') {
+      const s = { ...cfg.settings };
+      if (body.new_topic) s.ntfy_topic = newTopic();
+      if (body.notify != null) s.notify = !!body.notify;
+      if (body.chat_webhook != null) {
+        const w = String(body.chat_webhook).trim();
+        if (w && !WEBHOOK_OK.test(w)) return fail(400, 'That does not look like a Google Chat webhook (it starts https://chat.googleapis.com/v1/spaces/…).');
+        s.chat_webhook = w;
+      }
+      if (body.chat_days != null) { const n = +body.chat_days; if (!Number.isInteger(n) || n < 0 || n > 30) return fail(400, 'Chat window: 0 to 30 days.'); s.chat_days = n; }
+      if (body.calendar_id != null) s.calendar_id = clean(body.calendar_id, 200) || COACHES_CAL;
+      if (body.pay_start != null) { if (!DATE.test(body.pay_start)) return fail(400, 'Give the first day of a pay period.'); s.pay_start = body.pay_start; }
+      if (body.pay_days != null) { const n = +body.pay_days; if (![7, 14, 15, 28, 31].includes(n) && !(n >= 7 && n <= 31)) return fail(400, 'Pay period: 7 to 31 days.'); s.pay_days = n; }
+      cfg.settings = s;
+      await saveCfg(env, cfg, me.email);
+      await log('edit settings', '');
+      return json({ ok: true, topic: s.ntfy_topic });
+    }
+    if (method === 'POST' && path === '/coachsched/test') {
+      if (body.what === 'push') return json({ ok: await push(env, cfg, 'Coaching schedule test', 'Push alerts for coach time off are working.', origin + '/admin/', fetchImpl) });
+      if (body.what === 'chat') return json({ ok: await chat(env, cfg, 'Coaching schedule: test message. Time off within 7 days will post here.', fetchImpl) });
+      if (body.what === 'calendar') {
+        try {
+          const id = await putEvent(env, cfg.settings.calendar_id, null, { date: today, summary: 'Coaching schedule test (deleting)', description: '' }, fetchImpl);
+          await deleteEvent(env, cfg.settings.calendar_id, id, fetchImpl);
+          return json({ ok: true });
+        } catch (e) { return fail(400, e.message); }
+      }
+      if (body.what === 'sync') { const r = await runDaily(env, fetchImpl); await log('sync', `${r.synced} requests`); return json({ ok: true, ...r }); }
+      return fail(400, 'Unknown test.');
+    }
+  }
+
+  // The form: a coach's practices on each date, with who is free to cover each one.
+  if (method === 'GET' && path === '/coachsched/slots') {
+    const cid = manager && body.coach_id ? +body.coach_id : myId;
+    const from = DATE.test(body.from || '') ? body.from : today, to = DATE.test(body.to || '') ? body.to : from;
+    if (!cid || !coachIds.has(cid)) return fail(400, 'Choose a coach.');
+    if (to < from || daysApart(from, to) > 62) return fail(400, 'Choose up to two months at a time.');
+    const { entries } = await scheduleFor(env, from, to, ctx);
+    const days = datesBetween(from, to).map((d) => {
+      const todays = entries.filter((e) => e.date === d);
+      const slots = todays.filter((e) => e.coaches.some((c) => c.id === cid && c.role === 'regular')).map((e) => {
+        const s = toMin(e.start), t = toMin(e.end);
+        const busy = new Set(todays.filter((o) => o !== e && !o.cancelled && s != null && o.start && toMin(o.start) < t && toMin(o.end) > s).flatMap((o) => o.coaches.filter((c) => c.status === 'on').map((c) => c.id)));
+        const out = new Set(todays.flatMap((o) => o.coaches.filter((c) => c.status === 'out').map((c) => c.id)));
+        const free = pubCoaches.filter((c) => c.id !== cid && activeOn(c, d) && c.active && !busy.has(c.id) && !out.has(c.id) && !e.coaches.some((x) => x.id === c.id && x.status === 'on')).map((c) => c.id);
+        return { key: e.key, label: e.label, kind: e.kind, text: e.text, start: e.start, end: e.end, cancelled: e.cancelled, others: e.coaches.filter((c) => c.id !== cid && c.status === 'on').map((c) => c.name), free };
+      });
+      return { date: d, label: shortDay(d), slots };
+    });
+    return json({ coach_id: cid, days });
+  }
+
+  // Requests list
+  if (method === 'GET' && path === '/coachsched/requests') {
+    const past = body.past ? 400 : 14;
+    const rows = (await env.DB.prepare(`SELECT r.*, (SELECT MIN(date) FROM co_lines WHERE request_id = r.id) first_day, (SELECT MAX(date) FROM co_lines WHERE request_id = r.id) last_day
+      FROM co_requests r WHERE (SELECT MAX(date) FROM co_lines WHERE request_id = r.id) >= ? ORDER BY first_day`).bind(addDays(today, -past)).all()).results;
+    const ids = rows.map((r) => r.id);
+    const lines = ids.length ? (await env.DB.prepare(`SELECT * FROM co_lines WHERE request_id IN (${ids.map(() => '?').join(',')}) ORDER BY date, id`).bind(...ids).all()).results : [];
+    const posts = ids.length ? (await env.DB.prepare(`SELECT * FROM co_posts WHERE request_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
+    const hist = ids.length ? (await env.DB.prepare(`SELECT * FROM co_history WHERE request_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`).bind(...ids).all()).results : [];
+    const visible = rows.filter((r) => manager || r.coach_id === myId || lines.some((l) => l.request_id === r.id && l.cover_id === myId))
+      .map((r) => ({ ...r, name: byId[r.coach_id] ? byId[r.coach_id].name : '?', lines: lines.filter((l) => l.request_id === r.id).map((l) => ({ ...l, label: slotLabel(cfg, l.slot) })),
+        posts: manager ? posts.filter((p) => p.request_id === r.id) : [], history: hist.filter((h) => h.request_id === r.id) }));
+    return json({ manager, mineId: myId, today, requests: visible, coaches: pubCoaches });
+  }
+
+  if (method === 'POST' && path === '/coachsched/requests') {
+    const cid = manager && body.coach_id ? +body.coach_id : myId;
+    if (!cid || !coachIds.has(cid)) return fail(400, 'Choose a coach.');
+    const p = parseLines(body.lines, cid, coachIds, today, manager);
+    if (p.error) return fail(400, p.error);
+    const self = myId === cid && manager; // JP's own time off is approved straight away
+    const r = await env.DB.prepare(`INSERT INTO co_requests (coach_id, status, note, created_by, updated_by, decided_by, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .bind(cid, self ? 'approved' : 'pending', clean(body.note, 600), me.email, me.email, self ? me.email : null, self ? new Date().toISOString().replace('T', ' ').slice(0, 19) : null).run();
+    const id = r.meta.last_row_id;
+    await writeLines(env, id, p.lines);
+    await history(env, id, me.email, self ? 'added and approved' : 'submitted', p.lines.map((l) => `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}`).join(', '));
+    const req = await loadRequest(env, id);
+    if (self) await scheduleSuggestions(env, req, cfg, me.email);
+    else if (cid === myId || !manager) await push(env, cfg, `Time off: ${byId[cid].name}`, req.lines.map((l) => `${shortDay(l.date)} ${lineText(cfg, l, byId)}`).join('\n').slice(0, 900), link(id), fetchImpl);
+    await sync(id);
+    await log('time off request', `${byId[cid].name}: ${p.lines.length} practice${p.lines.length === 1 ? '' : 's'}`);
+    return json({ ok: true, id, status: self ? 'approved' : 'pending' });
+  }
+
+  let m = path.match(/^\/coachsched\/requests\/(\d+)\/(edit|decide|withdraw|sync)$/);
+  if (method === 'POST' && m) {
+    const id = +m[1], act = m[2];
+    const r = await loadRequest(env, id);
+    if (!r) return fail(404, 'That request was not found.');
+    const own = r.coach_id === myId;
+    const who = byId[r.coach_id] ? byId[r.coach_id].name : 'Coach';
+    if (act === 'sync') { if (!manager) return fail(403, 'Managers only.'); await sync(id); return json({ ok: true }); }
+    if (act === 'edit') {
+      if (!own && !manager) return fail(403, 'You can only edit your own requests.');
+      if (['denied', 'withdrawn'].includes(r.status) && !manager) return fail(400, 'This request is closed. Make a new one.');
+      const p = parseLines(body.lines, r.coach_id, coachIds, today, manager);
+      if (p.error) return fail(400, p.error);
+      // Past days can't be changed by a coach: keep them as they were
+      const keepPast = manager ? [] : r.lines.filter((l) => l.date < today);
+      const lines = [...keepPast.map((l) => ({ date: l.date, slot: l.slot, part: l.part, at_time: l.at_time, cover_id: l.cover_id, cover_how: l.cover_how, cover_note: l.cover_note })), ...p.lines.filter((l) => l.date >= today || manager)];
+      const selfOk = own && manager;
+      const status = selfOk ? 'approved' : (r.status === 'approved' || r.status === 'info' || r.status === 'denied' || r.status === 'withdrawn') && !manager ? 'pending' : r.status;
+      await env.DB.prepare(`UPDATE co_requests SET note = ?, status = ?, edited_after_ok = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
+        .bind(clean(body.note ?? r.note, 600), status, r.status === 'approved' && status === 'pending' ? 1 : r.edited_after_ok, me.email, id).run();
+      await writeLines(env, id, lines, r.lines);
+      await history(env, id, me.email, 'edited', status !== r.status ? `back to ${status}` : '');
+      const req = await loadRequest(env, id);
+      if (status === 'approved') await scheduleSuggestions(env, req, cfg, me.email);
+      if (!manager) await push(env, cfg, `Time off edited: ${who}${r.status === 'approved' ? ' (was approved)' : ''}`, req.lines.map((l) => `${shortDay(l.date)} ${lineText(cfg, l, byId)}`).join('\n').slice(0, 900), link(id), fetchImpl);
+      await sync(id);
+      await log('edit time off', `${who} #${id}`);
+      return json({ ok: true, status });
+    }
+    if (act === 'withdraw') {
+      if (!own && !manager) return fail(403, 'You can only withdraw your own requests.');
+      if (r.status === 'withdrawn') return json({ ok: true });
+      await env.DB.prepare(`UPDATE co_requests SET status = 'withdrawn', updated_by = ?, updated_at = datetime('now') WHERE id = ?`).bind(me.email, id).run();
+      await history(env, id, me.email, 'withdrawn', clean(body.reason, 300));
+      if (!manager) await push(env, cfg, `Time off withdrawn: ${who}`, r.lines.map((l) => shortDay(l.date) + ' ' + slotLabel(cfg, l.slot)).join(', ').slice(0, 600), link(id), fetchImpl);
+      await sync(id);
+      await log('withdraw time off', `${who} #${id}`);
+      return json({ ok: true });
+    }
+    if (act === 'decide') {
+      if (!manager) return fail(403, 'Only JP (or the Staff records role) decides time off.');
+      const action = body.action, reply = clean(body.reply, 600);
+      const status = { approve: 'approved', deny: 'denied', info: 'info' }[action];
+      if (!status) return fail(400, 'Choose approve, deny or ask for more information.');
+      if (status === 'info' && !reply) return fail(400, 'Say what you need to know.');
+      await env.DB.prepare(`UPDATE co_requests SET status = ?, reply = ?, decided_by = ?, decided_at = datetime('now'), edited_after_ok = CASE WHEN ? = 'approved' THEN 0 ELSE edited_after_ok END WHERE id = ?`)
+        .bind(status, reply, me.email, status, id).run();
+      await history(env, id, me.email, status, reply);
+      if (status === 'approved') await scheduleSuggestions(env, await loadRequest(env, id), cfg, me.email);
+      await sync(id);
+      await log(`time off ${status}`, `${who} #${id}`);
+      return json({ ok: true, status });
+    }
+  }
+
+  m = path.match(/^\/coachsched\/lines\/(\d+)\/(cover|captyn|assign)$/);
+  if (method === 'POST' && m) {
+    const l = await env.DB.prepare(`SELECT l.*, r.coach_id, r.status FROM co_lines l JOIN co_requests r ON r.id = l.request_id WHERE l.id = ?`).bind(+m[1]).first();
+    if (!l) return fail(404, 'That practice was not found.');
+    if (m[2] === 'assign') {
+      if (!manager) return fail(403, 'Only JP (or the Staff records role) assigns coverage.');
+      const cid = +body.cover_id;
+      if (body.cover_how && body.cover_how !== 'coach') {
+        if (!COVER_HOW.includes(body.cover_how)) return fail(400, 'Unknown cover.');
+        await env.DB.prepare(`UPDATE co_lines SET cover_how = ?, cover_id = NULL, cover_status = '' WHERE id = ?`).bind(body.cover_how, l.id).run();
+      } else {
+        if (!coachIds.has(cid) || cid === l.coach_id) return fail(400, 'Choose the covering coach.');
+        await env.DB.prepare(`UPDATE co_lines SET cover_how = 'coach', cover_id = ?, cover_status = 'accepted' WHERE id = ?`).bind(cid, l.id).run();
+      }
+      const what = body.cover_how && body.cover_how !== 'coach' ? body.cover_how : firstName(byId[cid].name);
+      await history(env, l.request_id, me.email, 'cover assigned', `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}: ${what}`);
+      if (l.status === 'approved') await scheduleSuggestions(env, await loadRequest(env, l.request_id), cfg, me.email);
+      await sync(l.request_id);
+      await log('assign cover', `#${l.request_id} ${shortDay(l.date)} ${slotLabel(cfg, l.slot)}: ${what}`);
+      return json({ ok: true });
+    }
+    if (m[2] === 'captyn') {
+      if (!manager) return fail(403, 'Managers only.');
+      await env.DB.prepare(`UPDATE co_lines SET captyn = ? WHERE id = ?`).bind(body.on ? 1 : 0, l.id).run();
+      return json({ ok: true });
+    }
+    if (l.cover_id !== myId && !manager) return fail(403, 'Only the covering coach can answer.');
+    const ans = body.answer === 'accepted' ? 'accepted' : body.answer === 'declined' ? 'declined' : null;
+    if (!ans || l.cover_how !== 'coach') return fail(400, 'Say whether you can cover it.');
+    await env.DB.prepare(`UPDATE co_lines SET cover_status = ? WHERE id = ?`).bind(ans, l.id).run();
+    const cover = byId[l.cover_id] ? byId[l.cover_id].name : 'Covering coach';
+    await history(env, l.request_id, me.email, ans === 'accepted' ? 'cover confirmed' : 'cover declined', `${cover}: ${shortDay(l.date)} ${slotLabel(cfg, l.slot)}${body.note ? ' – ' + clean(body.note, 200) : ''}`);
+    if (ans === 'declined' && !manager) await push(env, cfg, `Cover declined: ${cover}`, `${shortDay(l.date)} ${slotLabel(cfg, l.slot)} for ${byId[l.coach_id] ? byId[l.coach_id].name : 'a coach'} is not covered.`, link(l.request_id), fetchImpl);
+    await sync(l.request_id);
+    await log('cover ' + ans, `${cover} #${l.request_id}`);
+    return json({ ok: true });
+  }
+
+  // JP assigns coverage for one date: { date, slot, coaches: [ids on deck that day], note }. Compared with the grid,
+  // extra coaches become 'add' and grid coaches left out become 'remove'. Not time off: no tally, no request.
+  if (method === 'POST' && path === '/coachsched/assign') {
+    if (!manager) return fail(403, 'Only JP (or the Staff records role) assigns coverage.');
+    const date = clean(body.date, 10), slot = clean(body.slot, 40);
+    if (!DATE.test(date)) return fail(400, 'Choose a date.');
+    const day = buildDays(sched, cfg, coaches, await approvedChanges(env, date, date), [], [date]).find((e) => e.key === slot);
+    if (!day) return fail(400, 'There is no such practice that day.');
+    const want = [...new Set((Array.isArray(body.coaches) ? body.coaches : []).map(Number).filter((id) => coachIds.has(id)))];
+    const base = day.coaches.map((c) => c.id);
+    await env.DB.prepare(`DELETE FROM co_assign WHERE date = ? AND slot = ?`).bind(date, slot).run();
+    const note = clean(body.note, 200);
+    for (const id of want.filter((id) => !base.includes(id))) await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email) VALUES (?, ?, ?, 'add', ?, ?)`).bind(date, slot, id, note, me.email).run();
+    for (const id of base.filter((id) => !want.includes(id))) await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email) VALUES (?, ?, ?, 'remove', ?, ?)`).bind(date, slot, id, note, me.email).run();
+    await log('assign coverage', `${shortDay(date)} ${slotLabel(cfg, slot)}: ${want.map((id) => firstName(byId[id].name)).join(', ') || 'nobody'}`);
+    return json({ ok: true });
+  }
+  // Alternating slot: fill the next N weeks in turn, starting with one coach. Dates already picked are left alone.
+  if (method === 'POST' && path === '/coachsched/assign/rotate') {
+    if (!manager) return fail(403, 'Only JP (or the Staff records role) assigns coverage.');
+    const slot = clean(body.slot, 40), from = DATE.test(body.from || '') ? body.from : today, weeks = Math.max(1, Math.min(26, +body.weeks || 8));
+    const wd = +body.dow;
+    const dates = datesBetween(from, addDays(from, weeks * 7 - 1)).filter((d) => dow(d) === wd);
+    if (!dates.length) return fail(400, 'No dates to fill.');
+    const [changes, existing] = await Promise.all([approvedChanges(env, dates[0], dates[dates.length - 1]), assignsBetween(env, dates[0], dates[dates.length - 1])]);
+    const ents = buildDays(sched, cfg, coaches, changes, [], dates).filter((e) => e.key === slot && e.rotation && !e.cancelled);
+    if (!ents.length) return fail(400, 'That practice does not alternate on that day.');
+    const order = ents[0].rotation.map((c) => c.id);
+    let i = Math.max(0, order.indexOf(+body.first)), filled = 0;
+    for (const e of ents) {
+      if (existing.some((a) => a.date === e.date && a.slot === slot && a.kind === 'add')) { const who = existing.find((a) => a.date === e.date && a.slot === slot && a.kind === 'add').coach_id; i = (order.indexOf(who) + 1) % order.length; continue; }
+      await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email) VALUES (?, ?, ?, 'add', 'alternating', ?) ON CONFLICT(date, slot, coach_id) DO NOTHING`).bind(e.date, slot, order[i], me.email).run();
+      i = (i + 1) % order.length; filled++;
+    }
+    await log('alternate coverage', `${slotLabel(cfg, slot)} ${DAY3[wd]}: ${filled} dates`);
+    return json({ ok: true, filled });
+  }
+
+  // Hours: practice coverage per pay period (coaches: their own)
+  if (method === 'GET' && path === '/coachsched/hours') {
+    const p = payPeriod(cfg.settings, DATE.test(body.date || '') ? body.date : today);
+    const { entries } = await scheduleFor(env, p.start, p.end, ctx);
+    const mins = coverageMinutes(entries).filter((x) => manager || x.coach_id === myId);
+    const ids = manager ? coaches.filter((c) => (c.active && (!c.ended_on || c.ended_on >= p.start)) || mins.some((x) => x.coach_id === c.id)).map((c) => c.id) : [myId];
+    const rows = ids.map((id) => {
+      const mine = mins.filter((x) => x.coach_id === id).sort((a, b) => (a.date < b.date ? -1 : 1));
+      return { coach_id: id, name: byId[id] ? byId[id].name : '?', minutes: mine.reduce((a, x) => a + x.minutes, 0), days: mine };
+    });
+    return json({ manager, period: p, prev: addDays(p.start, -1), next: addDays(p.end, 1), today, rows, upcoming: p.end >= today });
+  }
+
+  // Time-off tally + meet log for a season (coaches: their own)
+  if (method === 'GET' && path === '/coachsched/tally') {
+    const t = await tally(env, sched, cfg, coaches.filter((c) => manager || c.id === myId), body.season);
+    return json({ manager, seasons: sched.seasons.map((s) => ({ id: s.id, label: s.label })), ...t });
+  }
+  return null;
+}
+
+// Overview count for the console
+export async function pendingTimeOff(env) {
+  return (await env.DB.prepare(`SELECT COUNT(*) n FROM co_requests WHERE status = 'pending'`).first()).n;
+}
