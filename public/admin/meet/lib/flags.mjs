@@ -5,6 +5,9 @@ import { sameSwimmer, fmt } from './parse.mjs';
 
 export const DEFAULT_CUTS = ['NC AG', 'NC Senior', 'Futures 18&U', 'Winter Jrs 18&U', 'Sectionals (max)'];
 export const ev = (dist, stroke) => `${dist} ${stroke}`;
+// Display order for championship standards (B–AAAA first, then state, zone, sectional, national).
+const CUT_ORDER = [/^B$/, /^BB$/, /^A$/, /^AA$/, /^AAA$/, /^AAAA$/, /NC AG/, /ESSZ AG/, /NC Senior/, /ESSZ Sr/, /Sectionals/, /Futures 18/, /Winter Jrs 18/, /Winter Jrs Bonus/, /Jr Nat/, /Futures 19/, /US Open/, /Nationals/];
+export const cutOrder = (names) => [...names].sort((a, b) => { const i = (c) => { const k = CUT_ORDER.findIndex((re) => re.test(c)); return k < 0 ? 99 : k; }; return i(a) - i(b) || a.localeCompare(b); });
 
 export function recordGroup(age) { return age <= 10 ? '10 & U' : age <= 12 ? '11-12' : age <= 14 ? '13-14' : age <= 16 ? '15-16' : age <= 18 ? '17-18' : null; }
 export function top10Group(age) { return age <= 10 ? '10 & Under' : age <= 12 ? '11-12' : age <= 14 ? '13-14' : age <= 16 ? '15-16' : age <= 18 ? '17-18' : null; }

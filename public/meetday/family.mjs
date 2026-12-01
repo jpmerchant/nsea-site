@@ -56,7 +56,7 @@ async function refresh() {
   }
   syncBadge();
   // Don't redraw while someone is typing feedback.
-  if (document.activeElement?.id !== 'fb') render();
+  if (document.activeElement?.id !== 'fb' && route().v !== 'follow') render();
 }
 function pickMeet(meets) {
   const t = todayIso();
@@ -73,6 +73,7 @@ function syncBadge() {
 function render() {
   const r = route();
   if (!KEY || (S.err && S.err.status === 401)) return renderNoKey();
+  if (r.v === 'follow') { tabs(r); return renderFollow(); }
   const V = S.view;
   if (!V) { tabs(r); app.innerHTML = S.me ? noMeet() : '<p class="empty">Loading…</p>'; return; }
   tabs(r);
@@ -93,7 +94,7 @@ function renderNoKey() {
 function noMeet() {
   return `<div class="hello"><p class="kicker">${esc(S.me.family ? S.me.family + ' family' : 'Your family')}</p><h1>No meet open yet</h1></div>
     <div class="card"><p>Meet Day opens for families when the coaches turn it on for a meet your swimmer${S.me.swimmers.length > 1 ? 's are' : ' is'} entered in.</p>
-    <p class="small muted">Linked swimmers: ${esc(S.me.swimmers.join(', ') || 'none yet')}.</p></div>${feedbackCard()}`;
+    <p class="small muted">Linked swimmers: ${esc(S.me.swimmers.join(', ') || 'none yet')}.</p><p class="small"><a href="#/follow">Choose the standards to follow ›</a></p></div>${feedbackCard()}`;
 }
 const meetChips = () => (S.me && S.me.meets.length > 1 ? `<div class="chips" style="margin-bottom:10px">${S.me.meets.map((m) => `<button class="chip" data-act="meet" data-id="${esc(m.id)}" aria-pressed="${m.id === S.meetId}">${esc(m.short || m.name)}</button>`).join('')}</div>` : '');
 const meetDays = (V) => V.days.map((d) => d.day);
@@ -124,9 +125,21 @@ function swimCard(s, V, { soon = false } = {}) {
   return `<div class="card swim ${r ? 'done' : soon ? 'soon' : ''} ${s.scratched ? 'scr' : ''}">
     <div class="row1"><div><div class="ev">#${s.event > 9000 ? 'TT' : s.event} ${esc(evName(s.title))}${s.round === 'Prelims' ? ' <span class="small muted">prelims</span>' : ''}</div>${many(V) || s.relay ? `<div class="who">${esc(s.name)}</div>` : ''}</div><div class="hl">${esc(where)}</div></div>
     <div class="meta">${esc(meta)}${pills.join('')}</div>
+    ${targetsHtml(s)}
     ${s.relay && s.legs && s.legs.length ? `<div class="meta">Legs: ${s.legs.map((x, i) => `${i + 1} ${esc(x)}`).join(' · ')}</div>` : ''}
     ${res}</div>`;
 }
+
+// Before a swim, for a family following standards: each target and how much the seed has to drop to get there.
+function targetsHtml(s) {
+  if (!s.targets || !s.targets.length) return '';
+  const one = (t) => `<span class="pill tgt ${t.kind}">${esc(t.label)}${t.cs != null ? ' ' + fmt(t.cs) : ''}${t.sub ? ' · ' + esc(t.sub) : ''}${t.cs != null && s.seed != null ? ` · drop <b>${fmt(s.seed - t.cs)}</b>` : ''}</span>`;
+  return `<div class="targets"><span class="small muted">Chasing</span> ${s.targets.slice(0, 3).map(one).join('')}${s.targets.length > 3 ? `<span class="small muted">+${s.targets.length - 3} more</span>` : ''}</div>`;
+}
+const followLine = (V) => {
+  const any = V.swims.some((s) => s.following);
+  return `<a class="small" href="#/follow">${any ? 'What we follow ›' : 'Choose standards to follow ›'}</a>`;
+};
 
 function renderToday(V, dayArg) {
   const ds = meetDays(V);
@@ -140,7 +153,7 @@ function renderToday(V, dayArg) {
       <div class="big">${next.heat ? `Heat ${next.heat}` : 'Heat TBD'}${next.lane ? ` · Lane ${next.lane}` : ''}</div>
       <div class="sub">${next.pool ? esc(next.pool) + ' · ' : ''}${next.start ? `about ${hm(next.start)}${m > 0 ? ` (in ~${m < 90 ? m + ' min' : Math.round(m / 60) + ' h'})` : ' (any minute)'}` : 'time TBD'}${next.est ? ' · estimated' : ''}</div></div>`; })() : '';
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>${isToday ? 'Today' : esc(dayName(day))}</h1>
-    <p class="small muted" style="margin:2px 0 0">${esc(V.swimmers.map((s) => s.name).join(' · '))}</p></div>
+    <p class="small muted" style="margin:2px 0 0">${esc(V.swimmers.map((s) => s.name).join(' · '))} · ${followLine(V)}</p></div>
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
     ${D ? D.blocks.filter((b) => list.some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
@@ -203,6 +216,8 @@ function renderInfo(V) {
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>Meet info</h1></div>
     ${V.days.map((d) => `<details class="info" ${d.day === curDay(V) ? 'open' : ''}><summary>${esc(dayName(d.day))}: warm-ups &amp; sessions</summary><ul>${d.blocks.map((b) => `<li><b>${esc(b.name)}</b>${b.label ? ' · ' + esc(b.label) : ''}${b.warmup ? `<br>Warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' · ' + esc(b.warmup.group) : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''}${b.warmup.lanes ? ' · lanes ' + esc(b.warmup.lanes) : ''}` : ''}${b.start ? `<br>Events ${esc(hm(b.start))}${b.finish ? ' to about ' + esc(hm(b.finish)) : ''}` : ''}</li>`).join('')}</ul></details>`).join('')}
     ${V.info.map((g) => `<details class="info"><summary>${esc(g.title)}</summary><ul>${g.items.map((x) => `<li>${linkify(x)}</li>`).join('')}</ul></details>`).join('')}
+    <div class="card"><h3>What we follow</h3><p class="small muted">Pick the time standards, team records and Top 10 you want to follow for each swimmer. Before each swim you'll see the targets; after it, any new ones reached. Saved for the whole season.</p>
+      <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>
     <div class="card"><h3>Phone alerts</h3><p class="small muted">A notification when your swimmer is about 15 minutes from swimming, when a time comes in, and when they make finals. This is new; tell us how it goes.</p>
       ${!pushOk ? `<p class="small">${ios && !standalone ? 'On iPhone, first add Meet Day to your Home Screen (Share › Add to Home Screen), open it from there, then turn alerts on.' : 'This browser can’t show alerts.'}</p>`
       : Notification.permission === 'denied' ? '<p class="small">Alerts are blocked for this site in your phone’s settings.</p>'
@@ -211,6 +226,26 @@ function renderInfo(V) {
     ${feedbackCard()}`;
   checkPush();
 }
+// ---------- what to follow, per child ----------
+async function renderFollow() {
+  app.innerHTML = `<div class="hello"><p class="kicker">Each swimmer</p><h1>What we follow</h1></div><p class="empty">Loading…</p>`;
+  try { S.follow = await api('GET', '/follow'); } catch (e) { app.innerHTML = `<div class="card"><p>${esc(e.message)}</p><p class="small muted">This needs a signal.</p></div>`; return; }
+  if (route().v !== 'follow') return;
+  const kids = S.follow.children;
+  app.innerHTML = `<div class="hello"><p class="kicker">${S.view ? `<a href="#/today">‹ ${esc(S.view.meet.short)}</a>` : 'Each swimmer'}</p><h1>What we follow</h1></div>
+    <p class="small muted">Before each swim you'll see the targets you pick here and how much time it takes to get there. After the swim, any new ones reached. Saved for the whole season.</p>
+    ${kids.length ? kids.map((k, i) => `<div class="card" data-kid="${i}"><h3 style="margin:0">${esc(k.name)}</h3>${k.group ? `<p class="small muted" style="margin:2px 0 8px">Standards for ${esc(k.group)}</p>` : ''}
+      ${k.custom ? '' : `<p class="small" style="margin:4px 0 8px">Now: what the coaches picked for each session, no targets. Pick below to choose your own.</p>`}
+      <p class="kicker" style="margin-top:8px">Time standards</p>
+      ${k.options.length ? `<div class="wrapchips">${k.options.map((o) => `<button class="chip" data-act="fol-cut" data-c="${esc(o)}" aria-pressed="${k.cuts.includes(o)}">${esc(o)}</button>`).join('')}</div>` : '<p class="small muted">No standards loaded for this swimmer yet.</p>'}
+      <p class="kicker" style="margin-top:12px">Team boards</p>
+      <label class="tick"><input type="checkbox" data-k="records" ${k.records ? 'checked' : ''}> Team records</label>
+      <label class="tick"><input type="checkbox" data-k="top10" ${k.top10 ? 'checked' : ''}> Top 10</label>
+      <div class="btns" style="margin-top:10px"><button class="btn solid" data-act="fol-save" data-i="${i}">Save</button>${k.custom ? `<button class="btn ghost" data-act="fol-reset" data-i="${i}">Use the coaches' picks</button>` : ''}</div></div>`).join('')
+      : '<div class="card"><p class="muted">No swimmers are linked to your family yet.</p></div>'}
+    <p class="small muted">Records and Top 10 you reach show once results are official.</p>`;
+}
+
 const linkify = (x) => esc(x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 function feedbackCard() {
   return `<div class="card"><h3>Send feedback</h3><p class="small muted">What helped, what was confusing, what you wish it showed. Goes to the coaches.</p>
@@ -252,6 +287,16 @@ document.addEventListener('click', async (ev) => {
       await api('POST', '/feedback', { meet: S.meetId, page: route().v, text }); $('#fb').value = ''; toast('Thanks! Sent to the coaches.'); return;
     }
     if (a === 'push') { t.disabled = true; if (t.dataset.on === '1') await pushOn(); else await pushOff(); render(); return; }
+    if (a === 'fol-cut') { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); return; }
+    if (a === 'fol-save' || a === 'fol-reset') {
+      const k = S.follow.children[+t.dataset.i], card = t.closest('[data-kid]');
+      t.disabled = true;
+      if (a === 'fol-reset') await api('POST', '/follow', { usaId: k.usaId, reset: true });
+      else await api('POST', '/follow', { usaId: k.usaId, cuts: [...card.querySelectorAll('[data-act="fol-cut"][aria-pressed="true"]')].map((x) => x.dataset.c),
+        records: card.querySelector('[data-k="records"]').checked, top10: card.querySelector('[data-k="top10"]').checked });
+      toast(a === 'fol-reset' ? `${k.name.split(' ')[0]}: back to the coaches' picks` : `Saved for ${k.name.split(' ')[0]}`);
+      await refresh(); if (route().v === 'follow') renderFollow(); return;
+    }
     if (a === 'share-recap') { try { await navigator.share({ title: 'Meet Day', text: recapText(S.view, t.dataset.d) }); } catch { /* cancelled */ } return; }
   } catch (e) { toast(e.message || 'That didn’t work'); t.disabled = false; }
 });

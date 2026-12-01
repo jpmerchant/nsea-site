@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildRefs } from '../public/admin/meet/lib/refs.mjs';
 import { derive } from '../public/admin/meet/lib/model.mjs';
-import { familyView, findSwimmers, parseInfoText, infoText } from '../worker/meetday-family-view.mjs';
+import { familyView, findSwimmers, parseInfoText, infoText, targetsFor } from '../worker/meetday-family-view.mjs';
 import { handleMeetdayFamily, handleFamilyAdmin, alertsFor, runFamilyAlerts, _clearFamilyCache } from '../worker/meetday-family.mjs';
 import { handleMeetdayAdmin } from '../worker/meetday.mjs';
 
@@ -66,6 +66,26 @@ test('family view: own swimmer in full, teammates names only, nothing coach-only
   assert.deepEqual(V2.swims[0].honors.map((h) => h.label), ['Team record 15-16']);
   // Name match when the meet file has no USA Swimming ID
   assert.deepEqual([...findSwimmers(P, [{ usa_id: 'ZZZ', name: 'Rocco Reef' }])], [3]);
+});
+
+test('family follow: targets before the swim, chosen cuts and boards after', () => {
+  const P = pkg();
+  const coral = { sex: 'F', age: 15, dist: 100, stroke: 'Back', name: 'Fishman, Coral', seed: 6620 };
+  assert.deepEqual(targetsFor(coral, P.refs, { cuts: ['NC Senior'], records: true, top10: false }).map((t) => [t.label, t.cs]), [['NC Senior', 6579], ['Team record 15-16', 6550]], 'nearest first');
+  assert.deepEqual(targetsFor(coral, P.refs, { cuts: [], records: false, top10: false }), []);
+  assert.deepEqual(targetsFor({ ...coral, seed: 6560 }, P.refs, { cuts: ['NC Senior'], records: true, top10: false }).map((t) => t.label), ['Team record 15-16'], 'a standard already reached is not a target');
+  // Before a result: targets only for a child whose family chose
+  let model = derive(P, []);
+  const none = familyView(P, model, new Set([1]), []);
+  assert.deepEqual(none.swims[0].targets, []); assert.equal(none.swims[0].following, false);
+  const fol = familyView(P, model, new Set([1]), [], new Map([[1, { cuts: ['NC Senior'], records: false, top10: true }]]));
+  assert.deepEqual(fol.swims[0].targets.map((t) => t.label), ['NC Senior']);
+  // After an official 1:05.40: the chosen standard and boards decide what shows
+  model = derive(P, [op('result', { entry: '11-P-1', time: 6540 }), op('official', { session: 2, on: true })]);
+  const dflt = familyView(P, model, new Set([1]), []).swims[0];
+  assert.deepEqual([dflt.cuts.map((c) => c.label), dflt.honors.map((h) => h.label)], [['NC Senior'], ['Team record 15-16']]);
+  const picky = familyView(P, model, new Set([1]), [], new Map([[1, { cuts: [], records: false, top10: true }]])).swims[0];
+  assert.deepEqual([picky.cuts, picky.honors, picky.targets], [[], [], []]);
 });
 
 test('family info text: coach text -> sections and back', () => {
@@ -130,6 +150,18 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   assert.deepEqual(v.json.swims.map((s) => s.result.time), [6540]);
   assert.ok(!JSON.stringify(v.json).includes('5990'));
   assert.deepEqual((await fam('GET', '/meet', { qs: `?id=fam-meet&v=${encodeURIComponent(v.json.v)}` })).json.same, true);
+
+  // What to follow: options for Coral's group, save, the view changes (and its version), reset
+  const fo = await fam('GET', '/follow');
+  assert.deepEqual(fo.json.children.map((c) => [c.name, c.group, c.options, c.custom, c.records]), [['Coral Fishman', '15-16 girls', ['NC Senior'], false, true]]);
+  assert.equal((await fam('POST', '/follow', { body: { usaId: 'AAAAAAAAAAAAA2', cuts: [] } })).status, 404, 'not their swimmer');
+  assert.equal((await fam('POST', '/follow', { body: { usaId: 'AAAAAAAAAAAAA1', cuts: [], records: false } })).status, 200);
+  const fv = await fam('GET', '/meet', { qs: `?id=fam-meet&v=${encodeURIComponent(v.json.v)}` });
+  assert.ok(!fv.json.same, 'a new choice changes the view');
+  assert.deepEqual([fv.json.swims[0].following, fv.json.swims[0].cuts], [true, []]);
+  assert.deepEqual((await fam('GET', '/follow')).json.children[0].custom, true);
+  await fam('POST', '/follow', { body: { usaId: 'AAAAAAAAAAAAA1', reset: true } });
+  assert.equal((await fam('GET', '/follow')).json.children[0].custom, false);
 
   // Coach list: link, who's in the meet, picker
   const list = await admin('GET', '/meetday/families', {}, '?meet=fam-meet');

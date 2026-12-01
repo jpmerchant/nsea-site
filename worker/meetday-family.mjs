@@ -16,6 +16,7 @@
 import { json, fail, clean, rand } from './util.mjs';
 import { derive } from '../public/admin/meet/lib/model.mjs';
 import { familyView, findSwimmers, familyViewOn, infoText, familyInfo } from './meetday-family-view.mjs';
+import { cutOrder, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { familySwimmers } from './families.mjs';
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
@@ -39,6 +40,38 @@ async function meetState(env, id) {
   return st;
 }
 export const _clearFamilyCache = () => cache.clear();
+// What a family follows, per child (meetday_family_follow), keyed by USA Swimming ID.
+async function followRows(env, email) {
+  const r = await env.DB.prepare(`SELECT usa_id, cuts, records, top10, updated_at FROM meetday_family_follow WHERE email = ?`).bind(String(email || '').toLowerCase()).all();
+  return r.results.map((x) => ({ usaId: x.usa_id, cuts: JSON.parse(x.cuts || '[]'), records: !!x.records, top10: !!x.top10, at: x.updated_at }));
+}
+// The same, as meet swimmer id -> choice for one meet, plus a version string for change checks.
+function followMap(pkg, roster, rows) {
+  const m = new Map();
+  for (const f of rows) {
+    const x = roster.find((y) => y.usa_id === f.usaId);
+    if (x) for (const id of findSwimmers(pkg, [x])) m.set(id, f);
+  }
+  return { map: m, v: rows.map((f) => `${f.usaId}@${f.at}`).sort().join(',') };
+}
+// Standards a child can follow: the ones in a loaded meet's standards for their sex and age group (the latest meet
+// they're in), else every standard in the latest meet.
+async function followOptions(env, child) {
+  const r = await env.DB.prepare(`SELECT id FROM meetday_meet ORDER BY start_date DESC LIMIT 8`).all();
+  let any = null;
+  for (const { id } of r.results) {
+    const st = await meetState(env, id);
+    if (!st) continue;
+    any ||= st.pkg.refs?.cutNames || [];
+    const hit = [...findSwimmers(st.pkg, [child])][0];
+    if (hit == null) continue;
+    const sw = st.pkg.swimmers.find((s) => s.id === hit);
+    const byEv = st.pkg.refs?.cuts?.[sw.sex]?.[cutGroup(sw.age)] || {};
+    const names = new Set(Object.values(byEv).flat().map((c) => c.name));
+    if (names.size) return { options: cutOrder([...names]), group: `${cutGroup(sw.age)} ${sw.sex === 'F' ? 'girls' : 'boys'}` };
+  }
+  return { options: cutOrder(any || []), group: null };
+}
 const lastName = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0];
 
 async function linkOf(env, req, url) {
@@ -94,9 +127,35 @@ export async function handleMeetdayFamily(req, env, url) {
     if (!st || !st.on) return fail(404, 'This meet is not open to families.');
     const mine = findSwimmers(st.pkg, roster);
     if (!mine.size) return fail(404, 'None of your swimmers are in this meet.');
-    const v = `${st.v}|${[...mine].sort().join('.')}`;
+    const fol = followMap(st.pkg, roster, await followRows(env, link.email));
+    const v = `${st.v}|${[...mine].sort().join('.')}|${fol.v}`;
     if (url.searchParams.get('v') === v) return json({ same: true, v });
-    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops) });
+    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map) });
+  }
+  // What to follow for each child: time standards, team records, Top 10. Saved for the season, used at every meet.
+  if (req.method === 'GET' && path === '/follow') {
+    const rows = await followRows(env, link.email);
+    const children = [];
+    for (const x of roster) {
+      const f = rows.find((r) => r.usaId === x.usa_id);
+      const o = await followOptions(env, x);
+      children.push({ usaId: x.usa_id, name: x.name, group: o.group, options: o.options, custom: !!f, cuts: f ? f.cuts : [], records: f ? f.records : true, top10: f ? f.top10 : true });
+    }
+    return json({ children });
+  }
+  if (req.method === 'POST' && path === '/follow') {
+    let b = {}; try { b = await req.json(); } catch { /* empty */ }
+    const x = roster.find((y) => y.usa_id === String(b.usaId || ''));
+    if (!x) return fail(404, 'That swimmer is not linked to your family.');
+    if (b.reset) {
+      await env.DB.prepare(`DELETE FROM meetday_family_follow WHERE email = ? AND usa_id = ?`).bind(link.email.toLowerCase(), x.usa_id).run();
+      return json({ ok: true });
+    }
+    const cuts = [...new Set((Array.isArray(b.cuts) ? b.cuts : []).map((c) => String(c).trim().slice(0, 40)).filter(Boolean))].slice(0, 40);
+    await env.DB.prepare(`INSERT INTO meetday_family_follow (email, usa_id, cuts, records, top10, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(email, usa_id) DO UPDATE SET cuts = excluded.cuts, records = excluded.records, top10 = excluded.top10, updated_at = excluded.updated_at`)
+      .bind(link.email.toLowerCase(), x.usa_id, JSON.stringify(cuts), b.records === false ? 0 : 1, b.top10 === false ? 0 : 1).run();
+    return json({ ok: true });
   }
   if (req.method === 'POST' && path === '/feedback') {
     let b = {}; try { b = await req.json(); } catch { /* empty */ }
@@ -284,7 +343,7 @@ export async function runFamilyAlerts(env, fetchImpl = fetch, date = new Date())
       const roster = await familySwimmers(env, L.email);
       const mine = findSwimmers(st.pkg, roster);
       if (!mine.size) continue;
-      const view = familyView(st.pkg, st.model, mine, st.ops);
+      const view = familyView(st.pkg, st.model, mine, st.ops, followMap(st.pkg, roster, await followRows(env, L.email)).map);
       const list = alertsFor(view, now, recent);
       if (!list.length) continue;
       const had = new Set((await env.DB.prepare(`SELECT key FROM meetday_push_sent WHERE link_id = ? AND meet_id = ?`).bind(linkId, m.id).all()).results.map((x) => x.key));

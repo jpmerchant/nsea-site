@@ -98,3 +98,12 @@ table.team tr.me td{background:var(--teal-tint);font-weight:600}
 .recap td{padding:5px 4px;border-top:1px solid var(--line)}
 .recap td.num{text-align:right;font-family:var(--f-mono);white-space:nowrap}
 .ok-msg{color:var(--teal-dark);font-weight:600}
+
+/* What we follow (per child) and targets on swim cards */
+.wrapchips{display:flex;flex-wrap:wrap;gap:6px}
+.tick{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:15px}
+.tick input{width:20px;height:20px;accent-color:var(--teal)}
+.targets{margin-top:6px}
+.pill.tgt{background:var(--violet-tint, #efeaf8);color:var(--violet)}
+.pill.tgt.record,.pill.tgt.top10{background:var(--coral-light);color:#a3260f}
+.pill.tgt b{font-weight:700}

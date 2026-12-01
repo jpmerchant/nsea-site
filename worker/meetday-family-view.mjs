@@ -6,10 +6,14 @@
 //  * Teammates: names in a team heat/lane list, never their times.
 //  * Results show live, labeled unofficial until the session is official.
 //  * New cuts show live; team records and Top 10 only once official.
-//  * Never: coach notes and tags, stars, coach DQ calls (only the official DQ reason), pre-race "close to a cut" flags,
+//  * Families can choose, per child, which standards and whether team records / Top 10 to follow (JP, Dec 1 2026).
+//    Then those decide the new cuts and honors, and each swim shows its targets before the race. With no choice saved,
+//    the coaches' session picks apply and no targets show.
+//  * Never: coach notes and tags, stars, coach DQ calls (only the official DQ reason), coaches' "close to a cut" flags,
 //    check-in / absence details, admin tools.
 import { blocksOf, blockFlow, poolName } from '../public/admin/meet/lib/model.mjs';
 import { sameSwimmer } from '../public/admin/meet/lib/parse.mjs';
+import { flagsFor, ev as evKey, recordGroup, top10Group, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { familyInfo } from '../public/admin/meet/lib/familyinfo.mjs';
 export { familyInfo, familyViewOn, parseInfoText, infoText } from '../public/admin/meet/lib/familyinfo.mjs';
 
@@ -25,7 +29,27 @@ export function findSwimmers(pkg, roster) {
 
 const first = (s) => (s ? `${s.first || ''} ${s.last || ''}`.trim() || s.name : '');
 
-export function familyView(pkg, model, mine, ops = []) {
+// Targets before a swim for a family that follows standards: each followed standard, team record and Top 10 spot the
+// seed hasn't reached yet, nearest first. f: { cuts: [names], records, top10 }.
+export function targetsFor(swim, refs, f) {
+  const out = [], e = evKey(swim.dist, swim.stroke), sx = swim.sex, seed = swim.seed;
+  const open = (cs) => seed == null || seed > cs;
+  for (const c of refs.cuts?.[sx]?.[cutGroup(swim.age)]?.[e] || []) if (f.cuts.includes(c.name) && open(c.cs)) out.push({ kind: 'cut', label: c.name, cs: c.cs });
+  if (f.records) for (const g of [recordGroup(swim.age), 'Open'].filter(Boolean)) {
+    const r = refs.records?.[sx]?.[g]?.[e];
+    if (r && r.cs != null && open(r.cs)) out.push({ kind: 'record', label: `Team record ${g}`, cs: r.cs });
+  }
+  if (f.top10) for (const g of [top10Group(swim.age), swim.age <= 18 ? '18 & Under' : null].filter(Boolean)) {
+    const b = refs.top10?.[sx]?.[g]?.[e];
+    if (!b || b.list.some((x) => sameSwimmer(x.n, swim.name))) continue;
+    if (b.list.length < 10) out.push({ kind: 'top10', label: `Top 10 ${g}`, cs: null, sub: 'open spot' });
+    else if (open(b.list[9].cs)) out.push({ kind: 'top10', label: `Top 10 ${g}`, cs: b.list[9].cs });
+  }
+  return out.sort((a, b) => (b.cs ?? Infinity) - (a.cs ?? Infinity));
+}
+
+// follow: Map(meet swimmer id -> { cuts, records, top10 }) for children whose family chose what to follow.
+export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
   const P = { ...pkg, sessions: model.sessions, events: model.events };
   const blocks = blocksOf(model.sessions);
   const swimmerName = (id) => first(model.swimmers.get(id));
@@ -49,7 +73,10 @@ export function familyView(pkg, model, mine, ops = []) {
       const res = r.result && !r.scratched ? r.result : null;
       const time = res && res.time != null ? res.time : null;
       const off = !!r.official;
-      const hits = time != null ? (r.post || []).filter((f) => f.tier === 'hit') : [];
+      const fl = follow.get(r.swimmerId);
+      const sw = fl ? { sex: r.swimmer.sex, age: r.swimmer.age, dist: r.ev?.dist, stroke: r.ev?.stroke, name: r.swimmer.name, seed: r.seed ?? null } : null;
+      const hits = time == null ? [] : !fl ? (r.post || []).filter((f) => f.tier === 'hit')
+        : flagsFor({ ...sw, time }, pkg.refs, { cuts: fl.cuts }).filter((f) => f.tier === 'hit' && (f.kind === 'cut' || (f.kind === 'record' ? fl.records : fl.top10)));
       swims.push({
         ...base, swimmer: r.relay ? null : r.swimmerId, name: r.relay ? `${pkg.teamName || 'NSEA'} ${r.relay} relay` : swimmerName(r.swimmerId),
         seed: r.seed ?? null, entryTime: r.entryTime ?? null, scratched: !!r.scratched,
@@ -58,6 +85,8 @@ export function familyView(pkg, model, mine, ops = []) {
         cuts: hits.filter((f) => f.kind === 'cut').map((f) => ({ label: f.label, sub: f.sub })),
         honors: off ? hits.filter((f) => f.kind === 'record' || f.kind === 'top10').map((f) => ({ kind: f.kind, label: f.label, sub: f.kind === 'top10' ? f.sub : '' })) : [],
         dqWhy: res && res.status === 'DQ' && r.dqOfficial ? r.dqOfficial.desc : null,
+        targets: fl && !res && !r.scratched ? targetsFor(sw, pkg.refs, fl) : [],
+        following: !!fl,
       });
     }
     if (!r.scratched) team.push({ ...base, name: r.relay ? `${pkg.teamName || 'NSEA'} ${r.relay} relay` : swimmerName(r.swimmerId), mine: isMine(r) });
