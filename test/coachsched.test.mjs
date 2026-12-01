@@ -28,6 +28,12 @@ function fakeFetch() {
   const f = async (url, opt = {}) => {
     const u = String(url); calls.push({ url: u, method: opt.method || 'GET', body: opt.body, headers: opt.headers || {} });
     const res = (status, body) => ({ ok: status < 300, status, json: async () => body });
+    if (u.startsWith('https://script.google.com/')) {
+      const b = JSON.parse(opt.body);
+      if (b.secret !== f.secret) return res(200, { ok: false, error: 'Wrong key' });
+      if (b.op === 'ping') return res(200, { ok: true, calendar: 'Coaches Calendar' });
+      return res(200, b.op === 'put' ? { ok: true, id: b.eventId || 'gs' + (++n) + '@google.com' } : { ok: true });
+    }
     if (u.startsWith('https://oauth2.googleapis.com/token')) return res(200, { access_token: 'tok', expires_in: 3600 });
     if (u.includes('/calendar/v3/')) {
       if (opt.method === 'POST') return res(200, { id: 'ev' + (++n) });
@@ -299,4 +305,38 @@ test('JP assigns coverage: a day’s coaches, whose turn on an alternating day (
   // grid keeps the alternating days only where two or more coaches are ticked
   const g = (await call(e, JP, 'GET', '/coachsched/grid')).json;
   assert.deepEqual(g.alt['school-2026-27'], { 'Breakers|PM': [4], 'Breakers|AM': [5] });
+});
+
+test('calendar through JP’s Apps Script: setup code carries the key, URL is checked, events are put and removed through it', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const st = (await call(e, JP, 'GET', '/coachsched/settings')).json;
+  assert.equal(st.calendarRoute, null);
+  assert.equal(st.settings.script_secret, undefined, 'the key is never sent on its own');
+  const secret = st.scriptCode.match(/const SECRET = '([^']+)'/)[1];
+  assert.ok(secret.length >= 16);
+  assert.doesNotThrow(() => new Function(st.scriptCode), 'the Apps Script parses');
+  assert.equal((await call(e, JP, 'POST', '/coachsched/settings', { script_url: 'https://evil.example/exec' })).status, 400);
+  const URL1 = 'https://script.google.com/macros/s/AKfycbx1234567890abcdefghijklmnop/exec';
+  assert.equal((await call(e, JP, 'POST', '/coachsched/settings', { script_url: URL1 })).status, 200);
+  assert.equal((await call(e, JP, 'GET', '/coachsched/settings')).json.calendarRoute, 'script');
+  const f = fakeFetch(); f.secret = secret;
+  assert.equal((await call(e, JP, 'POST', '/coachsched/test', { what: 'calendar' }, f)).json.calendar, 'Coaches Calendar');
+  const { etToday, addDays, mondayOf } = await import('../worker/schedule.mjs');
+  const tue = addDays(mondayOf(etToday()), 15);
+  const f2 = fakeFetch(); f2.secret = secret;
+  const r = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: tue, slot: 'Riptide|PM', cover_how: 'already' }] }, f2);
+  const sent = f2.of('script.google.com').map((c) => JSON.parse(c.body));
+  assert.equal(sent.length, 1); assert.equal(sent[0].op, 'put'); assert.match(sent[0].event.summary, /^PENDING · Andy out/);
+  assert.equal(sent[0].event.start, '17:15');
+  const evId = e.db.prepare('SELECT cal_event_id FROM co_posts WHERE request_id = ?').get(r.json.id).cal_event_id;
+  assert.match(evId, /@google\.com$/);
+  const f3 = fakeFetch(); f3.secret = secret;
+  await call(e, ANDY, 'POST', `/coachsched/requests/${r.json.id}/withdraw`, {}, f3);
+  const del = f3.of('script.google.com').map((c) => JSON.parse(c.body));
+  assert.deepEqual([del[0].op, del[0].eventId], ['delete', evId]);
+  // a wrong key in the script shows up as a calendar error on the request, not a failure to save it
+  const f4 = fakeFetch(); f4.secret = 'nope';
+  const r2 = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: addDays(tue, 1), slot: 'Riptide|PM', cover_how: 'already' }] }, f4);
+  assert.equal(r2.status, 200);
+  assert.match(e.db.prepare('SELECT cal_error FROM co_posts WHERE request_id = ?').get(r2.json.id).cal_error, /Wrong key/);
 });

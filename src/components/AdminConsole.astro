@@ -1911,9 +1911,10 @@
       var hook = el('input', { type: 'url', placeholder: s.chat_set ? 'Saved (paste a new one to replace it)' : 'https://chat.googleapis.com/v1/spaces/…/messages?key=…&token=…', 'aria-label': 'Google Chat webhook' });
       var days = el('input', { type: 'number', min: 0, max: 30, value: s.chat_days, 'aria-label': 'Days ahead for Chat' });
       var cal = el('input', { value: s.calendar_id, 'aria-label': 'Coaches Calendar id' });
+      var scriptUrl = el('input', { type: 'url', value: o.scriptUrl, placeholder: 'https://script.google.com/macros/s/…/exec', 'aria-label': 'Web app URL' });
       var notify = el('input', { type: 'checkbox', checked: !!s.notify });
       var pstart = el('input', { type: 'date', value: s.pay_start }), plen = el('input', { type: 'number', min: 7, max: 31, value: s.pay_days });
-      var test = function (what) { out.replaceChildren(msg('ok', 'Working…')); api('POST', '/coachsched/test', { what: what }).then(function (r) { out.replaceChildren(msg(r.ok ? 'ok' : 'err', r.ok ? (what === 'sync' ? 'Done: ' + r.synced + ' requests checked.' : 'Sent. Check it arrived.') : 'That did not go through. Check the setting.')); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); }); };
+      var test = function (what) { out.replaceChildren(msg('ok', 'Working…')); api('POST', '/coachsched/test', { what: what }).then(function (r) { out.replaceChildren(msg(r.ok ? 'ok' : 'err', r.ok ? (what === 'sync' ? 'Done: ' + r.synced + ' requests checked.' : what === 'calendar' ? 'Connected to “' + r.calendar + '”.' : 'Sent. Check it arrived.') : 'That did not go through. Check the setting.')); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); }); };
       box.replaceChildren(
         el('div', { class: 'cp-panel' }, el('h3', null, 'Push alerts to your phone'),
           s.ntfy_topic ? el('p', null, 'In the ntfy app, subscribe to the topic ', el('code', null, s.ntfy_topic), '. This is separate from the Family Thanks topic, so time-off alerts stay on their own.') : el('p', null, 'No topic yet.'),
@@ -1924,7 +1925,18 @@
           el('label', null, 'Webhook URL', hook), el('label', null, 'Post time off this many days ahead', days),
           el('div', { class: 'cp-btns' }, btn('Send a test', function () { test('chat'); }, 'ghost'))),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Coaches Calendar'),
-          o.serviceAccount ? el('p', null, 'Service account: ', el('code', null, o.serviceAccount), '. Share the Coaches Calendar with it (“Make changes to events”).') : el('p', { class: 'fam-no' }, 'No service account key yet (Worker secret GOOGLE_SA_KEY). Until then, requests are saved but not put on the calendar; “Sync now” catches up once it is set.'),
+          o.calendarRoute === 'script' ? el('p', null, '✓ Connected through your Apps Script.') : el('p', { class: 'fam-no' }, 'Not connected yet. Until it is, requests are saved but not put on the calendar; “Sync now” catches up afterwards.'),
+          el('details', { open: o.calendarRoute !== 'script' }, el('summary', null, 'Set up (about 5 minutes, signed in as jp@nseaswim.com)'),
+            el('ol', { class: 'cs-lines' },
+              el('li', null, 'Copy the script below.'),
+              el('li', null, 'Open ', el('a', { href: 'https://script.google.com/home/projects/create', target: '_blank', rel: 'noopener' }, 'script.google.com › New project'), ', delete what is there, paste, and click Save. Name it “NSEA Coaching Calendar”.'),
+              el('li', null, 'Pick ', el('code', null, 'authorize'), ' in the function menu and click Run. Allow it to manage your calendars.'),
+              el('li', null, 'Deploy › New deployment › gear icon › Web app. Execute as: Me. Who has access: Anyone. Deploy, then copy the Web app URL.'),
+              el('li', null, 'Paste the URL below, Save settings, then Test the calendar and Sync now.')),
+            el('textarea', { rows: 8, readonly: true, class: 'mc-json cs-notebox', 'aria-label': 'Apps Script code' }, o.scriptCode),
+            el('div', { class: 'cp-btns' }, btn('Copy the script', function () { navigator.clipboard.writeText(o.scriptCode).then(function () { out.replaceChildren(msg('ok', 'Copied.')); }); }, 'ghost')),
+            el('p', { class: 'cp-small' }, 'If “Anyone” isn’t offered under Who has access, tell Claude: there is another way. The script holds a private key, so don’t share it.')),
+          el('label', null, 'Web app URL', scriptUrl),
           el('label', null, 'Calendar id', cal),
           el('div', { class: 'cp-btns' }, btn('Test the calendar', function () { test('calendar'); }, 'ghost'), btn('Sync now', function () { test('sync'); }, 'ghost'))),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Pay periods'),
@@ -1932,7 +1944,7 @@
           el('div', { class: 'cp-inline' }, el('label', null, 'A period starting on ', pstart), el('label', null, 'Days per period ', plen))),
         out,
         el('div', { class: 'cp-btns' }, btn('Save settings', function () {
-          var b = { notify: notify.checked, chat_days: +days.value, calendar_id: cal.value, pay_start: pstart.value, pay_days: +plen.value };
+          var b = { notify: notify.checked, chat_days: +days.value, calendar_id: cal.value, script_url: scriptUrl.value.trim(), pay_start: pstart.value, pay_days: +plen.value };
           if (hook.value.trim()) b.chat_webhook = hook.value.trim();
           api('POST', '/coachsched/settings', b).then(function () { flash = 'Settings saved.'; vCoachSched(); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
         }), s.chat_set ? btn('Remove the webhook', function () { api('POST', '/coachsched/settings', { chat_webhook: '' }).then(function () { flash = 'Webhook removed.'; vCoachSched(); }); }, 'ghost') : null));

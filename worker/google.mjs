@@ -80,3 +80,82 @@ export async function deleteEvent(env, calendarId, eventId, fetchImpl = fetch) {
     { method: 'DELETE', headers: { authorization: 'Bearer ' + tok } });
   if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error('Calendar delete failed (' + r.status + ')');
 }
+
+// ---------- Apps Script route (no service account, no Workspace admin needed) ----------
+// A small Apps Script web app that JP deploys under his own NSEA account ("Execute as: Me") writes the events, so the
+// Coaches Calendar needs no outside sharing. The Worker posts { secret, op, calendarId, eventId, event } to its /exec URL.
+export const SCRIPT_URL_OK = /^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+
+export function appsScriptCode(secret) {
+  return `// NSEA Coaching Schedule -> Coaches Calendar
+// Runs as you (your NSEA account), so the calendar needs no outside sharing.
+// Set up: paste this in script.google.com, Save, run "authorize" once and allow it,
+// then Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone > Deploy.
+// Paste the Web app URL into Coaching Schedule > Alerts & settings.
+const SECRET = '${secret}';
+const TZ = 'America/New_York';
+
+function doPost(e) {
+  try {
+    const b = JSON.parse(e.postData.contents);
+    if (b.secret !== SECRET) return reply({ ok: false, error: 'Wrong key' });
+    const cal = CalendarApp.getCalendarById(b.calendarId);
+    if (!cal) return reply({ ok: false, error: 'This account cannot open that calendar' });
+    if (b.op === 'ping') return reply({ ok: true, calendar: cal.getName() });
+    let ev = b.eventId ? cal.getEventById(b.eventId) : null;
+    if (b.op === 'delete') { if (ev) ev.deleteEvent(); return reply({ ok: true }); }
+    const x = b.event, timed = !!(x.start && x.end);
+    const day = Utilities.parseDate(x.date, TZ, 'yyyy-MM-dd');
+    const s = timed ? Utilities.parseDate(x.date + ' ' + x.start, TZ, 'yyyy-MM-dd HH:mm') : null;
+    const f = timed ? Utilities.parseDate(x.date + ' ' + x.end, TZ, 'yyyy-MM-dd HH:mm') : null;
+    if (ev && ev.isAllDayEvent() === timed) { ev.deleteEvent(); ev = null; }
+    if (!ev) {
+      ev = timed ? cal.createEvent(x.summary, s, f, { description: x.description || '' })
+                 : cal.createAllDayEvent(x.summary, day, { description: x.description || '' });
+    } else {
+      ev.setTitle(x.summary); ev.setDescription(x.description || '');
+      if (timed) ev.setTime(s, f); else ev.setAllDayDate(day);
+    }
+    return reply({ ok: true, id: ev.getId() });
+  } catch (err) {
+    return reply({ ok: false, error: String((err && err.message) || err) });
+  }
+}
+
+function reply(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Run once from the editor so Google asks you to allow calendar access.
+function authorize() {
+  CalendarApp.getDefaultCalendar();
+}
+`;
+}
+
+async function scriptCall(settings, payload, fetchImpl) {
+  const r = await fetchImpl(settings.script_url, { method: 'POST', redirect: 'follow', headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ secret: settings.script_secret, calendarId: settings.calendar_id, ...payload }) });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d) throw new Error('The calendar script did not answer (' + r.status + '). Check the Web app URL and that access is “Anyone”.');
+  if (!d.ok) throw new Error('Calendar script: ' + (d.error || 'failed'));
+  return d;
+}
+
+// Which route writes the calendar: the Apps Script when its URL is set, otherwise a service account if there is one.
+export const calendarRoute = (env, settings) => (settings.script_url && settings.script_secret ? 'script' : saInfo(env) ? 'service' : null);
+export async function calPut(env, settings, eventId, ev, fetchImpl = fetch) {
+  if (calendarRoute(env, settings) === 'script') return (await scriptCall(settings, { op: 'put', eventId: eventId || null, event: ev }, fetchImpl)).id;
+  return putEvent(env, settings.calendar_id, eventId, ev, fetchImpl);
+}
+export async function calDelete(env, settings, eventId, fetchImpl = fetch) {
+  if (!eventId) return;
+  if (calendarRoute(env, settings) === 'script') { await scriptCall(settings, { op: 'delete', eventId }, fetchImpl); return; }
+  return deleteEvent(env, settings.calendar_id, eventId, fetchImpl);
+}
+export async function calPing(env, settings, fetchImpl = fetch) {
+  if (calendarRoute(env, settings) === 'script') return (await scriptCall(settings, { op: 'ping' }, fetchImpl)).calendar;
+  const id = await putEvent(env, settings.calendar_id, null, { date: new Date().toISOString().slice(0, 10), summary: 'Coaching schedule test (deleting)', description: '' }, fetchImpl);
+  await deleteEvent(env, settings.calendar_id, id, fetchImpl);
+  return settings.calendar_id;
+}
