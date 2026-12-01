@@ -52,10 +52,10 @@ function seed(e) {
   const J = idOf(e, 'jp@nseaswim.com'), D = idOf(e, 'devin@nseaswim.com'), A = idOf(e, 'andy@nseaswim.com'), R = idOf(e, 'rachel@nseaswim.com'), S = idOf(e, 'sophie@nseaswim.com');
   const grid = {
     'Splash|PM': [[], [D], [D], [D], [D], []],
-    'Tidepool|PM': [[S], [S], [R], [S], [S], []],
+    'Tidepool|PM': [[J, S], [J, S], [J, R], [J, S], [J, S], []],
     'Riptide|PM': [[A, S], [A, S], [D, R], [A, S], [A, S], []],
-    'Breakers|AM': [[], [], [], [], [], [R]],
-    'Breakers|PM': [[R], [R], [D], [R], [R], []],
+    'Breakers|AM': [[], [], [], [], [], [J, R]],
+    'Breakers|PM': [[R], [R], [D], [R], [J, R], []],
     'Surge|AM': [[], [], [], [], [J], [J, R]],
     'Surge|PM': [[J, R], [J, R], [J], [J, R], [], []],
     'Senior|AM': [[], [J], [], [J], [J], [J]],
@@ -65,7 +65,8 @@ function seed(e) {
     { id: 'tidepool', label: 'Tidepool dryland', groups: ['Tidepool'], days: [1, 3], start: '17:30', end: '18:00', coaches: { 1: [D], 3: [D] } },
     { id: 'riptide-breakers', label: 'Riptide & Breakers dryland', groups: ['Riptide', 'Breakers'], days: [1, 3], start: '18:15', end: '18:45', coaches: { 1: [D], 3: [A] } },
   ];
-  return { J, D, A, R, S, grid, dryland };
+  const alt = { 'Breakers|PM': [4], 'Breakers|AM': [5] }; // JP and Rachel alternate Breakers on Fridays and Saturdays
+  return { J, D, A, R, S, grid, alt, dryland };
 }
 async function call(e, me, method, path, body = {}, f = fakeFetch()) {
   const r = await cs.handleCoachSchedAdmin(e, me, method, path, body, async () => {}, 'https://site.test', f);
@@ -74,7 +75,7 @@ async function call(e, me, method, path, body = {}, f = fakeFetch()) {
 async function setup(withSA = true) {
   const e = env(withSA), ids = seed(e), f = fakeFetch();
   _resetTokenCache();
-  assert.equal((await call(e, JP, 'POST', '/coachsched/grid', { season: 'school-2026-27', grid: ids.grid, dryland: ids.dryland }, f)).status, 200);
+  assert.equal((await call(e, JP, 'POST', '/coachsched/grid', { season: 'school-2026-27', grid: ids.grid, alt: ids.alt, dryland: ids.dryland }, f)).status, 200);
   await call(e, JP, 'POST', '/coachsched/settings', { new_topic: true, chat_webhook: HOOK }, f);
   return { e, ids, f };
 }
@@ -92,7 +93,7 @@ test('grid on the practice schedule: times from the base, cancellations and move
   const sched = scheduleDefaults(), { e, ids } = { e: env(), ids: null };
   const s = seed(e);
   const coaches = e.db.prepare('SELECT id, name, email, active, started_on, ended_on FROM coach_authors').all();
-  const cfg = { grid: { 'school-2026-27': s.grid }, dryland: s.dryland.map((b) => ({ ...b, season: 'school-2026-27' })), settings: cs.defaults().settings };
+  const cfg = { grid: { 'school-2026-27': s.grid }, alt: { 'school-2026-27': s.alt }, dryland: s.dryland.map((b) => ({ ...b, season: 'school-2026-27' })), settings: cs.defaults().settings };
   const changes = [
     { date: '2026-12-08', group_name: 'All', session: 'PM', kind: 'cancel', value: '', note: 'Pool closed' },
     { date: '2026-12-10', group_name: 'Surge', session: 'PM', kind: 'time', value: '5:15 - 6:45', note: '' },
@@ -100,7 +101,10 @@ test('grid on the practice schedule: times from the base, cancellations and move
   const d = cs.buildDays(sched, cfg, coaches, changes, [], cs.datesBetween('2026-12-07', '2026-12-13'));
   // Monday: Splash off, Tidepool with Sophie
   assert.equal(by(d, '2026-12-07', 'Splash|PM'), undefined);
-  assert.deepEqual(by(d, '2026-12-07', 'Tidepool|PM').coaches.map((c) => c.name), ['Sophie']);
+  assert.deepEqual(by(d, '2026-12-07', 'Tidepool|PM').coaches.map((c) => c.name), ['JP', 'Sophie']);
+  // Friday Breakers alternates JP / Rachel: nobody until JP picks, flagged "whose turn", not "no coach"
+  const fb = by(d, '2026-12-11', 'Breakers|PM');
+  assert.deepEqual([fb.coaches.length, fb.toAssign, fb.uncovered, fb.rotation.map((r) => r.name)], [0, true, false, ['JP', 'Rachel']]);
   assert.equal(by(d, '2026-12-07', 'Tidepool|PM').start, '16:30');
   // Tuesday cancelled: PM practices and both dryland blocks cancelled, no "uncovered" alarms
   const tue = d.filter((x) => x.date === '2026-12-08' && x.session === 'PM');
@@ -259,4 +263,40 @@ test('settings: webhook checked, topic generated; only managers; grid rejects ba
   const bad = await call(e, JP, 'POST', '/coachsched/grid', { season: 'school-2026-27', grid: {}, dryland: [{ label: 'X', days: [1], start: '18:00', end: '17:00' }] });
   assert.equal(bad.status, 400);
   assert.equal((await call(e, RACHEL, 'POST', '/coachsched/grid', { season: 'school-2026-27', grid: {} })).status, 403);
+});
+
+test('JP assigns coverage: a day’s coaches, whose turn on an alternating day (and filling ahead), and cover on a time-off line', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const { etToday, addDays, mondayOf } = await import('../worker/schedule.mjs');
+  const mon = addDays(mondayOf(etToday()), 14), fri = addDays(mon, 4);
+  // coaches can't assign
+  assert.equal((await call(e, RACHEL, 'POST', '/coachsched/assign', { date: fri, slot: 'Breakers|PM', coaches: [ids.R] })).status, 403);
+  // whose turn on Friday Breakers: Rachel
+  assert.equal((await call(e, JP, 'POST', '/coachsched/assign', { date: fri, slot: 'Breakers|PM', coaches: [ids.R] })).status, 200);
+  let w = (await call(e, JP, 'GET', '/coachsched', { week: fri })).json;
+  let fb = by(w.entries, fri, 'Breakers|PM');
+  assert.deepEqual([fb.coaches.map((c) => c.name), fb.toAssign], [['Rachel'], false]);
+  // Rachel's Friday now appears in her time-off form; JP's doesn't (not his turn)
+  const rs = (await call(e, RACHEL, 'GET', '/coachsched/slots', { from: fri, to: fri })).json.days[0].slots.map((x) => x.key);
+  assert.ok(rs.includes('Breakers|PM'));
+  // fill the next 4 Fridays in turn starting with JP: the already-picked Friday stays Rachel, then JP, Rachel, JP
+  const r = await call(e, JP, 'POST', '/coachsched/assign/rotate', { slot: 'Breakers|PM', dow: 4, from: fri, weeks: 4, first: ids.J });
+  assert.equal(r.json.filled, 3);
+  const picks = e.db.prepare(`SELECT date, coach_id FROM co_assign WHERE slot = 'Breakers|PM' AND kind = 'add' ORDER BY date`).all().map((x) => x.coach_id);
+  assert.deepEqual(picks, [ids.R, ids.J, ids.R, ids.J]);
+  // a normal day: swap Andy out of Monday Riptide and put Devin on (no tally, no request)
+  await call(e, JP, 'POST', '/coachsched/assign', { date: mon, slot: 'Riptide|PM', coaches: [ids.D, ids.S] });
+  w = (await call(e, JP, 'GET', '/coachsched', { week: mon })).json;
+  assert.deepEqual(by(w.entries, mon, 'Riptide|PM').coaches.map((c) => c.name).sort(), ['Devin', 'Sophie']);
+  assert.equal((await call(e, JP, 'GET', '/coachsched/tally', {})).json.rows.find((x) => x.coach_id === ids.A).practices, 0);
+  // cover on a time-off line: Andy asked for help, JP assigns Devin (confirmed straight away)
+  const req = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: addDays(mon, 3), slot: 'Riptide|PM', cover_how: 'none' }] });
+  const line = e.db.prepare('SELECT id FROM co_lines WHERE request_id = ?').get(req.json.id);
+  assert.equal((await call(e, ANDY, 'POST', `/coachsched/lines/${line.id}/assign`, { cover_id: ids.D })).status, 403);
+  await call(e, JP, 'POST', `/coachsched/lines/${line.id}/assign`, { cover_id: ids.D });
+  const l2 = e.db.prepare('SELECT cover_how, cover_id, cover_status FROM co_lines WHERE id = ?').get(line.id);
+  assert.deepEqual([l2.cover_how, l2.cover_id, l2.cover_status], ['coach', ids.D, 'accepted']);
+  // grid keeps the alternating days only where two or more coaches are ticked
+  const g = (await call(e, JP, 'GET', '/coachsched/grid')).json;
+  assert.deepEqual(g.alt['school-2026-27'], { 'Breakers|PM': [4], 'Breakers|AM': [5] });
 });
