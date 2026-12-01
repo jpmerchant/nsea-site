@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reading the Pace Clock — NSEA Swim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#008675;--teal-dark:#006A5C;--coral:#ee492f;--coral-light:#FCE7E3;--gray:#676d70;--gray-light:#9BA0A3;--line:#E4E7E8;--ink:#1B2325;--panel:#FAFBFB;--white:#fff;--led:#ff4a2e;--water:#e3f3f1}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial,sans-serif;color:var(--ink);background:#fff;font-size:15px;line-height:1.55}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 56px}
+h1{font-family:Oswald,Arial,sans-serif;font-weight:600;font-size:34px;line-height:1.15;margin:0 0 6px}
+h2{font-family:Oswald,Arial,sans-serif;color:var(--teal-dark);font-size:26px;font-weight:600;margin:0}
+h3{font-family:Oswald,Arial,sans-serif;color:var(--teal-dark);font-size:18px;font-weight:500;margin:0 0 6px}
+p{margin:0 0 10px}
+.lede{color:var(--gray);max-width:800px;margin:0 0 14px}
+.mono{font-family:'Space Mono',monospace}
+/* step nav */
+.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);backdrop-filter:blur(4px);display:flex;gap:8px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
+.steps a{flex:0 0 auto;text-decoration:none;color:var(--teal-dark);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;background:#fff}
+.steps a:hover{border-color:var(--teal);background:var(--panel)}
+.steps a b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;margin-right:6px}
+/* sections */
+.sec{border:1px solid var(--line);border-radius:16px;padding:22px;margin:22px 0;background:#fff;scroll-margin-top:64px}
+.sec-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.badge{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-family:Oswald;font-size:20px;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:22px;align-items:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.call{border-left:4px solid var(--coral);background:var(--coral-light);border-radius:8px;padding:12px 14px;margin:12px 0}
+.tip{border-left:4px solid var(--teal);background:#E8F4F2;border-radius:8px;padding:12px 14px;margin:12px 0}
+/* clock */
+.clockbox{background:#111517;border-radius:18px;padding:16px 18px 10px;box-shadow:inset 0 0 0 3px #22292c,0 6px 18px rgba(0,0,0,.12)}
+.clockbox svg{display:block;width:100%;height:auto}
+.clockbox rect,.clockbox circle{fill:var(--led);opacity:.09}
+.clockbox rect.on{opacity:1}
+.clockbox .glow rect.on{filter:drop-shadow(0 0 3px var(--led))}
+.clockbox circle.colon{opacity:1}
+.clockbox .clab{fill:#8a9497;font-family:'Space Mono',monospace;font-size:13px;letter-spacing:2px}
+.clock-lg{max-width:440px}
+.clock-sm{max-width:250px;padding:10px 12px 6px;border-radius:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button,.btn{font-family:Inter,Arial,sans-serif;font-size:14px;font-weight:600;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--teal)}
+button.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+button.pri:hover{background:var(--teal-dark)}
+button.sel{background:var(--teal-dark);color:#fff;border-color:var(--teal-dark)}
+.readout{font-family:Oswald;font-size:22px;color:var(--ink);margin:6px 0 2px}
+.readout small{font-family:Inter;font-size:14px;color:var(--gray);display:block}
+/* minute bar */
+.mbar{position:relative;height:30px;margin:28px 6px 34px;border-radius:8px;background:var(--panel);border:1px solid var(--line)}
+.mbar .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#bfe3dd,var(--teal));border-radius:8px 0 0 8px}
+.mbar .tick{position:absolute;top:100%;transform:translateX(-50%);font-family:'Space Mono';font-size:12px;color:var(--gray);margin-top:4px;text-align:center;line-height:1.2;white-space:nowrap}
+.mbar .tick i{display:block;font-style:normal;font-family:Inter;font-weight:700;color:var(--coral);font-size:11px;text-transform:uppercase}
+.mbar .line{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--gray-light)}
+.mbar .now{position:absolute;top:-24px;transform:translateX(-50%);font-family:'Space Mono';font-size:12px;font-weight:700;color:#fff;background:var(--coral);border-radius:6px;padding:1px 6px}
+/* interval */
+label{font-weight:600;font-size:14px}
+select,input[type=number]{font-family:Inter,Arial;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--teal)}
+.field{display:flex;flex-direction:column;gap:4px}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px}
+.ibar{display:flex;height:44px;border-radius:10px;overflow:hidden;border:1px solid var(--line);margin:10px 0 4px;background:var(--panel)}
+.ibar div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;transition:width .2s}
+.ibar .sw{background:var(--teal)}
+.ibar .rs{background:var(--coral)}
+.ibar .ov{background:repeating-linear-gradient(45deg,#b3261e,#b3261e 6px,#d8443a 6px,#d8443a 12px)}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--gray);flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{font-family:'Space Mono',monospace;font-size:14px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff;cursor:pointer;font-weight:700}
+.chip.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+.board{background:#fdfdfb;border:2px solid #cfd5d6;border-radius:10px;padding:14px 16px;font-family:'Space Mono',monospace;font-size:24px;font-weight:700;color:#1d3f8f;text-align:center;letter-spacing:.5px}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin:12px 0}
+.part{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.part .k{font-family:'Space Mono';font-weight:700;font-size:20px;color:var(--coral)}
+.part .v{font-size:14px}
+.part .l{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--gray);font-weight:700}
+.sendoffs{display:flex;flex-wrap:wrap;gap:8px}
+.so{border-radius:8px;background:#111517;color:var(--led);font-family:'Space Mono';font-weight:700;padding:6px 10px;font-size:15px}
+.so small{display:block;color:#9aa4a7;font-size:10px;font-weight:400;letter-spacing:1px}
+/* lane */
+.lanewrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--water);margin:14px 0}
+.lanewrap svg{display:block;width:100%;height:auto}
+.swimmers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.sw-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;border-top:5px solid var(--c)}
+.sw-card .nm{font-family:Oswald;font-size:18px;font-weight:500;display:flex;align-items:center;gap:8px}
+.sw-card .dot{width:24px;height:24px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:13px;font-family:Inter;font-weight:700}
+.sw-card .meta{font-size:13px;color:var(--gray);margin:2px 0 8px}
+.sw-card .status{font-weight:700;font-size:14px;margin-top:8px;min-height:42px}
+.sw-card .status.go{color:var(--teal-dark)}
+.sw-card .status.wait{color:var(--coral)}
+.sw-card .warn{font-size:12px;color:#b3261e;font-weight:600;margin-top:4px}
+.sw-card input{width:70px;padding:4px 6px}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:420px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:center;white-space:nowrap}
+th{font-family:'Space Mono';font-size:12px;color:var(--gray);text-transform:uppercase;letter-spacing:1px}
+td:first-child,th:first-child{text-align:left}
+td.t{font-family:'Space Mono';font-weight:700}
+td.now{background:var(--coral-light);color:var(--coral);border-radius:6px}
+td.done{color:var(--gray-light)}
+td.late::after{content:" *";color:#b3261e}
+.lanetop{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:720px){.lanetop{grid-template-columns:1fr}.clock-sm{max-width:220px}}
+/* quiz */
+.quiz{max-width:720px}
+.qtext{font-size:18px;font-weight:600;margin:6px 0 12px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.opts button{font-size:16px;padding:12px;text-align:left}
+.opts button.right{background:#E3F4EF;border-color:var(--teal);color:var(--teal-dark)}
+.opts button.wrong{background:var(--coral-light);border-color:var(--coral);color:#b3261e}
+.score{font-family:'Space Mono';font-weight:700;color:var(--teal-dark)}
+.explain{margin-top:12px}
+.foot{color:var(--gray);font-size:13px;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>How to Read the Pace Clock</h1>
+<p class="lede">The pace clock tells you when to leave the wall, how much rest you get, and how fast you swam. Work through the four steps below. Every clock and lane here moves, so press play and watch.</p>
+
+<nav class="steps" aria-label="Steps">
+  <a href="#clock"><b>1</b>The clock</a>
+  <a href="#intervals"><b>2</b>Intervals</a>
+  <a href="#lane"><b>3</b>Your lane</a>
+  <a href="#quiz"><b>4</b>Quiz</a>
+</nav>
+
+<!-- ========== 1. CLOCK ========== -->
+<section class="sec" id="clock">
+  <div class="sec-head"><div class="badge">1</div><h2>Meet the digital pace clock</h2></div>
+  <div class="two">
+    <div>
+      <div class="clockbox clock-lg" id="clock1"></div>
+      <div class="btns">
+        <button class="pri" id="c1play">❚❚ Pause</button>
+        <button data-c1spd="1" class="sel">Real speed</button>
+        <button data-c1spd="5">5× fast</button>
+        <button data-c1spd="20">20× fast</button>
+        <button id="c1jump">Jump to 10 sec before the top</button>
+      </div>
+      <div class="readout" id="c1read"></div>
+      <div class="mbar" id="mbar" aria-hidden="true"></div>
+    </div>
+    <div>
+      <div class="cards">
+        <div class="card"><h3>Left side = minutes</h3><p>The numbers before the dots count minutes. They go up by one each time the seconds pass 59.</p></div>
+        <div class="card"><h3>Right side = seconds</h3><p>The two numbers after the dots count seconds, from <span class="mono">00</span> to <span class="mono">59</span>, then start over. These are the numbers you watch most.</p></div>
+        <div class="card"><h3>"The top"</h3><p>When the seconds say <span class="mono">00</span>. "Go on the top" means leave when the seconds hit 00.</p></div>
+        <div class="card"><h3>"The bottom"</h3><p>When the seconds say <span class="mono">30</span>. "Go on the bottom" means leave when the seconds hit 30.</p></div>
+      </div>
+      <div class="tip"><b>Read it out loud:</b> <span class="mono">3:52</span> is "three minutes, fifty-two seconds." The clock never stops for you. It keeps running, and you leave when it reaches your number.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 2. INTERVALS ========== -->
+<section class="sec" id="intervals">
+  <div class="sec-head"><div class="badge">2</div><h2>What an interval means</h2></div>
+  <p class="lede">An <b>interval</b> (also called a <b>send-off</b>) is how often you leave the wall. If the interval is <span class="mono">1:00</span>, you push off once every minute. Your swim and your rest both fit inside that minute, so <b>the faster you swim, the more rest you get.</b></p>
+
+  <div class="two">
+    <div>
+      <h3>Try it: swim time + rest = interval</h3>
+      <div class="ctrls">
+        <div class="field"><label for="ivInt">Interval</label><select id="ivInt"></select></div>
+        <div class="field"><label for="ivSwim">My swim time: <span id="ivSwimLab" class="mono"></span></label><input type="range" id="ivSwim" min="10" max="150" value="48"></div>
+      </div>
+      <div class="ibar" id="ibar"></div>
+      <div class="legend"><span style="--c:var(--teal)">Swimming</span><span style="--c:var(--coral)">Resting at the wall</span><span style="--c:#b3261e">Missed the send-off</span></div>
+      <div class="call" id="ivMsg"></div>
+    </div>
+    <div>
+      <h3>Two ways coaches write rest</h3>
+      <div class="cards">
+        <div class="card"><div class="mono" style="font-weight:700;font-size:18px;color:var(--coral)">@ 1:00 &nbsp;or&nbsp; on 1:00</div><p><b>Send-off.</b> Leave every 1:00. Your rest changes: swim faster, rest longer.</p></div>
+        <div class="card"><div class="mono" style="font-weight:700;font-size:18px;color:var(--coral)">w/ :10 rest</div><p><b>Rest interval.</b> When you finish, look at the clock and rest 10 seconds before you go again, however fast you swam.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">Read the board</h3>
+  <p>Tap a set to see what each part means and the clock times you would leave on.</p>
+  <div class="chips" id="setChips"></div>
+  <div class="board" id="boardTxt"></div>
+  <div class="parts" id="parts"></div>
+  <div id="soWrap"></div>
+</section>
+
+<!-- ========== 3. LANE ========== -->
+<section class="sec" id="lane">
+  <div class="sec-head"><div class="badge">3</div><h2>What it looks like in your lane</h2></div>
+  <p class="lede">Swimmers in the same lane all swim the same interval, but they don't leave at the same time. Each swimmer goes <b>5 seconds behind</b> the one in front (sometimes 10). So everyone in the lane has their <b>own</b> send-off number. Press play and watch each swimmer's card.</p>
+
+  <div class="lanetop">
+    <div>
+      <div class="clockbox clock-sm" id="clock2"></div>
+      <div class="btns">
+        <button class="pri" id="lPlay">▶ Play</button>
+        <button id="lReset">↺ Reset</button>
+      </div>
+      <div class="btns" id="lSpd">
+        <button data-lspd="1">1×</button><button data-lspd="3" class="sel">3×</button><button data-lspd="8">8×</button>
+      </div>
+    </div>
+    <div class="ctrls">
+      <div class="field"><label for="lDist">Distance</label><select id="lDist"><option value="25">25 (1 length)</option><option value="50" selected>50 (down &amp; back)</option><option value="100">100 (4 lengths)</option></select></div>
+      <div class="field"><label for="lInt">Interval</label><select id="lInt"></select></div>
+      <div class="field"><label for="lReps">How many</label><select id="lReps"></select></div>
+      <div class="field"><label for="lN">Swimmers in lane</label><select id="lN"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div>
+      <div class="field"><label for="lGap">Seconds apart</label><select id="lGap"><option value="5" selected>5 seconds</option><option value="10">10 seconds</option></select></div>
+      <div class="field"><label for="lStart">Leader leaves on</label><select id="lStart"><option value="0" selected>the top (:00)</option><option value="30">the bottom (:30)</option></select></div>
+    </div>
+  </div>
+
+  <div class="board" id="laneSet" style="margin-top:14px;font-size:20px"></div>
+  <div class="lanewrap"><svg id="laneSvg" viewBox="0 0 1000 230" role="img" aria-label="Top-down view of one lane with swimmers circle swimming"></svg></div>
+
+  <div class="swimmers" id="swCards"></div>
+
+  <h3 style="margin-top:18px">Everyone's send-off times</h3>
+  <p style="font-size:14px;color:var(--gray)">Each row is one swimmer. Each box is the clock time they push off for that swim. The highlighted box is what they're doing right now. A <span style="color:#b3261e;font-weight:700">*</span> means they got to the wall late and had to leave as soon as they touched.</p>
+  <div class="table-scroll"><table id="soTable"></table></div>
+
+  <div class="cards" style="margin-top:16px">
+    <div class="card"><h3>Stay to the right</h3><p>Swim down one side of the black line and back on the other, like cars on a road. That's called <b>circle swimming</b>.</p></div>
+    <div class="card"><h3>Know your number</h3><p>Before each set, figure out your send-off. If you're third in line, 5 seconds apart, and the leader goes on the top, you go on <span class="mono">:10</span>.</p></div>
+    <div class="card"><h3>Touch and move over</h3><p>When you finish, touch the wall and slide to the side so the next swimmer can finish behind you.</p></div>
+    <div class="card"><h3>Faster swimmers lead</h3><p>If someone keeps catching your feet, let them go ahead of you on the next one.</p></div>
+  </div>
+</section>
+
+<!-- ========== 4. QUIZ ========== -->
+<section class="sec" id="quiz">
+  <div class="sec-head"><div class="badge">4</div><h2>Test yourself</h2></div>
+  <div class="quiz">
+    <p class="score" id="qScore">Score: 0 / 0</p>
+    <div class="clockbox clock-sm" id="qClock" style="display:none;margin-bottom:10px"></div>
+    <div class="qtext" id="qText"></div>
+    <div class="opts" id="qOpts"></div>
+    <div class="explain" id="qExplain"></div>
+    <div class="btns"><button class="pri" id="qNext">Next question →</button></div>
+  </div>
+</section>
+
+<p class="foot">NSEA Swim · Pace clock trainer for new swimmers. Distances are in yards, in a 25-yard pool.</p>
+</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const pad=n=>String(n).padStart(2,'0');
+const fmtClock=s=>{s=((Math.round(s)%3600)+3600)%3600;return Math.floor(s/60)+':'+pad(s%60)};
+const fmtInt=s=>s<60?':'+pad(s):Math.floor(s/60)+':'+pad(s%60);
+const words=s=>{const m=Math.floor(s/60),x=s%60;return (m?m+(m===1?' minute':' minutes'):'')+(m&&x?', ':'')+(x||!m?x+(x===1?' second':' seconds'):'')};
+
+/* ---------- 7-segment clock ---------- */
+const SEG={a:[10,0,40,10],b:[50,8,10,40],c:[50,52,10,40],d:[10,90,40,10],e:[0,52,10,40],f:[0,8,10,40],g:[10,45,40,10]};
+const DIG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+function makeClock(host,{labels=false,glow=true}={}){
+  const xs=[0,76,176,252],H=labels?150:115;
+  let s=`<svg viewBox="-12 -10 340 ${H}" aria-hidden="true"><g class="${glow?'glow':''}" transform="skewX(-5)">`;
+  xs.forEach((x,i)=>{s+=`<g data-d="${i}" transform="translate(${x+8},0)">`;for(const k in SEG){const[a,b,w,h]=SEG[k];s+=`<rect data-s="${k}" x="${a}" y="${b}" width="${w}" height="${h}" rx="4"/>`}s+='</g>'});
+  s+=`<circle class="colon" cx="164" cy="30" r="7"/><circle class="colon" cx="164" cy="70" r="7"/></g>`;
+  if(labels)s+=`<text x="76" y="134" text-anchor="middle" class="clab">MINUTES</text><text x="252" y="134" text-anchor="middle" class="clab">SECONDS</text>`;
+  host.innerHTML=s+'</svg>';
+  const g=[...host.querySelectorAll('g[data-d]')].map(d=>{const o={};d.querySelectorAll('rect').forEach(r=>o[r.dataset.s]=r);return o});
+  let last='';
+  return{set(sec){sec=((Math.floor(sec)%3600)+3600)%3600;const str=pad(Math.floor(sec/60))+pad(sec%60);if(str===last)return;last=str;
+    [...str].forEach((ch,i)=>{const on=(i===0&&ch==='0')?'':DIG[ch];for(const k in g[i])g[i][k].classList.toggle('on',on.includes(k))})}};
+}
+
+/* ---------- 1. clock ---------- */
+const c1=makeClock($('#clock1'),{labels:true});
+let c1t=3*60+48,c1run=true,c1spd=1;
+const mbar=$('#mbar');
+mbar.innerHTML='<div class="fill"></div>'+[[0,':00','top'],[15,':15',''],[30,':30','bottom'],[45,':45',''],[60,':00','top']].map(([p,l,n])=>`<div class="line" style="left:${p/60*100}%"></div><div class="tick" style="left:${p/60*100}%">${l}${n?'<i>'+n+'</i>':''}</div>`).join('')+'<div class="now"></div>';
+const mFill=mbar.querySelector('.fill'),mNow=mbar.querySelector('.now');
+let c1last=-1;
+function drawC1(){const s=Math.floor(c1t);c1.set(s);if(s===c1last)return;c1last=s;
+  const sec=s%60;mFill.style.width=(sec/60*100)+'%';mNow.style.left=(sec/60*100)+'%';mNow.textContent=':'+pad(sec);
+  const toTop=(60-sec)%60;
+  $('#c1read').innerHTML=`${fmtClock(s)} &nbsp;=&nbsp; ${words(s%3600)}<small>${toTop===0?'<b style="color:var(--coral)">It\'s the top! Swimmers going on the top push off now.</b>':`${toTop} second${toTop===1?'':'s'} until the top · ${sec<30?(30-sec)+' until the bottom':'the bottom has passed'}`}</small>`;}
+$('#c1play').onclick=()=>{c1run=!c1run;$('#c1play').textContent=c1run?'❚❚ Pause':'▶ Play'};
+$$('[data-c1spd]').forEach(b=>b.onclick=()=>{c1spd=+b.dataset.c1spd;$$('[data-c1spd]').forEach(x=>x.classList.toggle('sel',x===b))});
+$('#c1jump').onclick=()=>{c1t=(Math.floor(c1t/60)+1)*60-10;drawC1()};
+
+/* ---------- 2. intervals ---------- */
+const intOpts=[];for(let s=20;s<=180;s+=5)intOpts.push(s);
+function fillInt(sel,val){sel.innerHTML=intOpts.map(s=>`<option value="${s}"${s===val?' selected':''}>${fmtInt(s)}</option>`).join('')}
+fillInt($('#ivInt'),60);
+function drawIv(){
+  const I=+$('#ivInt').value,sw=$('#ivSwim');sw.max=Math.max(I+20,40);if(+sw.value>+sw.max)sw.value=sw.max;
+  const S=+sw.value;$('#ivSwimLab').textContent=fmtInt(S);
+  const scale=Math.max(I,S),bar=$('#ibar');
+  if(S<=I){bar.innerHTML=`<div class="sw" style="width:${S/scale*100}%">swim ${fmtInt(S)}</div><div class="rs" style="width:${(I-S)/scale*100}%">${I-S>=4?'rest '+(I-S)+'s':''}</div>`;
+    $('#ivMsg').innerHTML=`You swim <b>${fmtInt(S)}</b> and rest <b>${I-S} second${I-S===1?'':'s'}</b>. Together that's <b>${fmtInt(I)}</b>, so you leave every <b>${fmtInt(I)}</b> on the clock.${I-S<5?' That\'s very little rest. Your coach might give you a slower interval.':''}`}
+  else{bar.innerHTML=`<div class="sw" style="width:${I/scale*100}%">swim</div><div class="ov" style="width:${(S-I)/scale*100}%">+${S-I}s</div>`;
+    $('#ivMsg').innerHTML=`Your swim takes <b>${S-I} second${S-I===1?'':'s'} longer</b> than the interval, so you miss the next send-off and get no rest. Tell your coach. They may give you a slower interval or have you skip one.`}
+}
+$('#ivInt').onchange=drawIv;$('#ivSwim').oninput=drawIv;drawIv();
+
+const SETS=[
+ {t:'4 x 50 Free @ 1:00',reps:4,dist:50,stroke:'Freestyle',type:'on',v:60},
+ {t:'6 x 25 Kick on :45',reps:6,dist:25,stroke:'Kick (with a kickboard)',type:'on',v:45},
+ {t:'4 x 25 Back @ :40',reps:4,dist:25,stroke:'Backstroke',type:'on',v:40},
+ {t:'3 x 100 IM @ 2:15',reps:3,dist:100,stroke:'IM: fly, back, breast, free',type:'on',v:135},
+ {t:'5 x 50 Free @ 1:15',reps:5,dist:50,stroke:'Freestyle',type:'on',v:75},
+ {t:'8 x 25 Breast w/ :10 rest',reps:8,dist:25,stroke:'Breaststroke',type:'rest',v:10}];
+const lenTxt=d=>d===25?'1 length (one way)':d===50?'2 lengths (down and back)':(d/25)+' lengths';
+function showSet(i){const S=SETS[i];$$('#setChips .chip').forEach((c,j)=>c.classList.toggle('sel',i===j));
+  $('#boardTxt').textContent=S.t;
+  const [reps,dist,stroke]=[S.reps+' x',S.dist,S.t.split(' ')[3]];
+  const last=S.type==='on'?S.t.slice(S.t.indexOf(S.t.includes('@')?'@':'on ')):'w/ '+fmtInt(S.v)+' rest';
+  $('#parts').innerHTML=[
+   ['How many',reps,`Swim it ${S.reps} times.`],
+   ['How far',dist,`${S.dist} yards = ${lenTxt(S.dist)}.`],
+   ['What stroke',stroke,S.stroke+'.'],
+   [S.type==='on'?'Send-off':'Rest',last,S.type==='on'?`Leave the wall every ${fmtInt(S.v)} on the clock.`:`After each one, rest ${S.v} seconds, then go.`]
+  ].map(([l,k,v])=>`<div class="part"><div class="l">${l}</div><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  if(S.type==='on'){
+    $('#soWrap').innerHTML=`<p><b>If you start on the top</b> (clock at 0:00), here's when you leave for each one:</p><div class="sendoffs">${Array.from({length:S.reps},(_,k)=>`<div class="so"><small>#${k+1}</small>${fmtClock(k*S.v)}</div>`).join('')}</div>`+
+    (S.v%60===0?'<div class="tip">Whole-minute intervals are the easiest: you leave every time the seconds say <span class="mono">00</span>.</div>':
+     S.v%30===0?'<div class="tip">This interval flips between the top (<span class="mono">:00</span>) and the bottom (<span class="mono">:30</span>). Watch the seconds side.</div>':
+     '<div class="tip">With this interval your send-off moves around the clock each time. Add the interval to the time you left: that\'s your next send-off.</div>');
+  }else{
+    $('#soWrap').innerHTML=`<p><b>Example:</b> you finish and the clock reads <span class="mono">2:43</span>. Add 10 seconds and leave on <span class="mono">2:53</span>. Next time you finish at <span class="mono">3:21</span>? Leave on <span class="mono">3:31</span>.</p>`;
+  }
+}
+$('#setChips').innerHTML=SETS.map((s,i)=>`<button class="chip" data-i="${i}">${s.t}</button>`).join('');
+$$('#setChips .chip').forEach(c=>c.onclick=()=>showSet(+c.dataset.i));showSet(0);
+
+/* ---------- 3. lane ---------- */
+const COLORS=['#008675','#ee492f','#7C3AED','#0EA5E9','#CA8A04','#B45309'];
+const c2=makeClock($('#clock2'));
+const X0=52,X1=948,YOUT=165,YBACK=65,YWAIT=115;
+const DEF={25:{int:40,base:24},50:{int:60,base:46},100:{int:120,base:96}};
+for(let r=1;r<=10;r++)$('#lReps').insertAdjacentHTML('beforeend',`<option${r===4?' selected':''}>${r}</option>`);
+fillInt($('#lInt'),60);
+let swimTimes=[], lt=-6, lrun=false, lspd=3, sched=[], endT=0, START=240;
+
+const svg=$('#laneSvg');
+function laneBase(){
+  let s=`<rect x="0" y="0" width="1000" height="230" fill="var(--water)"/>`;
+  // lane ropes
+  for(const y of [8,222]){for(let x=30;x<970;x+=22)s+=`<circle cx="${x}" cy="${y}" r="6" fill="${(x/22|0)%4===0?'#ee492f':(x/22|0)%2?'#ffffff':'#0EA5E9'}" stroke="#9BA0A3" stroke-width=".6"/>`}
+  // bottom T line
+  s+=`<rect x="80" y="111" width="840" height="8" fill="#1B2325" opacity=".75"/><rect x="80" y="98" width="8" height="34" fill="#1B2325" opacity=".75"/><rect x="912" y="98" width="8" height="34" fill="#1B2325" opacity=".75"/>`;
+  // walls
+  s+=`<rect x="0" y="0" width="26" height="230" fill="#c9d0d2"/><rect x="974" y="0" width="26" height="230" fill="#c9d0d2"/>`;
+  s+=`<text x="13" y="115" transform="rotate(-90 13 115)" text-anchor="middle" font-family="Space Mono" font-size="12" font-weight="700" fill="#1B2325">START WALL · CLOCK</text>`;
+  s+=`<text x="987" y="115" transform="rotate(90 987 115)" text-anchor="middle" font-family="Space Mono" font-size="12" font-weight="700" fill="#1B2325">FAR WALL · 25 YD</text>`;
+  // direction arrows
+  s+=`<g font-family="Inter" font-size="13" font-weight="700" fill="#006A5C" opacity=".55"><text x="500" y="203" text-anchor="middle">going down this side  →</text><text x="500" y="38" text-anchor="middle">←  coming back this side</text></g>`;
+  s+=`<g id="swG"></g>`;
+  svg.innerHTML=s;
+}
+laneBase();
+let dots=[];
+
+function lengths(){return +$('#lDist').value/25}
+function rebuild(keepTimes){
+  const D=+$('#lDist').value,N=+$('#lN').value;
+  if(!keepTimes||swimTimes.length<N){const b=DEF[D].base;swimTimes=Array.from({length:6},(_,i)=>b+i*(D===25?1:D===50?2:3)+(i>2?1:0))}
+  const I=+$('#lInt').value,R=+$('#lReps').value,G=+$('#lGap').value;START=240+(+$('#lStart').value);
+  sched=[];endT=0;
+  for(let i=0;i<N;i++){let prev=-1e9,arr=[];for(let k=0;k<R;k++){const ideal=k*I+i*G,dep=Math.max(ideal,prev),a=dep+swimTimes[i];arr.push({ideal,dep,arr:a,late:dep>ideal+.4});prev=a}sched.push(arr);endT=Math.max(endT,prev)}
+  $('#laneSet').textContent=`${R} x ${D} @ ${fmtInt(I)}  ·  ${N} swimmer${N>1?'s':''}, ${G} seconds apart`;
+  // cards
+  $('#swCards').innerHTML=sched.map((s,i)=>{const rest=I-swimTimes[i];return `<div class="sw-card" style="--c:${COLORS[i]}"><div class="nm"><span class="dot">${i+1}</span>Swimmer ${i+1}</div>
+    <div class="meta">${i===0?`Leader · goes on ${+$('#lStart').value?'the bottom':'the top'}`:`Goes ${i*G} sec after the leader`} · first send-off <b class="mono">${fmtClock(START+s[0].ideal)}</b></div>
+    <label>Swim time <input type="number" min="5" max="400" value="${swimTimes[i]}" data-sw="${i}"> sec</label>
+    <div class="meta" style="margin:6px 0 0">Rest each time: <b>${rest>=0?rest+' sec':'none'}</b></div>
+    ${rest<0?`<div class="warn">${-rest} sec too slow for this interval. They'll start late each time.</div>`:''}
+    <div class="status" id="st${i}"></div></div>`}).join('');
+  $$('[data-sw]').forEach(inp=>inp.onchange=()=>{const v=Math.max(5,Math.min(400,+inp.value||0));swimTimes[+inp.dataset.sw]=v;rebuild(true)});
+  // table
+  $('#soTable').innerHTML=`<thead><tr><th>Swimmer</th>${Array.from({length:R},(_,k)=>`<th>#${k+1}</th>`).join('')}</tr></thead><tbody>`+
+    sched.map((s,i)=>`<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${COLORS[i]};margin-right:6px"></span>Swimmer ${i+1}</td>${s.map((r,k)=>`<td class="t${r.late?' late':''}" id="td${i}_${k}">${fmtClock(START+r.dep)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+  // dots
+  $('#swG').innerHTML=sched.map((_,i)=>`<g id="dot${i}"><circle r="15" fill="${COLORS[i]}" stroke="#fff" stroke-width="2.5"/><text text-anchor="middle" dy="5" font-family="Inter" font-weight="700" font-size="14" fill="#fff">${i+1}</text></g>`).join('');
+  dots=sched.map((_,i)=>$('#dot'+i));
+  lt=-6;lastStat=[];drawLane(true);
+}
+let lastStat=[];
+function drawLane(force){
+  const L=lengths(),t=lt;c2.set(START+t);
+  // compute states
+  const waiting=[];
+  const states=sched.map((s,i)=>{
+    for(let k=0;k<s.length;k++){const r=s[k];if(t>=r.dep&&t<r.arr){const f=(t-r.dep)/(r.arr-r.dep),li=Math.min(Math.floor(f*L),L-1),w=f*L-li,cum=k*L+li,out=cum%2===0;
+      return{mode:'swim',k,x:out?X0+w*(X1-X0):X1-w*(X1-X0),y:out?YOUT:YBACK}}}
+    // not swimming: find next rep
+    let k=s.findIndex(r=>t<r.dep);const doneLens=(k===-1?s.length:k)*L;const atRight=doneLens%2===1;
+    const st={mode:k===-1?'done':'wait',k,wall:atRight?1:0,next:k===-1?null:s[k].dep};waiting.push([i,st]);return st});
+  // queue at walls: order by next departure
+  [0,1].forEach(w=>{waiting.filter(([,st])=>st.wall===w).sort((a,b)=>(a[1].next??1e9)-(b[1].next??1e9)).forEach(([i,st],q)=>{st.x=w===0?X0+q*32:X1-q*32;st.y=YWAIT})});
+  states.forEach((st,i)=>{dots[i].setAttribute('transform',`translate(${st.x.toFixed(1)},${st.y})`);
+    // status text
+    let txt,cls;
+    if(st.mode==='swim'){txt=`Swimming #${st.k+1} of ${sched[i].length}`;cls='go'}
+    else if(st.mode==='done'){txt='Done! Nice work.';cls=''}
+    else{const left=Math.ceil(st.next-t);txt=`${st.k===0?'Ready':'Resting'} · goes at ${fmtClock(START+st.next)}<br>${left<=5?`<span style="font-size:18px">${left}…</span>`:`in ${left} sec`}`;cls='wait'}
+    const key=txt+cls;if(force||lastStat[i]!==key){lastStat[i]=key;const el=$('#st'+i);el.innerHTML=txt;el.className='status '+cls}
+    sched[i].forEach((r,k)=>{const td=$(`#td${i}_${k}`);const now=(st.mode==='swim'&&st.k===k)||(st.mode==='wait'&&st.k===k);const done=t>=r.arr;
+      td.classList.toggle('now',now);td.classList.toggle('done',done&&!now)})});
+}
+['#lDist'].forEach(s=>$(s).onchange=()=>{const D=+$('#lDist').value;$('#lInt').value=DEF[D].int;rebuild(false)});
+['#lInt','#lReps','#lN','#lGap','#lStart'].forEach(s=>$(s).onchange=()=>rebuild(true));
+$('#lPlay').onclick=()=>{if(!lrun&&lt>endT+1)lt=-6;lrun=!lrun;$('#lPlay').textContent=lrun?'❚❚ Pause':'▶ Play'};
+$('#lReset').onclick=()=>{lt=-6;lrun=false;$('#lPlay').textContent='▶ Play';drawLane(true)};
+$$('[data-lspd]').forEach(b=>b.onclick=()=>{lspd=+b.dataset.lspd;$$('[data-lspd]').forEach(x=>x.classList.toggle('sel',x===b))});
+rebuild(false);
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(c1run){c1t+=dt*c1spd;drawC1()}
+  if(lrun){lt+=dt*lspd;drawLane();if(lt>endT+2){lrun=false;$('#lPlay').textContent='▶ Play again'}}
+  requestAnimationFrame(loop)}
+drawC1();requestAnimationFrame(loop);
+
+/* ---------- 4. quiz ---------- */
+const qc=makeClock($('#qClock'),{glow:false});
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[rnd(0,a.length-1)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+function uniq(ans,cands){const out=[ans];for(const c of cands){if(!out.includes(c)&&out.length<4)out.push(c)}return shuffle(out)}
+const GEN=[
+ ()=>{const m=rnd(0,9),s=rnd(1,59),sec=m*60+s;return{clock:sec,q:'What does the clock say?',a:words(sec),o:[words(s*60%600+m),words(((m+1)%10)*60+s),words(m*60+(s+10)%60),words(m*60+(s+50)%60)],e:`Minutes on the left (${m}), seconds on the right (${pad(s)}).`}},
+ ()=>{const m=rnd(1,8),s=rnd(31,58),sec=m*60+s,a=60-s;return{clock:sec,q:'You are going on the top. How many seconds until you push off?',a:a+' seconds',o:[(a+5)+' seconds',(Math.abs(30-s)||7)+' seconds',s+' seconds',(a+10)+' seconds'],e:`The top is :00. From :${pad(s)} it's ${a} seconds to :00.`}},
+ ()=>{const I=pick([45,60,75,90]),sw=I-rnd(4,18),r=I-sw;return{q:`The set is 50s @ ${fmtInt(I)}. You swam it in ${fmtInt(sw)}. How much rest do you get?`,a:r+' seconds',o:[(r+5)+' seconds',(r+10)+' seconds',Math.max(1,r-3)+' seconds',sw+' seconds'],e:`Interval minus swim time: ${fmtInt(I)} − ${fmtInt(sw)} = ${r} seconds of rest.`}},
+ ()=>{const I=pick([40,45,75,90,105]),n=rnd(2,5),a=fmtClock((n-1)*I);return{q:`Set: 6 x 50 @ ${fmtInt(I)}. You left on the first one at 0:00. When do you leave for #${n}?`,a,o:[fmtClock(n*I),fmtClock((n-2)*I),fmtClock((n-1)*60),fmtClock((n-1)*I+5)],e:`Add ${fmtInt(I)} each time: ${Array.from({length:n},(_,k)=>fmtClock(k*I)).join(' → ')}.`}},
+ ()=>{const p=rnd(2,5),g=pick([5,10]),top=pick([0,30]),a=':'+pad(top+(p-1)*g);return{q:`You're #${p} in your lane, ${g} seconds apart. The leader goes on ${top?'the bottom (:30)':'the top (:00)'}. On what number do you go?`,a,o:[':'+pad(top+p*g),':'+pad(top+(p-1)*5+(g===5?5:-5)),':'+pad(top),':'+pad(top+(p-2)*g+1)],e:`Leader goes on :${pad(top)}. Each swimmer adds ${g}: ${Array.from({length:p},(_,k)=>':'+pad(top+k*g)).join(', ')}. You're #${p}.`}},
+ ()=>{const sec=rnd(1,9)*60+30;return{clock:sec,q:'What do coaches call it when the seconds say 30?',a:'The bottom',o:['The top','The middle','The send-off'],e:'":00" is the top and ":30" is the bottom.'}}
+];
+let score=0,tot=0,cur=null,lastG=-1;
+function nextQ(){let gi;do{gi=rnd(0,GEN.length-1)}while(gi===lastG);lastG=gi;cur=GEN[gi]();
+  $('#qClock').style.display=cur.clock!=null?'block':'none';if(cur.clock!=null)qc.set(cur.clock);
+  $('#qText').textContent=cur.q;$('#qExplain').innerHTML='';
+  $('#qOpts').innerHTML=uniq(cur.a,cur.o).map(o=>`<button>${o}</button>`).join('');
+  $$('#qOpts button').forEach(b=>b.onclick=()=>{if($('#qOpts').dataset.done==='1')return;$('#qOpts').dataset.done='1';tot++;
+    const ok=b.textContent===cur.a;if(ok)score++;
+    $$('#qOpts button').forEach(x=>{if(x.textContent===cur.a)x.classList.add('right');else if(x===b)x.classList.add('wrong')});
+    $('#qExplain').innerHTML=`<div class="${ok?'tip':'call'}"><b>${ok?'Correct!':'Not quite.'}</b> ${cur.e}</div>`;
+    $('#qScore').textContent=`Score: ${score} / ${tot}`});
+  $('#qOpts').dataset.done='0'}
+$('#qNext').onclick=nextQ;nextQ();
+/* step links: scroll the host page too when embedded in an iframe */
+$$('.steps a').forEach(a=>a.onclick=e=>{const t=document.querySelector(a.getAttribute('href'));if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'})}});
+})();
+</script>
+</body>
+</html>
