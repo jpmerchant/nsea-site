@@ -20,7 +20,7 @@ import { json, fail, clean } from './util.mjs';
 import { isManager, linkedCoach } from './staff.mjs';
 import { loadConfig as loadSched, seasonFor, baseTime, addDays, dow, mondayOf, etToday, parseRange } from './schedule.mjs';
 import { SCHED_GROUPS } from '../src/data/schedule-defaults.mjs';
-import { saInfo, putEvent, deleteEvent } from './google.mjs';
+import { saInfo, calendarRoute, calPut, calDelete, calPing, appsScriptCode, SCRIPT_URL_OK } from './google.mjs';
 
 const KEY = 'coaching-schedule';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -283,7 +283,7 @@ export async function syncRequest(env, id, ctx = {}, fetchImpl = fetch) {
   const dates = [...new Set(r.lines.map((l) => l.date))];
   const all = [...new Set([...dates, ...posts.map((p) => p.date)])].filter((d) => d >= today).sort();
   const word = STATE_WORD[r.status];
-  const calOn = !!saInfo(env) && !!cfg.settings.calendar_id;
+  const calOn = !!calendarRoute(env, cfg.settings) && !!cfg.settings.calendar_id;
   const chatLines = [];
   let entries = null;
   for (const d of all) {
@@ -309,10 +309,10 @@ export async function syncRequest(env, id, ctx = {}, fetchImpl = fetch) {
             summary: `${word === 'approved' ? '' : 'PENDING · '}${firstName(name)} out · ${mine.map((l) => slotLabel(cfg, l.slot)).join(', ')}`,
             description: `${name}: time off (${r.status === 'info' ? 'pending, JP asked for more information' : word}).\n` + mine.map((l) => '• ' + lineText(cfg, l, byId)).join('\n') +
               (r.note ? `\n\nNote: ${r.note}` : '') + `\n\nCoaching Schedule: ${origin}/admin/#timeoff-${id}` };
-          const evId = await putEvent(env, cfg.settings.calendar_id, p.cal_event_id, ev, fetchImpl);
+          const evId = await calPut(env, cfg.settings, p.cal_event_id, ev, fetchImpl);
           await env.DB.prepare(`UPDATE co_posts SET cal_event_id = ?, cal_state = ?, cal_error = '' WHERE request_id = ? AND date = ?`).bind(evId, r.status, id, d).run();
         } else if (p.cal_event_id) {
-          await deleteEvent(env, cfg.settings.calendar_id, p.cal_event_id, fetchImpl);
+          await calDelete(env, cfg.settings, p.cal_event_id, fetchImpl);
           await env.DB.prepare(`UPDATE co_posts SET cal_event_id = NULL, cal_state = '', cal_error = '' WHERE request_id = ? AND date = ?`).bind(id, d).run();
         }
       } catch (e) {
@@ -486,7 +486,8 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
   if (path === '/coachsched/settings' || path === '/coachsched/test') {
     if (!manager) return fail(403, 'Only an owner or the Staff records role can change these settings.');
     const sa = saInfo(env);
-    if (method === 'GET') return json({ settings: { ...cfg.settings, chat_webhook: cfg.settings.chat_webhook ? cfg.settings.chat_webhook.replace(/(key|token)=[^&]+/g, '$1=…') : '', chat_set: !!cfg.settings.chat_webhook },
+    if (method === 'GET' && !cfg.settings.script_secret) { cfg.settings.script_secret = newTopic().replace('nsea-coaching-', '') + newTopic().slice(-10); await saveCfg(env, cfg, me.email); }
+    if (method === 'GET') return json({ calendarRoute: calendarRoute(env, cfg.settings), scriptUrl: cfg.settings.script_url || '', scriptCode: appsScriptCode(cfg.settings.script_secret), settings: { ...cfg.settings, script_secret: undefined, chat_webhook: cfg.settings.chat_webhook ? cfg.settings.chat_webhook.replace(/(key|token)=[^&]+/g, '$1=…') : '', chat_set: !!cfg.settings.chat_webhook },
       serviceAccount: sa ? sa.email : null, period: payPeriod(cfg.settings, today) });
     if (method === 'POST' && path === '/coachsched/settings') {
       const s = { ...cfg.settings };
@@ -498,6 +499,11 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
         s.chat_webhook = w;
       }
       if (body.chat_days != null) { const n = +body.chat_days; if (!Number.isInteger(n) || n < 0 || n > 30) return fail(400, 'Chat window: 0 to 30 days.'); s.chat_days = n; }
+      if (body.script_url != null) {
+        const u = String(body.script_url).trim();
+        if (u && !SCRIPT_URL_OK.test(u)) return fail(400, 'That does not look like an Apps Script Web app URL (it ends in /exec).');
+        s.script_url = u;
+      }
       if (body.calendar_id != null) s.calendar_id = clean(body.calendar_id, 200) || COACHES_CAL;
       if (body.pay_start != null) { if (!DATE.test(body.pay_start)) return fail(400, 'Give the first day of a pay period.'); s.pay_start = body.pay_start; }
       if (body.pay_days != null) { const n = +body.pay_days; if (![7, 14, 15, 28, 31].includes(n) && !(n >= 7 && n <= 31)) return fail(400, 'Pay period: 7 to 31 days.'); s.pay_days = n; }
@@ -510,11 +516,8 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       if (body.what === 'push') return json({ ok: await push(env, cfg, 'Coaching schedule test', 'Push alerts for coach time off are working.', origin + '/admin/', fetchImpl) });
       if (body.what === 'chat') return json({ ok: await chat(env, cfg, 'Coaching schedule: test message. Time off within 7 days will post here.', fetchImpl) });
       if (body.what === 'calendar') {
-        try {
-          const id = await putEvent(env, cfg.settings.calendar_id, null, { date: today, summary: 'Coaching schedule test (deleting)', description: '' }, fetchImpl);
-          await deleteEvent(env, cfg.settings.calendar_id, id, fetchImpl);
-          return json({ ok: true });
-        } catch (e) { return fail(400, e.message); }
+        if (!calendarRoute(env, cfg.settings)) return fail(400, 'Paste the Web app URL first.');
+        try { const name = await calPing(env, cfg.settings, fetchImpl); return json({ ok: true, calendar: name }); } catch (e) { return fail(400, e.message); }
       }
       if (body.what === 'sync') { const r = await runDaily(env, fetchImpl); await log('sync', `${r.synced} requests`); return json({ ok: true, ...r }); }
       return fail(400, 'Unknown test.');
