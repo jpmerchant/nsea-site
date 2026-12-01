@@ -1,7 +1,7 @@
 // NSEA Meet Day: coaches' meet app. Offline-first: everything renders from IndexedDB; the server is only
 // for syncing between coaches and for fetching live results pages.
 import { fmt, readPdf, pdfLines, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns } from './lib/parse.mjs';
-import { DEFAULT_CUTS } from './lib/flags.mjs';
+import { DEFAULT_CUTS, cutOrder } from './lib/flags.mjs';
 import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup } from './lib/model.mjs';
 import { guessSession, heatSheetRows, photoHeatRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
@@ -370,8 +370,6 @@ function sessNav(B, cur) {
   return `<div class="chips stepnav noprint">${[['setup', '1 · Setup', `#/setup/${B.n}`], ['live', '2 · Events', `#/day/${B.day}/${B.n}`], ['wrap', '3 · Wrap-up', `#/summary/${B.n}`]].map(([k, t, h]) => `<a class="chip" href="${h}" aria-pressed="${k === cur}">${t}</a>`).join('')}</div>`;
 }
 // Cut names in the order coaches think of them: age group first, national meets last.
-const CUT_ORDER = [/NC AG/, /ESSZ AG/, /NC Senior/, /ESSZ Sr/, /Sectionals/, /Futures 18/, /Winter Jrs 18/, /Winter Jrs Bonus/, /Jr Nat/, /Futures 19/, /US Open/, /Nationals/];
-const cutOrder = (names) => [...names].sort((a, b) => { const i = (c) => { const k = CUT_ORDER.findIndex((re) => re.test(c)); return k < 0 ? 99 : k; }; return i(a) - i(b) || a.localeCompare(b); });
 const cutLabel = (list) => { const l = list || []; const mot = MOTIVATIONAL.every((c) => l.includes(c)); return [...(mot ? ['B–AAAA'] : []), ...l.filter((c) => !mot || !MOTIVATIONAL.includes(c))].join(', ') || 'none'; };
 // A note box with a microphone button (phone dictation) when the browser supports it.
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
