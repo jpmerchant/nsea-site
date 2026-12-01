@@ -10,6 +10,7 @@ import { handleMeetdayFamily, runFamilyAlerts } from './meetday-family.mjs';
 import { handleHub } from './hub.mjs';
 import { runCheck } from './schedule.mjs';
 import { handleThanksPublic } from './thanks.mjs';
+import { runDaily as coachDaily } from './coachsched.mjs';
 
 export default {
   async fetch(req, env) {
@@ -26,10 +27,14 @@ export default {
   },
   // Crons (see wrangler.jsonc): daily alumni roster refresh; Wednesday night practice schedule check
   // ("0 2 * * 4" UTC = Wednesday 9 PM Eastern in winter, 10 PM in summer), ready for the Thursday newsletter;
-  // every minute: Meet Day family alerts (does nothing unless a meet is on and a family phone is subscribed).
+  // daily also runs the Coaching Schedule catch-up; every minute: Meet Day family alerts (does nothing unless a meet is on and a family phone is subscribed).
   async scheduled(event, env, ctx) {
     if (event.cron === '* * * * *') ctx.waitUntil(runFamilyAlerts(env).catch((e) => console.error('family alerts', e && e.message)));
     else if (event.cron === '0 2 * * 4') ctx.waitUntil(runCheck(env, 'cron').catch((e) => console.error('schedule check', e && e.message)));
-    else ctx.waitUntil(syncAll(env));
+    else {
+      ctx.waitUntil(syncAll(env));
+      // Daily (6:17 AM Eastern in winter): coach time off moving into the Chat window, calendar catch-up, JP's digest push
+      ctx.waitUntil(coachDaily(env).catch((e) => console.error('coaching daily', e && e.message)));
+    }
   },
 };

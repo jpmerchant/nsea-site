@@ -11,6 +11,7 @@ import { eventsApp, eventsProxy, configured as eventsConfigured } from './events
 import { handleScheduleAdmin } from './schedule.mjs';
 import { handleStaffAdmin, isManager, linkedCoach } from './staff.mjs';
 import { handleCoachingAdmin } from './coaching.mjs';
+import { handleCoachSchedAdmin, pendingTimeOff } from './coachsched.mjs';
 import { handleFamiliesAdmin } from './families.mjs';
 import { handleThanksAdmin, pendingThanks } from './thanks.mjs';
 
@@ -115,7 +116,7 @@ export async function handleAdmin(req, env, url) {
       const linked = await linkedCoach(env, me).catch(() => null);
       return json({ email: me.email, name: me.name, roles: me.roles, owner: isOwner(me), via: me.via, coachId: linked ? linked.id : null,
         modules: [...MODULES.filter((m) => can(me, m)), ...(can(me, 'coach') && !can(me, 'meetday') ? ['meetday'] : []), ...(can(me, 'coach') || isEditor(me) ? ['coach'] : []),
-          ...(isManager(me) ? ['staff'] : []), ...(linked ? ['profile'] : []), ...(isManager(me) || linked ? ['coaching'] : [])] });
+          ...(isManager(me) ? ['staff'] : []), ...(linked ? ['profile'] : []), ...(isManager(me) || linked ? ['coaching', 'coachsched'] : [])] });
     }
 
     if (method === 'GET' && path === '/overview') {
@@ -129,7 +130,8 @@ export async function handleAdmin(req, env, url) {
       const recent = isOwner(me) ? (await env.DB.prepare(`SELECT at, admin_email, module, action, detail FROM audit_log ORDER BY id DESC LIMIT 8`).all()).results : [];
       const staff = isManager(me) ? await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM staff_changes WHERE status = 'pending') + (SELECT COUNT(*) FROM staff_items WHERE approved = 0 AND removed_at IS NULL) n`).first().catch(() => ({ n: 0 })) : null;
       const thanks = can(me, 'content') ? await pendingThanks(env).catch(() => null) : null;
-      return json({ thanks, carpool: can(me, 'carpool') ? { pending: pending.n, members: members.n, openPosts: posts.n, matches: conns.n } : null, schedule: sched ? sched.n : null, staff: staff ? staff.n : null, admins: isOwner(me) ? admins.n : null, recent });
+      const timeoff = isManager(me) ? await pendingTimeOff(env).catch(() => null) : null;
+      return json({ thanks, timeoff, carpool: can(me, 'carpool') ? { pending: pending.n, members: members.n, openPosts: posts.n, matches: conns.n } : null, schedule: sched ? sched.n : null, staff: staff ? staff.n : null, admins: isOwner(me) ? admins.n : null, recent });
     }
 
     // ----- carpool module -----
@@ -222,6 +224,13 @@ export async function handleAdmin(req, env, url) {
       if (!canMeetday(me)) return fail(403, 'You do not have access to Meet Day.');
       const r = await handleMeetdayAdmin(env, me, method, path, body, (m, a, d) => audit(env, me, m, a, d), url);
       if (r) return r;
+    }
+
+    // ----- coaching schedule: who is on deck, coach time off, hours, meet log (linked coaches; owner/staff manage) -----
+    if (path.startsWith('/coachsched')) {
+      const r = await handleCoachSchedAdmin(env, me, method, path, method === 'GET' ? Object.fromEntries(url.searchParams) : body, (m, a, d) => audit(env, me, m, a, d), url.origin);
+      if (r) return r;
+      return fail(404, 'Not found');
     }
 
     // ----- coach's corner -----
