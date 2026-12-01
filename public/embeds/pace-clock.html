@@ -398,7 +398,7 @@ function drawLane(force){
     let k=s.findIndex(r=>t<r.dep);const doneLens=(k===-1?s.length:k)*L;const atRight=doneLens%2===1;
     const st={mode:k===-1?'done':'wait',k,wall:atRight?1:0,next:k===-1?null:s[k].dep};waiting.push([i,st]);return st});
   // queue at walls: order by next departure
-  [0,1].forEach(w=>{waiting.filter(([,st])=>st.wall===w).sort((a,b)=>(a[1].next??1e9)-(b[1].next??1e9)).forEach(([i,st],q)=>{st.x=w===0?X0+q*32:X1-q*32;st.y=YWAIT})});
+  [0,1].forEach(w=>{waiting.filter(([,st])=>st.wall===w).sort((a,b)=>(a[1].next??1e9)-(b[1].next??1e9)).forEach(([i,st],q)=>{/* line up along the wall: next to go sits on the side they push off on */st.x=w===0?X0:X1;st.y=w===0?182-q*31:48+q*31})});
   states.forEach((st,i)=>{dots[i].setAttribute('transform',`translate(${st.x.toFixed(1)},${st.y})`);
     // status text
     let txt,cls;
