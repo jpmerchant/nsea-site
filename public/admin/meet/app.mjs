@@ -712,7 +712,14 @@ async function loadFamilies() {
   S.fam = F;
   const on = familyViewOn(S.ops);
   const live = F.links.filter((l) => !l.revoked), here = live.filter((l) => l.inMeet);
-  const pick = F.swimmers.filter((x) => x.families.length);
+  // One link per family: list each roster family with a swimmer in this meet (a swimmer with two families shows under both).
+  const fams = new Map();
+  for (const x of F.swimmers) for (const f of x.families) {
+    const k = f.email.toLowerCase();
+    if (!fams.has(k)) fams.set(k, { ...f, kids: [] });
+    fams.get(k).kids.push(x.name.split(',')[1]?.trim() || x.name);
+  }
+  const famList = [...fams.values()].sort((a, b) => a.hasLink - b.hasLink || a.family.localeCompare(b.family));
   el.innerHTML = `
     <div class="btns"><button class="btn ${on ? '' : 'solid'}" data-act="fam-on" data-on="${on ? 0 : 1}">${on ? 'Turn family view off for this meet' : 'Turn family view on for this meet'}</button></div>
     <p class="small ${on ? '' : 'muted'}">${on ? `<b>On.</b> ${here.length} famil${here.length === 1 ? 'y has' : 'ies have'} swimmers here.` : 'Off: families with links see nothing for this meet yet.'}</p>
@@ -723,16 +730,16 @@ async function loadFamilies() {
     <h4 style="margin:14px 0 4px">Family links (${live.length})</h4>
     ${live.length ? `<ul class="small" style="padding-left:18px">${live.map((l) => `<li style="margin:6px 0"><b>${esc(l.label)}</b> · ${esc(l.swimmers.join(', ') || 'no swimmers linked')}<br><span class="muted">${l.inMeet ? `${l.inMeet} swims in this meet` : 'not in this meet'} · ${esc(ago(l.seen))}${l.phones ? ` · alerts on ${l.phones} phone${l.phones > 1 ? 's' : ''}` : ''}</span>
       <div class="btns" style="margin-top:4px"><button class="btn sm solid" data-act="fam-copy" data-url="${esc(l.url)}">Copy link</button>${navigator.share ? `<button class="btn sm" data-act="fam-share" data-url="${esc(l.url)}" data-label="${esc(l.label)}">Share…</button>` : ''}<button class="btn sm ghost" data-act="fam-revoke" data-id="${l.id}" data-label="${esc(l.label)}">Turn off</button></div></li>`).join('')}</ul>` : '<p class="small muted">No links yet.</p>'}
-    <label class="f" for="fam-pick">Make a link: swimmer in this meet</label>
-    <select id="fam-pick"><option value="">— pick a swimmer —</option>${pick.map((x) => `<option value="${x.id}">${esc(x.name)}${x.families.every((f) => f.hasLink) ? ' ✓' : ''}</option>`).join('')}</select>
+    <label class="f" for="fam-pick">Make a link: family in this meet (${famList.filter((f) => !f.hasLink).length} without a link)</label>
+    <select id="fam-pick"><option value="">— pick a family —</option>${famList.map((f) => `<option value="${esc(f.email)}">${esc(f.family)} · ${esc(f.kids.join(', '))}${f.hasLink ? ' ✓' : ''}</option>`).join('')}</select>
     <div id="fam-fams"></div>
     ${famUnmatched(F)}
     <h4 style="margin:14px 0 4px">Feedback from families (${F.feedback.length})</h4>
     ${F.feedback.length ? `<ul class="small" style="padding-left:18px">${F.feedback.slice(0, 30).map((f) => `<li style="margin:4px 0">${esc(f.text)}<br><span class="muted">${esc(f.family)} · ${esc(f.page || '')} · ${esc(new Date(f.at.replace(' ', 'T') + 'Z').toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet.</p>'}`;
   const sel = $('#fam-pick');
   sel.onchange = () => {
-    const sw = F.swimmers.find((x) => String(x.id) === sel.value);
-    $('#fam-fams').innerHTML = !sw ? '' : `<div class="btns" style="margin-top:6px">${sw.families.map((f) => f.hasLink ? `<span class="small muted">${esc(f.family)}: has a link ✓</span>` : `<button class="btn solid sm" data-act="fam-make" data-email="${esc(f.email)}" data-label="${esc(f.family)}">Make link: ${esc(f.family)} family</button>`).join(' ')}</div>`;
+    const f = fams.get(sel.value.toLowerCase());
+    $('#fam-fams').innerHTML = !f ? '' : `<div class="btns" style="margin-top:6px">${f.hasLink ? `<span class="small muted">${esc(f.family)} family already has a link ✓ (copy it from the list above)</span>` : `<button class="btn solid sm" data-act="fam-make" data-email="${esc(f.email)}" data-label="${esc(f.family)}">Make link: ${esc(f.family)} family</button>`}</div>`;
   };
 }
 
