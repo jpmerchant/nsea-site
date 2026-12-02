@@ -68,6 +68,11 @@
     + '.rw-table tr.grp td{background:#E6F3F1;font:600 13px var(--f-head,Arial);letter-spacing:.5px;text-transform:uppercase;color:var(--teal-dark,#006A5C)}'
     + '.rw-note{font-size:12.5px;color:var(--gray,#676d70);margin:8px 0}'
     + '.rw-frame{width:100%;height:calc(100vh - 160px);min-height:520px;border:1px solid var(--line,#E4E7E8);border-radius:10px;background:#fff}'
+    + '.rw-block{margin:0 0 18px}.rw-block h3{margin:0 0 6px;font-size:17px}.rw-std{display:inline-block;font:600 11px/1.4 var(--f-head,Arial);color:var(--teal-dark,#006A5C);background:#E6F3F1;border-radius:4px;padding:0 5px}'
+    + '.rw-splits{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--gray,#676d70);font-variant-numeric:tabular-nums}.rw-splits b{font-weight:600;color:var(--ink,#1B2325)}.rw-splits i{font-style:normal}'
+    + '.rw-table tr.rw-sprow td{border-bottom:1px solid var(--line,#E4E7E8);padding-top:0;white-space:normal}.rw-drop{color:var(--teal-dark,#006A5C);font-weight:600}.rw-add{color:var(--coral,#ee492f)}'
+    + '.rw-meetpick .rw-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rw-meetlist{max-height:180px;overflow:auto;border:1px solid #c5cfd1;border-radius:6px;background:#fff;padding:6px 8px;margin-top:4px;display:flex;flex-direction:column;gap:2px}'
+    + '.rw-meetpick input[type=search]{font:14px var(--f-body,Arial);padding:6px 8px;border:1px solid #c5cfd1;border-radius:6px;min-width:180px}.rw-mark{color:var(--teal-dark,#006A5C);font-weight:600}.rw-near{color:var(--gray,#676d70)}'
     + '.rw-printhead{display:none}'
     + '@media print{body.rw-printing header,body.rw-printing footer,body.rw-printing .ac-nav,body.rw-printing .ac-top,body.rw-printing h1,'
     + 'body.rw-printing .rw-filters,body.rw-printing .rw-tools,body.rw-printing .rw-head .btn,body.rw-printing .cp-msg{display:none!important}'
@@ -87,7 +92,7 @@
     var q = new URLSearchParams();
     Object.keys(state || {}).forEach(function (k) {
       var v = state[k];
-      if (v === '' || v == null || v === false || (Array.isArray(v) && !v.length)) return;
+      if (k.charAt(0) === '_' || v === '' || v == null || v === false || (Array.isArray(v) && !v.length)) return;
       if (k in DEFAULTS && !Array.isArray(v) && String(v) === String(DEFAULTS[k])) return;   // leave defaults out of the link
       q.set(k, Array.isArray(v) ? v.join(',') : String(v));
     });
@@ -99,13 +104,14 @@
   var META = null;
   function loadMeta() { return META ? Promise.resolve(META) : get('/rpt/meta').then(function (m) { META = m; return m; }); }
   function currentSeason() { var d = new Date(), y = d.getFullYear(), s = d.getMonth() >= 8 ? y : y - 1; return s + '-' + String(s + 1).slice(2); }
-  var DEFAULTS = { season: '', from: '', to: '', groups: [], status: 'active', sex: '', course: '', age_lo: '', age_hi: '', leadoffs: '1', dq: '1', by: '', sort: '' };
+  var DEFAULTS = { season: '', from: '', to: '', groups: [], meets: [], status: 'active', sex: '', course: '', age_lo: '', age_hi: '', leadoffs: '1', dq: '1', by: '', sort: '' };
+  var ARRAYS = { groups: 1, meets: 1 };
   function stateFrom(params, report) {
     var s = {};
     Object.keys(DEFAULTS).forEach(function (k) { s[k] = Array.isArray(DEFAULTS[k]) ? DEFAULTS[k].slice() : DEFAULTS[k]; });
     Object.keys(report.defaults || {}).forEach(function (k) { s[k] = report.defaults[k]; });
-    Object.keys(params).forEach(function (k) { s[k] = k === 'groups' ? params[k].split(',').filter(Boolean) : params[k]; });
-    if (s.season === '' && !s.from && !s.to && report.filters.indexOf('season') >= 0) s.season = (META && META.seasons && META.seasons[0]) || currentSeason();
+    Object.keys(params).forEach(function (k) { s[k] = ARRAYS[k] ? params[k].split(',').filter(Boolean) : params[k]; });
+    if (s.season === '' && !s.from && !s.to && !(s.meets && s.meets.length) && report.filters.indexOf('season') >= 0) s.season = (META && META.seasons && META.seasons[0]) || currentSeason();
     return s;
   }
   function filterBar(report, state, onChange) {
@@ -117,12 +123,13 @@
     };
     if (f.indexOf('season') >= 0) {
       var seasons = (META.seasons || []).map(function (s) { return [s, s + ' season']; });
-      parts.push(sel('Season', 'season', seasons.concat([['', 'Pick dates']])));
+      parts.push(sel(f.indexOf('meets') >= 0 ? 'Or a season' : 'Season', 'season', (report.allTime ? [['all', 'All time']] : []).concat(seasons, [['', 'Pick dates']])));
       if (!state.season) {
         parts.push(h('label', null, 'From', h('input', { type: 'date', value: state.from, onchange: function (e) { set('from', e.target.value); } })));
         parts.push(h('label', null, 'To', h('input', { type: 'date', value: state.to, onchange: function (e) { set('to', e.target.value); } })));
       }
     }
+    if (f.indexOf('meet') >= 0 || f.indexOf('meets') >= 0) parts.push(meetPicker(state, f.indexOf('meets') >= 0, onChange));
     if (f.indexOf('status') >= 0) parts.push(sel('Swimmers', 'status', [['active', 'Active'], ['current', 'Active + inactive'], ['all', 'Everyone (with alumni)']]));
     if (f.indexOf('groups') >= 0) {
       var present = (META.groups || []).map(function (g) { return g.g; });
@@ -147,7 +154,9 @@
   // The query every live report sends: the filter bar, in the API's words.
   function query(state, extra) {
     var q = { status: state.status, groups: state.groups, sex: state.sex, course: state.course, age_lo: state.age_lo, age_hi: state.age_hi };
-    if (state.season) q.season = state.season; else { q.from = state.from; q.to = state.to; }
+    if (state.meets && state.meets.length) q.meets = state.meets;
+    else if (state.season === 'all') { /* all time */ }
+    else if (state.season) q.season = state.season; else { q.from = state.from; q.to = state.to; }
     if (state.leadoffs === '0') q.leadoffs = '0';
     if (state.dq === '0') q.dq = '0';
     Object.keys(extra || {}).forEach(function (k) { q[k] = extra[k]; });
@@ -155,7 +164,8 @@
   }
   function describe(state) {
     var bits = [];
-    bits.push(state.season ? state.season + ' season' : (state.from || 'start') + ' – ' + (state.to || 'today'));
+    if (state.meets && state.meets.length) bits.push(state.meets.map(function (id) { return (meetById(id) || {}).name || id; }).join(', '));
+    else bits.push(state.season === 'all' ? 'all time' : state.season ? state.season + ' season' : (state.from || 'start') + ' – ' + (state.to || 'today'));
     bits.push({ active: 'active swimmers', current: 'active + inactive swimmers', all: 'all swimmers, alumni included' }[state.status] || '');
     if (state.groups.length) bits.push(state.groups.map(groupLabel).join(', '));
     if (state.sex) bits.push(state.sex === 'F' ? 'female' : 'male');
@@ -163,6 +173,88 @@
     if (state.age_lo || state.age_hi) bits.push('ages ' + (state.age_lo || 'any') + '–' + (state.age_hi || 'any'));
     return bits.filter(Boolean).join(' · ');
   }
+
+  // ---------- meets (pickers) and reference times (standards, records) ----------
+  var MEETS = null, REFS = {};
+  function loadMeets() { return MEETS ? Promise.resolve(MEETS) : get('/rpt/meets').then(function (d) { MEETS = d.meets; return MEETS; }); }
+  function meetById(id) { return (MEETS || []).filter(function (m) { return String(m.id) === String(id); })[0]; }
+  function meetLabel(m) { return m ? m.name + ' (' + K.fmtDate(m.start_date) + (m.course ? ', ' + (K.COURSE[m.course] || m.course) : '') + ')' : ''; }
+  // "2026 BAC Halloween Bash" and "2024 BAC Halloween Bash" are the same meet in different years.
+  function meetKey(name) { return String(name || '').toLowerCase().replace(/\b(19|20)\d\d\b/g, '').replace(/[^a-z]+/g, ' ').trim(); }
+  function getRef(course) {
+    if (!REFS[course]) REFS[course] = get('/rpt/benchmarks', { course: course }).then(function (bm) { return K.ref(bm); });
+    return REFS[course];
+  }
+  // Which standards a report shows (TM's "Standards" box). Motivational is the default, as in TM (TUSS).
+  var STD_SETS = {
+    mot: { label: 'Motivational (B–AAAA)', series: K.MOT },
+    nc: { label: 'Motivational + NC (AG, Senior)', series: K.MOT.concat(['NCAG', 'NCSR']) },
+    champ: { label: 'Championship & national', series: ['NCAG', 'NCSR', 'ESSZAG', 'ESSZSP', 'ESSZSU', 'SECT', 'FUT18', 'FUT19', 'JN', 'JNB', 'WJ', 'WJB', 'NATS18', 'NATS19', 'USOPEN', 'USOPEN18', 'OT'] },
+    all: { label: 'All standards', series: null },
+    none: { label: 'None', series: [] },
+  };
+  var STD_OPTIONS = Object.keys(STD_SETS).map(function (k) { return [k, STD_SETS[k].label]; });
+  function stdOf(R, swim, stdKey) {
+    var se = (STD_SETS[stdKey] || STD_SETS.mot).series;
+    if ((se && !se.length) || !R || swim.status !== 'OK' || !swim.time_cs) return null;
+    return R.standing(swim.time_cs, swim.sex, swim.age, swim.distance, swim.stroke, swim.swim_date, se);
+  }
+  function meetPicker(state, multi, onChange) {
+    var all = MEETS || [], seasons = [];
+    all.forEach(function (m) { if (m.season && seasons.indexOf(m.season) < 0) seasons.push(m.season); });
+    var picked = state.meets.map(String);
+    var season = state._mseason || (picked.length ? (meetById(picked[0]) || {}).season : seasons[0]) || '';
+    var list = h('div', { class: 'rw-meetlist' });
+    var find = h('input', { type: 'search', placeholder: 'Find a meet…', value: state._mfind || '', oninput: function (e) { state._mfind = e.target.value; draw(); } });
+    function draw() {
+      var q = (state._mfind || '').toLowerCase();
+      var shown = all.filter(function (m) { return (q ? m.name.toLowerCase().indexOf(q) >= 0 : (!season || m.season === season)) || picked.indexOf(String(m.id)) >= 0; });
+      list.replaceChildren.apply(list, shown.length ? shown.map(function (m) {
+        var on = picked.indexOf(String(m.id)) >= 0;
+        return h('label', { class: 'rw-check' }, h('input', { type: multi ? 'checkbox' : 'radio', name: 'rw-meet', checked: on, onchange: function (e) {
+          if (multi) { picked = e.target.checked ? picked.concat([String(m.id)]) : picked.filter(function (x) { return x !== String(m.id); }); }
+          else picked = [String(m.id)];
+          state.meets = picked; onChange();
+        } }), m.name + ' · ' + K.fmtDate(m.start_date) + ' · ' + (K.COURSE[m.course] || m.course || '') + ' · ' + m.swimmers + ' swimmers');
+      }) : [h('span', { class: 'rw-note' }, 'No meets match.')]);
+    }
+    draw();
+    var tools = [h('select', { onchange: function (e) { state._mseason = e.target.value; state._mfind = ''; find.value = ''; draw(); } },
+      seasons.map(function (x) { return h('option', { value: x, selected: x === season }, x + ' season'); }))];
+    if (multi) tools.push(h('button', { type: 'button', class: 'btn small ghost', title: 'Add the same meet from every other year', onclick: function () {
+      var keys = picked.map(function (id) { return meetKey((meetById(id) || {}).name); }).filter(Boolean);
+      if (!keys.length) { alert('Tick one meet first.'); return; }
+      all.forEach(function (m) { if (keys.indexOf(meetKey(m.name)) >= 0 && picked.indexOf(String(m.id)) < 0) picked.push(String(m.id)); });
+      state.meets = picked; onChange();
+    } }, 'Same meet, other years'), h('button', { type: 'button', class: 'btn small ghost', onclick: function () { state.meets = []; onChange(); } }, 'Clear'));
+    return h('div', { class: 'rw-meetpick', style: 'flex:1 1 100%' }, h('label', null, multi ? 'Meets (tick any)' : 'Meet', h('span', { class: 'rw-row' }, tools.concat([find]))), list,
+      picked.length ? h('p', { class: 'rw-note', style: 'margin:4px 0 0' }, (multi ? picked.length + ' chosen: ' : '') + picked.map(function (id) { return meetLabel(meetById(id)); }).join(' · ')) : null);
+  }
+  // Splits as TM prints them: cumulative times, and each length in brackets.
+  function splitsNode(cum, style) {
+    if (!cum || !cum.length || style === 'none') return null;
+    var lap = K.laps(cum), out = [];
+    cum.forEach(function (c, i) {
+      out.push(h('span', { class: 'rw-sp' }, style !== 'sub' ? h('b', null, K.fmtTime(c)) : null, style !== 'cum' ? h('i', null, (style === 'sub' ? '' : ' ') + '(' + K.fmtTime(lap[i]) + ')') : null));
+    });
+    return h('div', { class: 'rw-splits' }, out);
+  }
+  // Splits at every 50 (every 25 for a 50), as Team Manager prints them. API splits are [index in 25s, cumulative].
+  function splits50(sw) {
+    if (!sw.splits || !sw.splits.length) return null;
+    var cum = sw.splits.filter(function (p) { return sw.distance === 50 ? true : p[0] % 2 === 0; }).map(function (p) { return p[1]; });
+    if (sw.time_cs && (!cum.length || cum[cum.length - 1] < sw.time_cs)) cum.push(sw.time_cs);
+    return cum.length > 1 ? cum : null;
+  }
+  function changeText(sw, as) {
+    if (sw.status !== 'OK' || !sw.time_cs) return '';
+    if (sw.prior_best == null) return 'first swim';
+    var d = sw.time_cs - sw.prior_best;
+    return as === 'pct' ? K.fmtPct(-d / sw.prior_best * 100) : K.fmtChange(d);
+  }
+  function changeClass(sw) { return sw.prior_best != null && sw.time_cs && sw.status === 'OK' ? (sw.time_cs < sw.prior_best ? 'rw-drop' : 'rw-add') : ''; }
+  function timeText(sw) { return sw.status === 'OK' ? K.fmtTime(sw.time_cs) : sw.status === 'DQ' ? (sw.time_cs ? K.fmtTime(sw.time_cs) + ' DQ' : 'DQ') : sw.status; }
+  function ROUNDNAME(r) { return { P: 'Prelim', F: 'Final', S: 'Swim-off', T: 'Time trial' }[r] || ''; }
 
   // ---------- a sortable table (name columns sort Last, First) ----------
   function table(cols, rows, opts) {
@@ -239,14 +331,268 @@
         });
       },
     },
+    {
+      id: 'meet-results', title: 'Meet Results', group: 'Meet reports', tm: 'Meet Results',
+      blurb: 'One meet, swimmer by swimmer or event by event: times, standards, rounds, places, change from each swimmer\'s best before the swim, DQ codes and splits.',
+      filters: ['meet', 'status', 'groups', 'sex', 'leadoffs', 'dq'],
+      defaults: { view: 'swimmer', splits: 'both', rounds: '', std: 'mot', chg: 's', page: '', relays: '1' },
+      extra: [
+        { key: 'view', label: 'Show', options: [['swimmer', 'By swimmer (Last, First)'], ['event', 'By event']] },
+        { key: 'rounds', label: 'Rounds', options: [['', 'All'], ['F', 'Finals only'], ['P', 'Prelims only'], ['S', 'Swim-offs only'], ['best', 'Best swim per event']] },
+        { key: 'splits', label: 'Splits', options: [['both', 'Cumulative + each length'], ['cum', 'Cumulative'], ['sub', 'Each length'], ['none', 'None']] },
+        { key: 'std', label: 'Standards', options: STD_OPTIONS },
+        { key: 'chg', label: 'Change shown as', options: [['s', 'Seconds'], ['pct', 'Percent']] },
+        { key: 'relays', label: 'Relays', options: [['1', 'Include NSEA relays'], ['0', 'Individual swims only']] },
+        { key: 'page', label: 'Printing', options: [['', 'Continuous'], ['1', 'One swimmer per page']] },
+      ],
+      run: function (state) {
+        if (!state.meets.length) return Promise.resolve({ node: h('p', { class: 'cp-empty' }, 'Choose a meet.'), csv: null });
+        var m = meetById(state.meets[0]);
+        var rq = query(state, { report: 'Meet Results', splits: state.splits === 'none' ? '' : '1', improve: '1' });
+        if (state.rounds && state.rounds !== 'best') rq.rounds = state.rounds;
+        return Promise.all([get('/rpt/results', rq), state.relays === '1' ? get('/rpt/relays', { meets: state.meets }) : { relays: [] }, getRef((m && m.course) || 'Y')]).then(function (a) {
+          var rows = a[0].results, relays = a[1].relays, R = a[2];
+          if (state.rounds === 'best') {   // best swim per swimmer per event (DQs only when there is nothing else)
+            var best = {};
+            rows.forEach(function (r) { var k = r.swimmer_id + '|' + r.distance + '|' + r.stroke; var b = best[k]; var ok = r.status === 'OK' && r.time_cs;
+              if (!b || (ok && (!(b.status === 'OK' && b.time_cs) || r.time_cs < b.time_cs))) best[k] = r; });
+            rows = Object.keys(best).map(function (k) { return best[k]; });
+          }
+          rows.forEach(function (r) { r.std = stdOf(R, r, state.std); });
+          var evNo = function (r) { return parseInt(r.event_no, 10) || 999; };
+          var line = function (r, withName) {
+            var notes = [];
+            if (r.kind === 'L') notes.push('lead-off');
+            if (r.status === 'OK' && r.prior_best != null && r.time_cs < r.prior_best) notes.push('best time');
+            if (r.status === 'DQ' && r.dq_code) notes.push(K.dqText(r.dq_code, r.swim_date));
+            var tr = h('tr', null,
+              withName ? h('td', null, K.name(r)) : null,
+              h('td', { class: 'n' }, timeText(r)),
+              h('td', null, r.std && r.std.made ? h('span', { class: 'rw-std' }, r.std.made.label) : ''),
+              h('td', null, ROUNDNAME(r.round)),
+              h('td', null, (r.event_no ? '#' + r.event_no + ' ' : '') + K.eventLabel(r.event_sex, r.event_age, r.distance, r.stroke)),
+              h('td', { class: 'n' }, r.place || ''),
+              h('td', { class: 'n' }, r.points ? String(r.points) : ''),
+              h('td', { class: 'n ' + changeClass(r) }, changeText(r, state.chg)),
+              h('td', null, notes.join(' · ')));
+            var sp = state.splits !== 'none' ? splitsNode(splits50(r), state.splits) : null;
+            return sp ? [tr, h('tr', { class: 'rw-sprow' }, h('td', { colspan: withName ? 9 : 8 }, sp))] : [tr];
+          };
+          var head = function (withName) {
+            return h('thead', null, h('tr', null, withName ? h('th', null, 'Swimmer') : null, h('th', { class: 'n' }, 'Time'), h('th', null, 'Std'), h('th', null, 'Round'),
+              h('th', null, 'Event'), h('th', { class: 'n' }, 'Place'), h('th', { class: 'n' }, 'Points'), h('th', { class: 'n' }, 'vs best before'), h('th', null, 'Notes')));
+          };
+          var blocks = [];
+          if (state.view === 'event') {
+            var ev = {};
+            rows.forEach(function (r) { var k = (r.event_no || '') + '|' + r.distance + '|' + r.stroke + '|' + (r.event_sex || '') + '|' + (r.event_age || ''); (ev[k] = ev[k] || []).push(r); });
+            Object.keys(ev).sort(function (a, b) { return evNo(ev[a][0]) - evNo(ev[b][0]) || K.byEvent(ev[a][0], ev[b][0]); }).forEach(function (k) {
+              var L = ev[k].sort(function (a, b) { return (a.round === b.round ? 0 : a.round === 'F' ? -1 : b.round === 'F' ? 1 : 0) || (a.place || 999) - (b.place || 999) || (a.time_cs || 9e9) - (b.time_cs || 9e9) || K.byName(a, b); });
+              var r0 = L[0];
+              blocks.push(h('div', { class: 'rw-block nk-keep' }, h('h3', null, (r0.event_no ? 'Event ' + r0.event_no + ' · ' : '') + K.eventLabel(r0.event_sex, r0.event_age, r0.distance, r0.stroke)),
+                h('div', { class: 'rw-out' }, h('table', { class: 'rw-table' }, head(true), h('tbody', null, L.map(function (r) { return line(r, true); }))))));
+            });
+          } else {
+            var by = {};
+            rows.forEach(function (r) { (by[r.swimmer_id] = by[r.swimmer_id] || []).push(r); });
+            K.sortByName(Object.keys(by).map(function (id) { return by[id]; }), function (L) { return L[0]; }).forEach(function (L) {
+              L.sort(function (a, b) { return evNo(a) - evNo(b) || (a.round === 'P' ? -1 : 1); });
+              var r0 = L[0];
+              blocks.push(h('div', { class: 'rw-block' + (state.page === '1' ? ' nk-page' : ' nk-keep') },
+                h('h3', null, K.name(r0) + ' (' + r0.age + ') ' + r0.sex, r0.practice_group ? h('span', { class: 'cp-small' }, ' · ' + groupLabel(r0.practice_group)) : null),
+                h('div', { class: 'rw-out' }, h('table', { class: 'rw-table' }, head(false), h('tbody', null, L.map(function (r) { return line(r, false); }))))));
+            });
+          }
+          if (relays.length) {
+            blocks.push(h('div', { class: 'rw-block nk-keep' }, h('h3', null, 'NSEA relays'), h('div', { class: 'rw-out' }, h('table', { class: 'rw-table' },
+              h('thead', null, h('tr', null, h('th', null, 'Relay'), h('th', { class: 'n' }, 'Time'), h('th', null, 'Round'), h('th', { class: 'n' }, 'Place'), h('th', null, 'Swimmers'), h('th', null, 'Notes'))),
+              h('tbody', null, relays.map(function (x) {
+                return h('tr', null, h('td', null, (x.relay_letter ? x.relay_letter + ' · ' : '') + K.eventLabel(x.sex, x.age_class, x.distance, x.stroke === 5 ? 'Medley' : x.stroke) + ' Relay'),
+                  h('td', { class: 'n' }, timeText(x)), h('td', null, ROUNDNAME(x.round)), h('td', { class: 'n' }, x.place || ''),
+                  h('td', null, x.legs.map(function (l) { return l.leg + ' ' + K.name(l) + (l.time_cs ? ' ' + K.fmtTime(l.time_cs) : ''); }).join(' · ')),
+                  h('td', null, x.status === 'DQ' && x.dq_code ? K.dqText(x.dq_code, x.swim_date) : ''));
+              }))))));
+          }
+          var swimmers = {}; rows.forEach(function (r) { swimmers[r.swimmer_id] = 1; });
+          var csv = [['Swimmer', 'Age', 'Sex', 'Group', 'Event #', 'Event', 'Round', 'Time', 'Status', 'DQ', 'Standard', 'Place', 'Points', 'Best before', 'Change', 'Splits']].concat(
+            K.sortByName(rows).map(function (r) {
+              return [K.name(r), r.age, r.sex, groupLabel(r.practice_group), r.event_no || '', K.eventLabel(r.event_sex, r.event_age, r.distance, r.stroke), ROUNDNAME(r.round),
+                r.time_cs ? K.fmtTime(r.time_cs) : '', r.status, r.dq_code ? K.dqText(r.dq_code, r.swim_date) : '', r.std && r.std.made ? r.std.made.label : '', r.place || '',
+                r.points || '', r.prior_best != null ? K.fmtTime(r.prior_best) : '', changeText(r, state.chg), (splits50(r) || []).map(K.fmtTime).join(' ')];
+            }));
+          return { node: blocks.length ? h('div', null, h('p', { class: 'rw-note' }, meetLabel(m) + (m && m.location ? ' · ' + m.location : '')), blocks,
+              h('p', { class: 'rw-note' }, '"vs best before" compares each swim with the swimmer\'s best time in that event before the day of the swim (same course, any meet); negative is faster. Standards use the edition in force on the swim date and the swimmer\'s age that day. DQ codes read with the USA Swimming DQ slip in force on the swim date.'))
+            : h('p', { class: 'cp-empty' }, 'No swims for these settings.'), csv: csv, count: Object.keys(swimmers).length + ' swimmers · ' + rows.length + ' swims' };
+        });
+      },
+    },
+    {
+      id: 'multi-meet', title: 'Multi-Meet Results', group: 'Meet reports', tm: 'Meet Results with Select Multiple Meets',
+      blurb: 'Any meets side by side (for example the same meet across years): each swimmer\'s swims grouped by event, with standards, change from the best before and splits.',
+      filters: ['meets', 'status', 'groups', 'sex', 'leadoffs', 'dq'],
+      defaults: { splits: 'both', std: 'mot', chg: 's' },
+      extra: [
+        { key: 'splits', label: 'Splits', options: [['both', 'Cumulative + each length'], ['cum', 'Cumulative'], ['sub', 'Each length'], ['none', 'None']] },
+        { key: 'std', label: 'Standards', options: STD_OPTIONS },
+        { key: 'chg', label: 'Change shown as', options: [['s', 'Seconds'], ['pct', 'Percent']] },
+      ],
+      run: function (state) {
+        if (state.meets.length < 1) return Promise.resolve({ node: h('p', { class: 'cp-empty' }, 'Tick the meets to compare (use "Same meet, other years" for one meet across years).'), csv: null });
+        var courses = {}; state.meets.forEach(function (id) { var m = meetById(id); courses[(m && m.course) || 'Y'] = 1; });
+        var cs = Object.keys(courses);
+        return Promise.all([get('/rpt/results', query(state, { report: 'Multi-Meet Results', splits: state.splits === 'none' ? '' : '1', improve: '1' }))].concat(cs.map(getRef))).then(function (a) {
+          var refs = {}; cs.forEach(function (c, i) { refs[c] = a[i + 1]; });
+          var rows = a[0].results;
+          rows.forEach(function (r) { r.std = stdOf(refs[r.course], r, state.std); });
+          var by = {}; rows.forEach(function (r) { (by[r.swimmer_id] = by[r.swimmer_id] || []).push(r); });
+          var blocks = K.sortByName(Object.keys(by).map(function (id) { return by[id]; }), function (L) { return L[0]; }).map(function (L) {
+            L.sort(function (a, b) { return a.course.localeCompare(b.course) * -1 || K.byEvent(a, b) || a.swim_date.localeCompare(b.swim_date) || (a.round === 'P' ? -1 : 1); });
+            var r0 = L[L.length - 1], body = [], lastEv = '';
+            L.forEach(function (r) {
+              var ev = r.distance + ' ' + K.STROKE[r.stroke] + ' ' + (K.COURSE[r.course] || r.course);
+              if (ev !== lastEv) { body.push(h('tr', { class: 'grp' }, h('td', { colspan: 8 }, ev))); lastEv = ev; }
+              body.push(h('tr', null, h('td', { class: 'n' }, timeText(r)), h('td', null, r.std && r.std.made ? h('span', { class: 'rw-std' }, r.std.made.label) : ''),
+                h('td', null, ROUNDNAME(r.round) + (r.kind === 'L' ? ' · lead-off' : '')), h('td', { class: 'n ' + changeClass(r) }, changeText(r, state.chg)),
+                h('td', { class: 'n' }, r.place || ''), h('td', null, K.fmtDate(r.swim_date)), h('td', null, r.meet),
+                h('td', null, r.status === 'DQ' && r.dq_code ? K.dqText(r.dq_code, r.swim_date) : '')));
+              var sp = state.splits !== 'none' ? splitsNode(splits50(r), state.splits) : null;
+              if (sp) body.push(h('tr', { class: 'rw-sprow' }, h('td', { colspan: 8 }, sp)));
+            });
+            return h('div', { class: 'rw-block nk-keep' }, h('h3', null, K.name(r0) + ' (' + r0.age + ') ' + r0.sex, r0.practice_group ? h('span', { class: 'cp-small' }, ' · ' + groupLabel(r0.practice_group)) : null),
+              h('div', { class: 'rw-out' }, h('table', { class: 'rw-table' }, h('thead', null, h('tr', null, h('th', { class: 'n' }, 'Time'), h('th', null, 'Std'), h('th', null, 'Round'),
+                h('th', { class: 'n' }, 'vs best before'), h('th', { class: 'n' }, 'Place'), h('th', null, 'Date'), h('th', null, 'Meet'), h('th', null, 'DQ'))), h('tbody', null, body))));
+          });
+          var csv = [['Swimmer', 'Age', 'Sex', 'Event', 'Course', 'Time', 'Status', 'Standard', 'Round', 'Change', 'Place', 'Date', 'Meet', 'DQ', 'Splits']].concat(K.sortByName(rows).map(function (r) {
+            return [K.name(r), r.age, r.sex, r.distance + ' ' + K.STROKE[r.stroke], K.COURSE[r.course] || r.course, r.time_cs ? K.fmtTime(r.time_cs) : '', r.status, r.std && r.std.made ? r.std.made.label : '',
+              ROUNDNAME(r.round), changeText(r, state.chg), r.place || '', r.swim_date, r.meet, r.dq_code ? K.dqText(r.dq_code, r.swim_date) : '', (splits50(r) || []).map(K.fmtTime).join(' ')];
+          }));
+          return { node: blocks.length ? h('div', null, blocks) : h('p', { class: 'cp-empty' }, 'No swims for these settings.'), csv: csv, count: blocks.length + ' swimmers · ' + rows.length + ' swims' };
+        });
+      },
+    },
+    {
+      id: 'seasonal', title: 'Seasonal Results', group: 'Performance reports', tm: 'Seasonal Results Spreadsheet',
+      blurb: 'Each swimmer\'s best time in every event for a season (or any dates), with the standard it makes, in one grid.',
+      filters: ['season', 'status', 'groups', 'sex', 'leadoffs'],
+      defaults: { course: 'Y', std: 'mot' },
+      extra: [{ key: 'course', label: 'Course', options: [['Y', 'SCY'], ['L', 'LCM']] }, { key: 'std', label: 'Standards', options: STD_OPTIONS }, { key: 'by', label: 'Show', options: [['', 'One list'], ['group', 'By practice group']] }],
+      run: function (state) {
+        return Promise.all([get('/rpt/results', query(state, { report: 'Seasonal Results', course: state.course, dq: '0' })), getRef(state.course)]).then(function (a) {
+          var R = a[1], best = {}, events = {}, sw = {};
+          a[0].results.forEach(function (r) {
+            if (r.status !== 'OK' || !r.time_cs) return;
+            var ek = r.stroke * 10000 + r.distance; events[ek] = { distance: r.distance, stroke: r.stroke };
+            sw[r.swimmer_id] = sw[r.swimmer_id] || r; if (r.age > sw[r.swimmer_id].age) sw[r.swimmer_id] = r;
+            var k = r.swimmer_id + '|' + ek; if (!best[k] || r.time_cs < best[k].time_cs) best[k] = r;
+          });
+          var evs = Object.keys(events).map(Number).sort(function (a, b) { return a - b; });
+          var people = K.sortByName(Object.keys(sw).map(function (id) { return sw[id]; }));
+          var cell = function (p, ek) { var b = best[p.swimmer_id + '|' + ek]; if (!b) return null; b.std = b.std || stdOf(R, b, state.std); return b; };
+          var cols = [{ key: 'name', label: 'Swimmer', name: true, show: function (p) { return K.name(p); } }, { key: 'practice_group', label: 'Group', show: function (p) { return groupLabel(p.practice_group); }, sortValue: function (p) { return groupOrder(p.practice_group); } }]
+            .concat(evs.map(function (ek) {
+              var e = events[ek];
+              return { key: 'e' + ek, label: e.distance + ' ' + K.STROKE[e.stroke], num: true, sortValue: function (p) { var b = best[p.swimmer_id + '|' + ek]; return b ? b.time_cs : null; },
+                show: function (p) { var b = cell(p, ek); return b ? h('span', { title: b.meet + ', ' + K.fmtDate(b.swim_date) }, K.fmtTime(b.time_cs), b.std && b.std.made ? h('span', { class: 'rw-std' }, ' ' + b.std.made.label) : '') : ''; } };
+            }));
+          var csv = [['Swimmer', 'Group'].concat(evs.map(function (ek) { return events[ek].distance + ' ' + K.STROKE[events[ek].stroke]; }))].concat(people.map(function (p) {
+            return [K.name(p), groupLabel(p.practice_group)].concat(evs.map(function (ek) { var b = cell(p, ek); return b ? K.fmtTime(b.time_cs) + (b.std && b.std.made ? ' ' + b.std.made.label : '') : ''; }));
+          }));
+          return { node: people.length ? h('div', null, table(cols, people, { groupBy: state.by === 'group' ? function (p) { return p.practice_group || ''; } : null }),
+              h('p', { class: 'rw-note' }, 'Best ' + K.COURSE[state.course] + ' time in each event in the period (individual swims' + (state.leadoffs === '0' ? '' : ' and relay lead-offs') + '). Hover a time for the meet and date. Click a column to rank swimmers in that event.'))
+            : h('p', { class: 'cp-empty' }, 'No swims for these settings.'), csv: csv, count: people.length + ' swimmers' };
+        });
+      },
+    },
+    {
+      id: 'top-times', title: 'Top Times', group: 'Performance reports', tm: 'Top Times / Top Times Spreadsheet',
+      allTime: true,
+      blurb: 'The fastest NSEA swims or swimmers in each event for any period, ages, gender and groups.',
+      filters: ['season', 'status', 'groups', 'sex', 'age', 'leadoffs'],
+      defaults: { course: 'Y', mode: 'performers', limit: '10', event: '', scope: '', std: 'mot', status: 'all' },
+      extra: [
+        { key: 'course', label: 'Course', options: [['Y', 'SCY'], ['L', 'LCM']] },
+        { key: 'event', label: 'Event', options: [['', 'Every event']].concat([[50, 1], [100, 1], [200, 1], [500, 1], [1000, 1], [1650, 1], [400, 1], [800, 1], [1500, 1], [50, 2], [100, 2], [200, 2], [50, 3], [100, 3], [200, 3], [50, 4], [100, 4], [200, 4], [100, 5], [200, 5], [400, 5]].map(function (e) { return [e[0] + '-' + e[1], e[0] + ' ' + K.STROKE[e[1]]]; })) },
+        { key: 'mode', label: 'List', options: [['performers', 'Swimmers (best swim each)'], ['performances', 'Swims (every swim)']] },
+        { key: 'limit', label: 'How many', options: [['10', 'Top 10'], ['16', 'Top 16'], ['25', 'Top 25'], ['50', 'Top 50'], ['500', 'Everyone']] },
+        { key: 'scope', label: 'Swims counted', options: [['', 'All member swims (any club)'], ['nsea', 'NSEA swims only (board rule)']] },
+      ],
+      run: function (state) {
+        var q = query(state, { report: 'Top Times', course: state.course, mode: state.mode, limit: state.limit, scope: state.scope });
+        if (state.event) { var e = state.event.split('-'); q.distance = e[0]; q.stroke = e[1]; }
+        return Promise.all([get('/rpt/top', q), getRef(state.course)]).then(function (a) {
+          var R = a[1], L = a[0].results, by = {};
+          L.forEach(function (r) { r.course = state.course; r.status = 'OK'; r.std = stdOf(R, r, state.std); var k = r.stroke * 10000 + r.distance + '|' + r.sex; (by[k] = by[k] || []).push(r); });
+          var keys = Object.keys(by).sort(function (x, y) { return parseInt(x, 10) - parseInt(y, 10) || x.localeCompare(y); });
+          var blocks = keys.map(function (k) {
+            var r0 = by[k][0];
+            return h('div', { class: 'rw-block nk-keep' }, h('h3', null, (r0.sex === 'F' ? 'Female ' : 'Male ') + r0.distance + ' ' + K.STROKE[r0.stroke] + ' ' + K.COURSE[state.course]),
+              h('div', { class: 'rw-out' }, h('table', { class: 'rw-table' }, h('thead', null, h('tr', null, h('th', { class: 'n' }, '#'), h('th', { class: 'n' }, 'Time'), h('th', null, 'Std'), h('th', null, 'Swimmer'),
+                h('th', { class: 'n' }, 'Age'), h('th', null, 'Date'), h('th', null, 'Meet'), h('th', null, 'Notes'))),
+                h('tbody', null, by[k].map(function (r) {
+                  return h('tr', null, h('td', { class: 'n' }, r.rk), h('td', { class: 'n' }, K.fmtTime(r.time_cs)), h('td', null, r.std && r.std.made ? h('span', { class: 'rw-std' }, r.std.made.label) : ''),
+                    h('td', null, K.name(r), r.member !== 'active' ? h('span', { class: 'cp-small' }, ' · ' + r.member) : null), h('td', { class: 'n' }, r.age), h('td', null, K.fmtDate(r.swim_date)), h('td', null, r.meet),
+                    h('td', null, [r.kind === 'L' ? 'lead-off' : '', r.round === 'P' ? 'prelim' : '', r.scope === 'un_hs' ? 'HS unattached' : ''].filter(Boolean).join(' · ')));
+                })))));
+          });
+          var csv = [['Event', 'Sex', 'Rank', 'Time', 'Standard', 'Swimmer', 'Age', 'Date', 'Meet', 'Lead-off', 'Round']].concat(L.map(function (r) {
+            return [r.distance + ' ' + K.STROKE[r.stroke] + ' ' + K.COURSE[state.course], r.sex, r.rk, K.fmtTime(r.time_cs), r.std && r.std.made ? r.std.made.label : '', K.name(r), r.age, r.swim_date, r.meet, r.kind === 'L' ? 'Y' : '', ROUNDNAME(r.round)];
+          }));
+          return { node: blocks.length ? h('div', null, blocks, h('p', { class: 'rw-note' }, 'Ages are the swimmer\'s age on the day of the swim. With no season or dates chosen, the list is all-time. "Swimmers" shows each swimmer\'s best swim once; "Swims" lets a swimmer appear more than once. Equal times share a rank.'))
+            : h('p', { class: 'cp-empty' }, 'No swims for these settings.'), csv: csv, count: L.length + ' rows' };
+        });
+      },
+    },
+    {
+      id: 'record-match', title: 'Record Match', group: 'Performance reports', tm: 'Record Match',
+      blurb: 'Swims in a period or meets that set or came close to an NSEA team record, made the NSEA Top 10 boards, or came close to NC or national age group records.',
+      filters: ['season', 'meets', 'status', 'groups', 'sex', 'leadoffs'],
+      defaults: { pct: '2', status: 'all' },
+      extra: [{ key: 'pct', label: '"Close" means within', options: [['1', '1%'], ['2', '2%'], ['3', '3%'], ['5', '5%']] }],
+      run: function (state) {
+        var q = query(state, { report: 'Record Match', dq: '0' });
+        return Promise.all([get('/rpt/results', q), get('/rpt/ranks', q), getRef('Y'), getRef('L')]).then(function (a) {
+          var rows = a[0].results, refs = { Y: a[2], L: a[3] }, pct = (+state.pct || 2) / 100, rk = {};
+          a[1].ranks.forEach(function (x) { (rk[x.id] = rk[x.id] || []).push(x); });
+          var hits = [];
+          rows.forEach(function (r) {
+            if (r.status !== 'OK' || !r.time_cs || !refs[r.course]) return;
+            var marks = [];
+            [['NSEA_REC', 'NSEA record'], ['NC_REC', 'NC record'], ['NAG_REC', 'NAG record']].forEach(function (c) {
+              refs[r.course].records(c[0], r.sex, r.age, r.distance, r.stroke).forEach(function (rec) {
+                var grp = rec.lo === 0 && rec.hi === 99 ? 'Open' : (rec.lo === 0 ? rec.hi + '&U' : rec.lo + '-' + rec.hi);
+                if (r.time_cs <= rec.cs) marks.push({ w: 3, t: c[1] + ' ' + grp + (r.time_cs === rec.cs ? ' (holds it: ' + K.fmtTime(rec.cs) + ')' : ' (faster than ' + K.fmtTime(rec.cs) + ')') });
+                else if (r.time_cs <= rec.cs * (1 + pct)) marks.push({ w: 1, t: 'within ' + ((r.time_cs / rec.cs - 1) * 100).toFixed(1) + '% of ' + c[1] + ' ' + grp + ' (' + K.fmtTime(rec.cs) + (rec.holder ? ', ' + rec.holder : '') + ')' });
+              });
+            });
+            (rk[r.id] || []).forEach(function (x) {
+              var swims = x.faster_swims + 1, swimmers = x.faster_swimmers + 1, isBest = x.own_best === r.time_cs;
+              if (swims <= 10) marks.push({ w: 2, t: 'Top 10 Swims ' + x.grp + ' #' + swims });
+              if (isBest && swimmers <= 10) marks.push({ w: 2, t: 'Top 10 Swimmers ' + x.grp + ' #' + swimmers });
+            });
+            if (marks.length) { marks.sort(function (x, y) { return y.w - x.w; }); r.marks = marks; hits.push(r); }
+          });
+          hits.sort(function (x, y) { return y.marks[0].w - x.marks[0].w || K.byName(x, y) || K.byEvent(x, y); });
+          var cols = [
+            { key: 'name', label: 'Swimmer', name: true, show: function (r) { return K.name(r); } },
+            { key: 'age', label: 'Age', num: true },
+            { key: 'ev', label: 'Event', show: function (r) { return r.distance + ' ' + K.STROKE[r.stroke] + ' ' + K.COURSE[r.course]; }, sortValue: function (r) { return r.stroke * 10000 + r.distance; } },
+            { key: 'time_cs', label: 'Time', num: true, show: function (r) { return K.fmtTime(r.time_cs); } },
+            { key: 'swim_date', label: 'Date', show: function (r) { return K.fmtDate(r.swim_date); } },
+            { key: 'meet', label: 'Meet' },
+            { key: 'w', label: 'What it matched', sortValue: function (r) { return -r.marks[0].w; }, show: function (r) { return h('span', null, r.marks.map(function (m, i) { return h('span', { class: m.w >= 2 ? 'rw-mark' : 'rw-near' }, (i ? ' · ' : '') + m.t); })); } },
+          ];
+          var csv = [['Swimmer', 'Age', 'Event', 'Time', 'Date', 'Meet', 'What it matched']].concat(hits.map(function (r) { return [K.name(r), r.age, r.distance + ' ' + K.STROKE[r.stroke] + ' ' + K.COURSE[r.course], K.fmtTime(r.time_cs), r.swim_date, r.meet, r.marks.map(function (m) { return m.t; }).join('; ')]; }));
+          return { node: hits.length ? h('div', null, table(cols, hits, { sort: 'w' }), h('p', { class: 'rw-note' }, 'Records are today\'s record charts (NSEA team records from the results database, NC state records, USA Swimming national age group records), checked in every age group that holds the swimmer\'s age on the swim date. Top 10 places are where the swim stands on the NSEA Top 10 boards now (all-time, NSEA swims incl. lead-offs and Unattached high-school swims); "Top 10 Swimmers" counts only a swimmer\'s best.'))
+            : h('p', { class: 'cp-empty' }, 'Nothing matched for these settings.'), csv: csv, count: hits.length + ' swims' };
+        });
+      },
+    },
   ];
-  // Planned next (Phase 2 / 3 of the reports plan, project doc claude/reports-platform-plan.md): shown so coaches can see what is coming.
+  // Planned next (Phase 3 / 5 of the reports plan, project doc claude/reports-platform-plan.md): shown so coaches can see what is coming.
   var COMING = [
-    ['Meet Results', 'One meet by swimmer or by event, splits, DQ codes, improvement, standards.'],
-    ['Multi-Meet Results', 'Any meets side by side, e.g. the same meet across years.'],
-    ['Seasonal Results', 'Season bests in a swimmer × event grid with standards.'],
-    ['Top Times', 'Coach version of the team rankings: groups, inactive, any dates.'],
-    ['Record Match', 'Swims that broke or came close to NSEA, Top 10 and NC records.'],
+    ['Swimmer Report, Team Report, Meet Recap, Improvement', 'Moving into the console next (for now they open below as report pages).'],
+    ['Meet Comparison, Race Comparison, Meet Eligibility, Split Profiles', 'Moving into the console next.'],
+    ['Entry reports', 'Meet entries, entry fees, entered / not entered, no-shows: planned.'],
   ];
 
   // ---------- views ----------
@@ -270,7 +616,7 @@
     var report = REPORTS.filter(function (r) { return r.id === id; })[0];
     if (!report) { writeHash(null); return start(box); }
     box.replaceChildren(h('p', { class: 'cp-empty' }, 'Loading…'));
-    loadMeta().then(function () {
+    loadMeta().then(function () { return report.filters.indexOf('meet') >= 0 || report.filters.indexOf('meets') >= 0 ? loadMeets() : null; }).then(function () {
       var state = stateFrom(params, report), out = h('div'), count = h('span', { class: 'cp-small' }), last = null;
       var bar = h('div');
       var head = h('div', { class: 'rw-head' },

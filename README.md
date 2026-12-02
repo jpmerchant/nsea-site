@@ -229,6 +229,11 @@ names read **Last, First**, swimmer lists sort by last name then first name, and
   the console too. Each is retired once its live version has been checked against it (plan: project doc
   `claude/reports-platform-plan.md`).
 
+Live reports (Dec 2 2026): Meets Attended / Splashes, Meet Results, Multi-Meet Results, Seasonal Results, Top Times,
+Record Match. Standards use the edition in force on the swim date (`/api/admin/rpt/benchmarks`, kit `NSEAKit.ref`); DQ
+codes read with the USA Swimming DQ slip in force on the swim date (kit `dqText`); Top 10 standing comes from
+`/api/admin/rpt/ranks` (the boards' age groups and rule).
+
 To add a live report: add an entry to `REPORTS` in `public/admin/reports.js` (title, the filters it uses, `run(state)`
 returning `{ node, csv }`) and, if it needs a new query, a route in `worker/rpt.mjs` with a test in `test/rpt.test.mjs`.
 `results-db/report_kit.js` is a copy of `public/js/report-kit.js` (inlined into the uploaded pages); keep them the same.

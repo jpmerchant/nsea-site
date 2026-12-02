@@ -101,6 +101,75 @@
   // Age group of an age (USA Swimming single-age groups the reports use).
   function ageGroup(age) { return age <= 8 ? '8&U' : age <= 10 ? '9-10' : age <= 12 ? '11-12' : age <= 14 ? '13-14' : age <= 16 ? '15-16' : age <= 18 ? '17-18' : '19&O'; }
 
+  // Event age codes from results files: "UN10" 10 & Under, "11OV" 11 & Over, "1112" 11-12, "1010" 10, "UNOV" Open.
+  function ageLabel(code) {
+    var c = String(code || '').toUpperCase(), m;
+    if (!c) return '';
+    if (c === 'UNOV' || c === 'OPEN') return 'Open';
+    if ((m = /^UN(\d\d)$/.exec(c))) return (+m[1]) + ' & Under';
+    if ((m = /^(\d\d)OV$/.exec(c))) return (+m[1]) + ' & Over';
+    if ((m = /^(\d\d)(\d\d)$/.exec(c))) return +m[1] === +m[2] ? String(+m[1]) : (+m[1]) + '-' + (+m[2]);
+    return c;
+  }
+  var SEXNAME = { F: 'Female', M: 'Male', X: 'Mixed' };
+  // "Female 11 & Over 100 Free" (TM's wording); falls back to the bare event when the file gave no age group.
+  function eventLabel(sex, ageCode, distance, stroke) {
+    return [SEXNAME[sex] || '', ageLabel(ageCode), distance + ' ' + (STROKE[stroke] || stroke)].filter(Boolean).join(' ');
+  }
+
+  // ---------- standards and records (reference times from /api/admin/rpt/benchmarks) ----------
+  // ref(bm) indexes one course's sets and times. For a swim (sex, age at the swim, event, date) it finds, per series, the
+  // edition in force on that date (an undated set applies any date), and the record sets by age group.
+  var MOT = ['MOT_B', 'MOT_BB', 'MOT_A', 'MOT_AA', 'MOT_AAA', 'MOT_AAAA'];
+  function ref(bm) {
+    var sets = {}, bySeries = {}, times = {};
+    (bm.sets || []).forEach(function (st) {
+      sets[st.id] = st;
+      if (st.family === 'standard') (bySeries[st.series || st.code] = bySeries[st.series || st.code] || []).push(st);
+    });
+    (bm.times || []).forEach(function (t) { var k = t.s + '|' + t.x + '|' + t.d + '|' + t.k; (times[k] = times[k] || []).push(t); });
+    function edition(series, date) {
+      var best = null;
+      (bySeries[series] || []).forEach(function (st) {
+        if (st.effective_from && date < st.effective_from) return;
+        if (st.effective_to && date > st.effective_to) return;
+        if (!best || (st.effective_from || '') > (best.effective_from || '')) best = st;
+      });
+      return best;
+    }
+    function timeFor(setId, sex, age, d, k) {
+      var L = times[setId + '|' + sex + '|' + d + '|' + k] || [], hit = null;
+      L.forEach(function (t) { if (age >= t.lo && age <= t.hi && (!hit || (t.hi - t.lo) < (hit.hi - hit.lo))) hit = t; });   // narrowest age band wins
+      return hit;
+    }
+    // Cuts in force for a swim: [{ series, label, cs, edition }] fastest first. series: list of series codes (default all).
+    function cuts(sex, age, d, k, date, series) {
+      var out = [];
+      (series || Object.keys(bySeries)).forEach(function (se) {
+        var st = edition(se, date || '9999-12-31'); if (!st) return;
+        var t = timeFor(st.id, sex, age, d, k); if (!t) return;
+        out.push({ series: se, label: String(st.label || se).replace(/ · \d{4}(-\d{4})?$/, ''), cs: t.t, edition: st.edition });
+      });
+      return out.sort(function (a, b) { return a.cs - b.cs; });
+    }
+    // The fastest cut the time makes (null if none), and the next one to aim for.
+    function standing(timeCs, sex, age, d, k, date, series) {
+      var L = cuts(sex, age, d, k, date, series), made = null, next = null;
+      L.forEach(function (c) { if (timeCs <= c.cs) { if (!made) made = c; } else next = c; });
+      return { made: made, next: next, cuts: L };
+    }
+    // Record sets (NSEA_REC, NC_REC, NAG_REC, ...): every age group that holds the swimmer's age.
+    function records(code, sex, age, d, k) {
+      var out = [];
+      Object.keys(sets).forEach(function (id) {
+        var st = sets[id]; if (st.family !== 'record' || st.code !== code) return;
+        (times[id + '|' + sex + '|' + d + '|' + k] || []).forEach(function (t) { if (age >= t.lo && age <= t.hi) out.push({ code: code, label: st.label, cs: t.t, holder: t.h, date: t.dt, lo: t.lo, hi: t.hi }); });
+      });
+      return out;
+    }
+    return { cuts: cuts, standing: standing, records: records, series: Object.keys(bySeries), sets: sets, edition: edition };
+  }
+
   // ---------- splits ----------
   // cum: cumulative split times in hundredths (last one = final time). Returns the per-length times.
   function laps(cum) { var out = []; for (var i = 0; i < cum.length; i++) out.push(cum[i] - (i ? cum[i - 1] : 0)); return out; }
@@ -259,6 +328,7 @@
   root.NSEAKit = {
     name: name, shortName: shortName, nameParts: parts, byName: byName, nameKey: nameKey, sortByName: sortByName, compareText: cmpText,
     fmtTime: fmtTime, parseTime: parseTime, fmtChange: fmtChange, fmtPct: fmtPct, fmtDate: fmtDate, seasonOf: seasonOf,
+    ageLabel: ageLabel, eventLabel: eventLabel, ref: ref, MOT: MOT,
     STROKE: STROKE, COURSE: COURSE, eventName: eventName, byEvent: byEvent, roundName: roundName, ageGroup: ageGroup,
     DQ_SLIP: DQ_SLIP, DQ_EDITIONS: DQ_EDITIONS, dqInfo: dqInfo, dqText: dqText,
     laps: laps, yTime: yTime, ySpeed: ySpeed, lineChart: lineChart, legend: legend, PALETTE: PALETTE, esc: esc,

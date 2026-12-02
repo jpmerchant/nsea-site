@@ -90,7 +90,7 @@ async function swimmers(env, q) {
 }
 
 // Results: one row per swim (individual swims and relay lead-offs), DQs and no-shows included unless dq=0.
-// splits=1 adds cumulative splits; improve=1 adds the swimmer's best earlier time in the event (same course, any meet,
+// splits=1 adds splits as [index in 25s, cumulative time] pairs; improve=1 adds the swimmer's best earlier time in the event (same course, any meet,
 // the same scope rule), which is what "improvement" and "first-time swim" are measured against.
 async function results(env, q) {
   const f = filters(q);
@@ -107,7 +107,7 @@ async function results(env, q) {
     const sp = await rows(env.HUB.prepare(`SELECT x.id, p.idx, p.cum_cs ${FROM} JOIN hub_split p ON p.swim_id = x.swim_id WHERE ${f.where}
       UNION ALL SELECT x.id, p.idx, p.cum_cs ${FROM} JOIN rpt_split p ON p.result_id = x.id WHERE ${f.where} ORDER BY 1, 2`).bind(...f.b, ...f.b));
     const by = new Map();
-    for (const r of sp) { if (!by.has(r.id)) by.set(r.id, []); by.get(r.id).push(r.cum_cs); }
+    for (const r of sp) { if (!by.has(r.id)) by.set(r.id, []); by.get(r.id).push([r.idx, r.cum_cs]); }   // [length index (25s), cumulative]
     for (const r of list) r.splits = by.get(r.id) || null;
   }
   return ok({ results: list, more });
@@ -154,9 +154,67 @@ async function attendance(env, q) {
   return ok({ swimmers: list });
 }
 
-const ROUTES = { '/rpt/meta': (env) => meta(env), '/rpt/meets': meets, '/rpt/swimmers': swimmers, '/rpt/results': results, '/rpt/relays': relays, '/rpt/attendance': attendance };
+// Reference times for one course: every standard edition (with the dates it was in force) and the record sets, individual
+// events only. The page works out "standard achieved" with the edition in force on each swim's date. series= narrows the
+// standards to some series (e.g. MOT_A,MOT_B); records always come along.
+async function benchmarks(env, q) {
+  const course = ['Y', 'L'].includes(q.get('course')) ? q.get('course') : null;
+  if (!course) return fail(400, 'course is required');
+  const series = String(q.get('series') || '').split(',').map((x) => x.trim()).filter((x) => /^[A-Z0-9_]{1,30}$/.test(x)).slice(0, 60);
+  const sWhere = series.length ? `(s.family = 'record' OR (s.family = 'standard' AND s.series IN (${series.map(() => '?').join(',')})))` : "s.family IN ('standard','record')";
+  const sets = await rows(env.HUB.prepare(`SELECT s.id, s.code, s.label, s.family, s.level, s.edition, s.series, s.effective_from, s.effective_to,
+      COALESCE(s.is_current, 1) AS current, s.age_scope FROM hub_benchmark_set s WHERE s.course = ? AND ${sWhere} ORDER BY s.family, s.level, s.series, s.effective_from`).bind(course, ...series));
+  const times = sets.length ? await rows(env.HUB.prepare(`SELECT t.set_id AS s, t.sex AS x, t.age_lo AS lo, t.age_hi AS hi, t.distance AS d, t.stroke AS k, t.time_cs AS t,
+      t.holder AS h, t.swim_date AS dt FROM hub_benchmark_time t JOIN hub_benchmark_set s ON s.id = t.set_id
+    WHERE s.course = ? AND t.is_relay = 0 AND t.time_cs > 0 AND ${sWhere}`).bind(course, ...series)) : [];
+  return ok({ course, sets, times });
+}
+
+// Top times (TM's Top Times report): best swim per swimmer (performers) or every swim (performances), ranked per event,
+// over the shared filters (season / dates, groups, active / inactive / alumni, gender, course, ages at the swim, lead-offs).
+// scope=nsea keeps to swims that count for NSEA lists (the boards' rule). limit is per event.
+async function top(env, q) {
+  const f = filters(q);
+  const course = ['Y', 'L'].includes(q.get('course')) ? q.get('course') : null;
+  if (!course) return fail(400, 'course is required');
+  const distance = int(q.get('distance'), 25, 1650), stroke = int(q.get('stroke'), 1, 5);
+  const where = [f.where, "x.status = 'OK'", 'x.time_cs > 0'], b = [...f.b];
+  if (distance && stroke) { where.push('x.distance = ?', 'x.stroke = ?'); b.push(distance, stroke); }
+  const limit = int(q.get('limit'), 1, 500, 10);
+  const body = `SELECT x.id, x.swimmer_id, s.first, s.last, s.sex, r.practice_group, r.status AS member, x.distance, x.stroke, x.time_cs, x.age, x.swim_date,
+      x.kind, x.round, x.scope, m.name AS meet ${FROM} WHERE ${where.join(' AND ')}`;
+  const pool = q.get('mode') === 'performances' ? body
+    : `SELECT * FROM (SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.swimmer_id, p.distance, p.stroke ORDER BY p.time_cs, p.swim_date) AS rn FROM (${body}) p) WHERE rn = 1`;
+  const list = await rows(env.HUB.prepare(`SELECT * FROM (SELECT p.*, RANK() OVER (PARTITION BY p.sex, p.distance, p.stroke ORDER BY p.time_cs) AS rk,
+      COUNT(*) OVER (PARTITION BY p.sex, p.distance, p.stroke) AS of_n FROM (${pool}) p) WHERE rk <= ? ORDER BY stroke, distance, sex, time_cs, swim_date LIMIT 5000`).bind(...b, limit));
+  return ok({ results: list.map(({ rn, ...r }) => r) });
+}
+
+// Where each chosen swim stands on the NSEA Top 10 boards (the boards' age groups and rule: NSEA swims incl. Unattached
+// high-school swims and relay lead-offs, all time). For every board age group the swim's age falls in: how many swims
+// were faster (Top 10 Swims) and how many other swimmers have a faster best (Top 10 Swimmers), and the swimmer's own best
+// in that group (when it is faster than this swim, the board shows that one instead).
+const BOARD_GROUPS = [['8&U', 0, 8], ['9-10', 9, 10], ['10&U', 0, 10], ['11-12', 11, 12], ['13-14', 13, 14], ['15-16', 15, 16], ['17-18', 17, 18], ['Open', 0, 99]];
+async function ranks(env, q) {
+  const f = filters(q);
+  if (!f.meets.length && !q.get('season') && !q.get('from')) return fail(400, 'Choose meets, a season or a start date');
+  const groups = BOARD_GROUPS.map(([g, lo, hi]) => `('${g}', ${lo}, ${hi})`).join(',');
+  const same = `h.course = q.course AND h.distance = q.distance AND h.stroke = q.stroke AND h.nsea = 1 AND h.age BETWEEN q.lo AND q.hi AND hs.sex = q.sex`;
+  const list = await rows(env.HUB.prepare(`WITH g(name, lo, hi) AS (VALUES ${groups}),
+    q AS (SELECT x.id, x.swimmer_id, x.course, x.distance, x.stroke, x.time_cs, s.sex, g.name, g.lo, g.hi ${FROM} JOIN hub_swim hx ON hx.id = x.swim_id AND hx.nsea = 1
+      JOIN g ON x.age BETWEEN g.lo AND g.hi WHERE ${f.where} AND x.status = 'OK' AND x.time_cs > 0)
+    SELECT q.id, q.name AS grp,
+      (SELECT COUNT(*) FROM hub_swim h JOIN hub_swimmer hs ON hs.id = h.swimmer_id WHERE ${same} AND h.time_cs < q.time_cs) AS faster_swims,
+      (SELECT COUNT(DISTINCT h.swimmer_id) FROM hub_swim h JOIN hub_swimmer hs ON hs.id = h.swimmer_id WHERE ${same} AND h.time_cs < q.time_cs AND h.swimmer_id <> q.swimmer_id) AS faster_swimmers,
+      (SELECT MIN(h.time_cs) FROM hub_swim h JOIN hub_swimmer hs ON hs.id = h.swimmer_id WHERE ${same} AND h.swimmer_id = q.swimmer_id) AS own_best
+    FROM q LIMIT 20000`).bind(...f.b));
+  return ok({ ranks: list });
+}
+
+const ROUTES = { '/rpt/meta': (env) => meta(env), '/rpt/meets': meets, '/rpt/swimmers': swimmers, '/rpt/results': results, '/rpt/relays': relays, '/rpt/attendance': attendance,
+  '/rpt/benchmarks': benchmarks, '/rpt/top': top, '/rpt/ranks': ranks };
 // Report runs that are written to the activity log (lookups for pickers are not).
-const LOGGED = new Set(['/rpt/results', '/rpt/relays', '/rpt/attendance']);
+const LOGGED = new Set(['/rpt/results', '/rpt/relays', '/rpt/attendance', '/rpt/top']);
 
 export async function handleRptAdmin(env, me, method, path, url, audit) {
   if (method !== 'GET') return fail(405, 'GET only');

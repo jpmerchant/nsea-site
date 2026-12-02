@@ -88,3 +88,33 @@ test('kit: DQ codes read with the USA Swimming slip edition in force on the swim
   assert.equal(K.dqText('3A', '2018-05-01'), '3A');
   assert.equal(K.dqInfo(null), null);
 });
+
+test('kit: event labels read like Team Manager', () => {
+  assert.equal(K.eventLabel('F', '11OV', 100, 1), 'Female 11 & Over 100 Free');
+  assert.equal(K.eventLabel('M', 'UN10', 50, 2), 'Male 10 & Under 50 Back');
+  assert.equal(K.eventLabel('F', '1112', 200, 5), 'Female 11-12 200 IM');
+  assert.equal(K.eventLabel('X', 'UNOV', 400, 1), 'Mixed Open 400 Free');
+  assert.equal(K.ageLabel('1010'), '10');
+  assert.equal(K.eventLabel(null, null, 100, 4), '100 Fly');
+});
+
+test('kit: standard achieved uses the edition in force on the swim date; records by age group', () => {
+  const bm = { sets: [
+    { id: 1, code: 'H_MOT2024_A', label: 'A · 2021-2024', family: 'standard', series: 'MOT_A', effective_from: '2020-09-01', effective_to: '2024-08-31' },
+    { id: 2, code: 'MOT_A', label: 'A', family: 'standard', series: 'MOT_A', effective_from: '2024-09-01', effective_to: '2028-08-31' },
+    { id: 3, code: 'MOT_B', label: 'B', family: 'standard', series: 'MOT_B', effective_from: '2024-09-01', effective_to: '2028-08-31' },
+    { id: 4, code: 'NCAG', label: 'NC AG', family: 'standard', series: 'NCAG', effective_from: null, effective_to: null },
+    { id: 9, code: 'NSEA_REC', label: 'NSEA Team Record', family: 'record' },
+  ], times: [
+    { s: 1, x: 'F', lo: 13, hi: 14, d: 100, k: 1, t: 6000 }, { s: 2, x: 'F', lo: 13, hi: 14, d: 100, k: 1, t: 5900 },
+    { s: 3, x: 'F', lo: 13, hi: 14, d: 100, k: 1, t: 6500 }, { s: 4, x: 'F', lo: 0, hi: 14, d: 100, k: 1, t: 5700 },
+    { s: 9, x: 'F', lo: 13, hi: 14, d: 100, k: 1, t: 5450, h: 'Someone', dt: '2023-01-01' }, { s: 9, x: 'F', lo: 0, hi: 99, d: 100, k: 1, t: 5000 },
+  ] };
+  const R = K.ref(bm);
+  const now = R.standing(5950, 'F', 13, 100, 1, '2026-11-13');
+  assert.equal(now.made.label, 'B'); assert.equal(now.next.label, 'A');
+  const then = R.standing(5950, 'F', 13, 100, 1, '2023-11-13');
+  assert.equal(then.made.label, 'A', 'the 2021-2024 A cut (60.00) was in force then');
+  assert.equal(R.standing(5650, 'F', 13, 100, 1, '2026-11-13', ['NCAG']).made.label, 'NC AG', 'an undated standard applies any date');
+  assert.equal(R.records('NSEA_REC', 'F', 13, 100, 1).length, 2, '13-14 and Open');
+});
