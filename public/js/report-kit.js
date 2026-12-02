@@ -105,9 +105,12 @@
   // cum: cumulative split times in hundredths (last one = final time). Returns the per-length times.
   function laps(cum) { var out = []; for (var i = 0; i < cum.length; i++) out.push(cum[i] - (i ? cum[i - 1] : 0)); return out; }
 
-  // ---------- DQ codes: the USA Swimming DQ slip (rev. 1/24), JP Dec 2 2026 ----------
-  // Every report describes a DQ code with the slip's wording. Meets also send codes that are not on the slip (older or
-  // Meet Manager-only codes such as 7O, 2U, R, Q); those show as the code alone, never with a guessed description.
+  // ---------- DQ codes: the USA Swimming DQ slip, by edition (JP, Dec 2 2026) ----------
+  // DQ codes follow the USA Swimming DQ slip. The slip is revised every few years (rule book / World Aquatics changes),
+  // so a swim's code is read with the edition in force on the swim's date: the current slip (rev. 1/24) from 2024-01-01,
+  // the July 2019 slip (as in Meet Manager's USA DQ code file) from 2019-07-01. A code that the edition in force doesn't
+  // have but an older edition does (a meet still on an older code file) reads with the older wording and says so. A code
+  // on no edition we have (e.g. R, Q, 7O, 2U, or anything before July 2019) shows as the code alone, never a guess.
   var DQ_SLIP = {
     '1A': ['Fly', 'Kick: alternating'], '1B': ['Fly', 'Kick: breaststroke'], '1C': ['Fly', 'Kick: scissors'],
     '1E': ['Fly', 'Arms: non-simultaneous'], '1F': ['Fly', 'Arms: underwater recovery'],
@@ -129,13 +132,58 @@
     '6L': ['Relay', 'Changed order'], '6T': ['Relay', 'Other'],
     '7A': ['Misc', 'False start'], '7B': ['Misc', 'Declared false start'], '7C': ['Misc', 'Did not finish'], '7D': ['Misc', 'Delay of meet'], '7T': ['Misc', 'Other'],
   };
-  // { code, stroke, desc } for a slip code (5A1-5A4 / 6L1-6L4 read as 5A / 6L), or null when the code is not on the slip.
-  function dqInfo(code) {
-    var c = String(code || '').trim().toUpperCase(), k = DQ_SLIP[c] ? c : DQ_SLIP[c.slice(0, 2)] && /^(5A|6L)\d$/.test(c) ? c.slice(0, 2) : null;
-    return k ? { code: c, stroke: DQ_SLIP[k][0], desc: DQ_SLIP[k][1] } : null;
+  var DQ_2019 = {
+    '61': ['Relay', 'Stroke infraction swimmer #1'], '62': ['Relay', 'Stroke infraction swimmer #2'], '63': ['Relay', 'Stroke infraction swimmer #3'],
+    '64': ['Relay', 'Stroke infraction swimmer #4'], '66': ['Relay', 'Early take-off swimmer #2'], '67': ['Relay', 'Early take-off swimmer #3'],
+    '68': ['Relay', 'Early take-off swimmer #4'], '1A': ['Fly', 'Alternating kick'], '1B': ['Fly', 'Breaststroke kick'],
+    '1C': ['Fly', 'Scissors kick'], '1D': ['Fly', 'Non-simultaneous arms'], '1E': ['Fly', 'Underwater recovery'],
+    '1F': ['Fly', 'One hand touch'], '1G': ['Fly', 'Non-simultaneous touch'], '1H': ['Fly', 'Shoulders not at or past vertical toward breast off the wall'],
+    '1I': ['Fly', 'Head did not break the surface by 15 meters'], '1J': ['Fly', 'Completely submerged during the swim'], '1K': ['Fly', 'Completely submerged prior to turn or finish'],
+    '1S': ['Fly', 'Hands not separated at touch'], '2A': ['Back', 'Toes curled over gutter after the start'], '2B': ['Back', 'Head did not break the surface by 15 meters'],
+    '2C': ['Back', 'Shoulders not at or past vertical toward back off the wall'], '2D': ['Back', 'No touch at turn'], '2E': ['Back', 'Delay initiating arm pull'],
+    '2F': ['Back', 'Delay initiating turn'], '2G': ['Back', 'Multiple strokes'], '2H': ['Back', 'Shoulders past vertical toward breast during swim'],
+    '2I': ['Back', 'Shoulders past vertical at finish'], '2J': ['Back', 'Completely submerged during the swim'], '2K': ['Back', 'Completely submerged prior to turn or finish'],
+    '3A': ['Breast', 'Alternating kick'], '3B': ['Breast', 'Downward butterfly kick'], '3C': ['Breast', 'Scissors kick'],
+    '3D': ['Breast', 'Non-simultaneous arms'], '3E': ['Breast', 'Two strokes underwater'], '3F': ['Breast', 'Arms not in same horizontal plane'],
+    '3G': ['Breast', 'Hands beyond the hipline during stroke'], '3H': ['Breast', 'Elbows recovered over the water'], '3I': ['Breast', 'Head not up during cycle of pull and kick'],
+    '3J': ['Breast', 'Double pulls or kicks'], '3K': ['Breast', 'One hand touch'], '3L': ['Breast', 'Non-simultaneous touch'],
+    '3M': ['Breast', 'Shoulders not at or past vertical toward breast off the wall'], '3N': ['Breast', 'Multiple butterfly kicks on pull out'], '3O': ['Breast', 'Non-simultaneous kick'],
+    '3P': ['Breast', 'Fly kick prior to pull'], '3Q': ['Breast', 'Legs not in the same horizontal plane'], '3R': ['Breast', 'Feet not pointed outward during propulsive part of kick'],
+    '3S': ['Breast', 'Hands not separated at touch'], '5P': ['IM', 'Strokes out of sequence'], '4K': ['Free', 'No touch on turn'],
+    '4N': ['Free', 'Head did not break the surface by 15 meters'], '4M': ['Free', 'Completely submerged during the swim'], '4O': ['Free', 'Completely submerged prior to turn or finish'],
+    '7A': ['Misc', 'False start'], '7B': ['Misc', 'Delay of meet'], '7C': ['Misc', 'Did not finish'],
+    '7D': ['Misc', 'Declared false start'], '7E': ['Misc', 'Entered water without permission'], '7F': ['Misc', 'Interfered with another swimmer'],
+    '7G': ['Misc', 'Walking on or springing from bottom'], '7H': ['Misc', 'Standing on bottom'], '7I': ['Misc', 'Pulling on lane line'],
+    '7J': ['Misc', 'Finished in wrong lane'], '7K': ['Misc', 'Unsportsmanlike conduct'], '7L': ['Misc', 'No show prelim event'],
+    '7M': ['Misc', 'No show final event'], '6P': ['Relay', 'Changed order of swimmers'], '6Q': ['Relay', 'Not enough swimmers'],
+    '6R': ['Relay', 'Ineligible swimmer(s)'],
+  };
+  // Newest first. `from`: the first swim date the edition applies to.
+  var DQ_EDITIONS = [
+    { id: '2024', from: '2024-01-01', label: 'USA Swimming DQ slip (rev. 1/24)', codes: DQ_SLIP },
+    { id: '2019', from: '2019-07-01', label: 'USA Swimming DQ slip (July 2019)', codes: DQ_2019 },
+  ];
+  function lookup(codes, c) {
+    if (codes[c]) return c;
+    return /^(5A|6L)\d$/.test(c) && codes[c.slice(0, 2)] ? c.slice(0, 2) : null;   // 5A1-5A4 / 6L1-6L4 read as 5A / 6L
   }
-  // "3C Kick: scissors"; a code that is not on the slip shows as the code alone.
-  function dqText(code) { var d = dqInfo(code); return d ? d.code + ' ' + d.desc : String(code || '').trim(); }
+  // { code, stroke, desc, edition, older } for a code on the swim's date (no date = today's slip), or null when no
+  // edition we have knows the code. older = true when the wording comes from an edition older than the one in force.
+  function dqInfo(code, swimDate) {
+    var c = String(code || '').trim().toUpperCase(), d = /^\d{4}-\d{2}-\d{2}/.test(swimDate || '') ? String(swimDate).slice(0, 10) : '9999-12-31';
+    if (!c) return null;
+    var i = 0; while (i < DQ_EDITIONS.length && d < DQ_EDITIONS[i].from) i++;
+    for (var j = i; j < DQ_EDITIONS.length; j++) {
+      var e = DQ_EDITIONS[j], k = lookup(e.codes, c);
+      if (k) return { code: c, stroke: e.codes[k][0], desc: e.codes[k][1], edition: e.id, older: j > i };
+    }
+    return null;
+  }
+  // "3C Kick: scissors"; "7E Entered water without permission (2019 slip)" for an older code; the bare code otherwise.
+  function dqText(code, swimDate) {
+    var x = dqInfo(code, swimDate);
+    return x ? x.code + ' ' + x.desc + (x.older ? ' (' + x.edition + ' slip)' : '') : String(code || '').trim();
+  }
 
   // ---------- charts: faster is always higher ----------
   // A y scale for times (smaller = faster): the fastest value sits at the top of the plot area.
@@ -212,7 +260,7 @@
     name: name, shortName: shortName, nameParts: parts, byName: byName, nameKey: nameKey, sortByName: sortByName, compareText: cmpText,
     fmtTime: fmtTime, parseTime: parseTime, fmtChange: fmtChange, fmtPct: fmtPct, fmtDate: fmtDate, seasonOf: seasonOf,
     STROKE: STROKE, COURSE: COURSE, eventName: eventName, byEvent: byEvent, roundName: roundName, ageGroup: ageGroup,
-    DQ_SLIP: DQ_SLIP, dqInfo: dqInfo, dqText: dqText,
+    DQ_SLIP: DQ_SLIP, DQ_EDITIONS: DQ_EDITIONS, dqInfo: dqInfo, dqText: dqText,
     laps: laps, yTime: yTime, ySpeed: ySpeed, lineChart: lineChart, legend: legend, PALETTE: PALETTE, esc: esc,
     csv: csv, download: download, PRINT_CSS: PRINT_CSS,
   };

@@ -69,13 +69,22 @@ test('kit: safe to inline in a script element (no closing script tag text)', asy
   assert.ok(!/<\/script/i.test(src));
 });
 
-test('kit: DQ codes read as on the USA Swimming DQ slip (rev. 1/24); codes not on the slip stay bare', () => {
+test('kit: DQ codes read with the USA Swimming slip edition in force on the swim date', () => {
+  // current slip (rev. 1/24)
   assert.equal(K.dqText('3C'), '3C Kick: scissors');
-  assert.equal(K.dqText('3b'), '3B Kick: butterfly');
-  assert.equal(K.dqText('2L'), '2L Shoulders past vertical towards the breast');
+  assert.equal(K.dqText('3b', '2026-11-13'), '3B Kick: butterfly');
+  assert.equal(K.dqText('2L', '2025-10-09'), '2L Shoulders past vertical towards the breast');
   assert.equal(K.dqInfo('5A2').desc, 'Stroke infraction(s)');
   assert.equal(K.dqInfo('6F').stroke, 'Relay');
-  assert.equal(K.dqText('7O'), '7O', 'not on the slip: code only, no guessed description');
-  assert.equal(K.dqText('R'), 'R');
+  // the same code meant something else on the July 2019 slip
+  assert.equal(K.dqText('2A', '2021-03-26'), '2A Toes curled over gutter after the start');
+  assert.equal(K.dqText('2A', '2025-11-07'), '2A No touch at turn');
+  assert.equal(K.dqInfo('3G', '2022-09-24').edition, '2019');
+  // a meet still on the older code file after 2024: older wording, marked
+  assert.equal(K.dqText('4K', '2025-02-28'), '4K No touch on turn (2019 slip)');
+  // on no edition we have, or before July 2019: bare code
+  assert.equal(K.dqText('7O', '2026-01-24'), '7O');
+  assert.equal(K.dqText('R', '2026-10-30'), 'R');
+  assert.equal(K.dqText('3A', '2018-05-01'), '3A');
   assert.equal(K.dqInfo(null), null);
 });
