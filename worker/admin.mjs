@@ -6,6 +6,7 @@ import { handleContentAdmin } from './content.mjs';
 import { handleCoachAdmin, isEditor } from './coach.mjs';
 import { handleAssessmentAdmin } from './assessment.mjs';
 import { handleReportsAdmin } from './reports.mjs';
+import { handleRptAdmin } from './rpt.mjs';
 import { handleMeetdayAdmin, canMeetday } from './meetday.mjs';
 import { eventsApp, eventsProxy, configured as eventsConfigured } from './events.mjs';
 import { handleScheduleAdmin } from './schedule.mjs';
@@ -209,6 +210,13 @@ export async function handleAdmin(req, env, url) {
     if (path.startsWith('/schedule')) {
       if (!can(me, 'schedule')) return fail(403, 'You do not have access to the Practice Schedule module.');
       const r = await handleScheduleAdmin(env, me, method, path, body, (m, a, d) => audit(env, me, m, a, d));
+      if (r) return r;
+    }
+
+    // ----- coach reports inside the console: live queries over the results database (private; role: reports) -----
+    if (path.startsWith('/rpt/')) {
+      if (!can(me, 'reports')) return fail(403, 'You do not have access to Reports.');
+      const r = await handleRptAdmin(env, me, method, path, url, (m, a, d) => audit(env, me, m, a, d));
       if (r) return r;
     }
 

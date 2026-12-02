@@ -374,7 +374,14 @@ const cutLabel = (list) => { const l = list || []; const mot = MOTIVATIONAL.ever
 // A note box with a microphone button (phone dictation) when the browser supports it.
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 const micBtn = (id) => (SR ? `<button class="btn sm ghost mic" type="button" data-act="mic" data-for="${id}" aria-label="Dictate">🎤 Talk</button>` : '');
-const shortName = (w) => (w ? (w.unknown ? w.name : `${w.first || w.name.split(',')[1]?.trim() || ''} ${(w.last || w.name.split(',')[0] || '').charAt(0)}`.trim()) : '');
+// Compact name for lane cards: "Last, F." (names read Last, First on every NSEA tool, JP Dec 2 2026).
+const shortName = (w) => {
+  if (!w) return '';
+  if (w.unknown || w.relay) return w.name || w.first || '';
+  let last = w.last, first = w.first;
+  if (!last) { const n = String(w.name || '').trim(); const c = n.indexOf(','); if (c >= 0) { last = n.slice(0, c).trim(); first = first || n.slice(c + 1).trim(); } else { const k = n.lastIndexOf(' '); last = k > 0 ? n.slice(k + 1) : n; first = first || (k > 0 ? n.slice(0, k) : ''); } }
+  return first ? `${last}, ${first.charAt(0)}.` : last;
+};
 function legsLine(r) {
   const any = r.legSw.some(Boolean);
   return `<div class="legs">${any ? r.legSw.map((w, i) => `<span>${i + 1} ${w ? esc(shortName(w)) : '<i>?</i>'}</span>`).join('') : '<span class="muted">legs not set · tap to add</span>'}</div>

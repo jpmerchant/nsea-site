@@ -1,0 +1,178 @@
+// Coach reports inside the console (/api/admin/rpt/*), Dec 2 2026.
+// Live queries over the results database copy in D1 (binding HUB, database nsea-hub): the public hub_* tables plus the
+// coach-only rpt_* tables that export_hub.py adds (every result of every NSEA member, DQ / NS included, DQ codes, event
+// numbers, points, practice groups, active / inactive / alumni, NSEA relays). Only signed-in admins with the Reports role
+// (or an owner) reach this file (admin.mjs checks the role); the public /api/hub/* routes never read the rpt_* tables.
+// Nothing here writes to D1. Answers are private and never cached by the browser or the edge.
+import { json, fail } from './util.mjs';
+
+const NOSTORE = { 'cache-control': 'private, no-store' };
+const ok = (data) => json(data, 200, NOSTORE);
+const rows = async (stmt) => (await stmt.all()).results || [];
+const int = (v, lo, hi, dflt = null) => {
+  if (v === null || v === undefined || v === '') return dflt;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= lo && n <= hi ? n : dflt;
+};
+const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);
+// A comma list of ids, inlined as numbers (D1 allows only 100 bound values per query; these are checked integers).
+const idList = (v, max = 400) => [...new Set(String(v || '').split(',').map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0 && n < 1e9))].slice(0, max);
+const GROUP = /^[A-Za-z0-9 &+-]{1,20}$/;
+// Board scopes left out of member reports by default: college swims, Unattached college swims, swims ruled not NSEA's
+// (the same rule as the uploaded reports). scope=nsea keeps only swims that count for NSEA lists.
+const OUT_SCOPES = "('college','college_un','not_nsea')";
+const NSEA_SCOPES = "('nsea','nsea_college','un_hs')";
+
+// The filters every report shares (the TM dialog's Team / Group / Gender / Age / Course / dates / inactive / relay lead-offs).
+function filters(q) {
+  const where = [], b = [];
+  const meets = idList(q.get('meets'));
+  if (meets.length) where.push(`x.meet_id IN (${meets.join(',')})`);
+  const swimmers = idList(q.get('swimmers'));
+  if (swimmers.length) where.push(`x.swimmer_id IN (${swimmers.join(',')})`);
+  const groups = String(q.get('groups') || '').split(',').map((g) => g.trim()).filter((g) => GROUP.test(g)).slice(0, 12);
+  if (groups.length) { where.push(`r.practice_group IN (${groups.map(() => '?').join(',')})`); b.push(...groups); }
+  const status = q.get('status') || 'active';
+  if (status === 'active') where.push("r.status = 'active'");
+  else if (status === 'current') where.push("r.status IN ('active','inactive')");   // everyone but alumni
+  const sex = ['F', 'M'].includes(q.get('sex')) ? q.get('sex') : null;
+  if (sex) { where.push('s.sex = ?'); b.push(sex); }
+  const course = ['Y', 'L', 'S'].includes(q.get('course')) ? q.get('course') : null;
+  if (course) { where.push('x.course = ?'); b.push(course); }
+  const ageLo = int(q.get('age_lo'), 0, 99), ageHi = int(q.get('age_hi'), 0, 99);
+  if (ageLo !== null) { where.push('x.age >= ?'); b.push(ageLo); }
+  if (ageHi !== null) { where.push('x.age <= ?'); b.push(ageHi); }
+  const from = date(q.get('from')), to = date(q.get('to'));
+  if (from) { where.push('x.swim_date >= ?'); b.push(from); }
+  if (to) { where.push('x.swim_date <= ?'); b.push(to); }
+  const season = /^\d{4}-\d{2}$/.test(q.get('season') || '') ? q.get('season') : null;
+  if (season) { const y = +season.slice(0, 4); where.push('x.swim_date >= ? AND x.swim_date <= ?'); b.push(`${y}-09-01`, `${y + 1}-08-31`); }
+  if (q.get('leadoffs') === '0') where.push("x.kind = 'I'");
+  const rounds = String(q.get('rounds') || '').split('').filter((r) => 'PFTSI'.includes(r));
+  if (rounds.length) where.push(`x.round IN (${rounds.map((r) => `'${r}'`).join(',')})`);
+  if (q.get('dq') === '0') where.push("x.status = 'OK'");
+  where.push(q.get('scope') === 'nsea' ? `x.scope IN ${NSEA_SCOPES}` : `COALESCE(x.scope,'') NOT IN ${OUT_SCOPES}`);
+  return { where: where.join(' AND '), b, meets, swimmers };
+}
+const FROM = `FROM rpt_result x JOIN hub_swimmer s ON s.id = x.swimmer_id JOIN rpt_swimmer r ON r.id = x.swimmer_id
+  JOIN hub_meet m ON m.id = x.meet_id LEFT JOIN hub_team t ON t.id = x.team_id`;
+
+async function meta(env) {
+  const [m, seasons, groups, counts] = await Promise.all([
+    rows(env.HUB.prepare('SELECT key, value FROM hub_meta')),
+    rows(env.HUB.prepare(`SELECT DISTINCT m.season FROM rpt_result x JOIN hub_meet m ON m.id = x.meet_id WHERE m.season IS NOT NULL ORDER BY m.season DESC`)),
+    rows(env.HUB.prepare(`SELECT practice_group AS g, COUNT(*) AS n FROM rpt_swimmer WHERE practice_group IS NOT NULL AND status = 'active' GROUP BY practice_group`)),
+    rows(env.HUB.prepare(`SELECT status, COUNT(*) AS n FROM rpt_swimmer GROUP BY status`)),
+  ]);
+  return ok({ meta: Object.fromEntries(m.map((r) => [r.key, r.value])), seasons: seasons.map((r) => r.season), groups, swimmers: counts });
+}
+
+// Meets NSEA members swam, newest first, with how many members swam and how many swims.
+async function meets(env, q) {
+  const where = [], b = [];
+  const season = /^\d{4}-\d{2}$/.test(q.get('season') || '') ? q.get('season') : null;
+  if (season) { where.push('m.season = ?'); b.push(season); }
+  const text = String(q.get('q') || '').replace(/[%_]/g, '').trim().slice(0, 40);
+  if (text) { where.push('m.name LIKE ?'); b.push('%' + text + '%'); }
+  const list = await rows(env.HUB.prepare(`SELECT m.id, m.name, m.start_date, m.end_date, m.course, m.location, m.season, m.meet_type, m.series, m.is_champ,
+      COUNT(DISTINCT x.swimmer_id) AS swimmers, COUNT(*) AS swims
+    FROM rpt_result x JOIN hub_meet m ON m.id = x.meet_id WHERE COALESCE(x.scope,'') NOT IN ${OUT_SCOPES} ${where.length ? 'AND ' + where.join(' AND ') : ''}
+    GROUP BY m.id ORDER BY m.start_date DESC, m.name LIMIT 400`).bind(...b));
+  return ok({ meets: list });
+}
+
+async function swimmers(env, q) {
+  const status = q.get('status') || 'active';
+  const where = status === 'all' ? '' : status === 'current' ? "WHERE r.status IN ('active','inactive')" : "WHERE r.status = 'active'";
+  const list = await rows(env.HUB.prepare(`SELECT s.id, s.first, s.last, s.sex, r.practice_group, r.status, r.joined
+    FROM rpt_swimmer r JOIN hub_swimmer s ON s.id = r.id ${where} ORDER BY s.last COLLATE NOCASE, s.first COLLATE NOCASE`));
+  return ok({ swimmers: list });
+}
+
+// Results: one row per swim (individual swims and relay lead-offs), DQs and no-shows included unless dq=0.
+// splits=1 adds cumulative splits; improve=1 adds the swimmer's best earlier time in the event (same course, any meet,
+// the same scope rule), which is what "improvement" and "first-time swim" are measured against.
+async function results(env, q) {
+  const f = filters(q);
+  if (!f.meets.length && !f.swimmers.length && !q.get('season') && !q.get('from')) return fail(400, 'Choose meets, swimmers, a season or a start date');
+  const improve = q.get('improve') === '1';
+  const prior = improve ? `, (SELECT MIN(p.time_cs) FROM rpt_result p WHERE p.swimmer_id = x.swimmer_id AND p.course = x.course AND p.distance = x.distance
+      AND p.stroke = x.stroke AND p.status = 'OK' AND p.time_cs > 0 AND p.swim_date < x.swim_date AND COALESCE(p.scope,'') NOT IN ${OUT_SCOPES}) AS prior_best` : '';
+  const list = await rows(env.HUB.prepare(`SELECT x.id, x.meet_id, x.swimmer_id, s.first, s.last, s.sex, r.practice_group, r.status AS member,
+      x.kind, x.distance, x.stroke, x.course, x.round, x.time_cs, x.status, x.dq_code, x.place, x.points, x.age, x.swim_date,
+      x.event_no, x.event_age, x.event_sex, x.scope, t.code AS team, m.name AS meet, m.start_date AS meet_start${prior}
+    ${FROM} WHERE ${f.where} ORDER BY s.last COLLATE NOCASE, s.first COLLATE NOCASE, x.swim_date, x.stroke, x.distance LIMIT 20001`).bind(...f.b));
+  const more = list.length > 20000; if (more) list.pop();
+  if (q.get('splits') === '1' && list.length) {
+    const sp = await rows(env.HUB.prepare(`SELECT x.id, p.idx, p.cum_cs ${FROM} JOIN hub_split p ON p.swim_id = x.swim_id WHERE ${f.where}
+      UNION ALL SELECT x.id, p.idx, p.cum_cs ${FROM} JOIN rpt_split p ON p.result_id = x.id WHERE ${f.where} ORDER BY 1, 2`).bind(...f.b, ...f.b));
+    const by = new Map();
+    for (const r of sp) { if (!by.has(r.id)) by.set(r.id, []); by.get(r.id).push(r.cum_cs); }
+    for (const r of list) r.splits = by.get(r.id) || null;
+  }
+  return ok({ results: list, more });
+}
+
+// NSEA relays (with legs) at the chosen meets.
+async function relays(env, q) {
+  const meets = idList(q.get('meets'));
+  if (!meets.length) return fail(400, 'Choose meets');
+  const list = await rows(env.HUB.prepare(`SELECT x.id, x.meet_id, m.name AS meet, x.distance, x.stroke, x.course, x.round, x.time_cs, x.status, x.dq_code,
+      x.place, x.points, x.sex, x.age_class, x.relay_letter, x.swim_date FROM rpt_relay x JOIN hub_meet m ON m.id = x.meet_id
+    WHERE x.meet_id IN (${meets.join(',')}) ORDER BY x.swim_date, x.stroke, x.distance, x.relay_letter`));
+  const legs = list.length ? await rows(env.HUB.prepare(`SELECT l.relay_id, l.leg, l.swimmer_id, COALESCE(s.first, '') AS first, COALESCE(s.last, l.name) AS last,
+      l.time_cs, l.is_leadoff FROM rpt_relay_leg l JOIN rpt_relay x ON x.id = l.relay_id LEFT JOIN hub_swimmer s ON s.id = l.swimmer_id
+    WHERE x.meet_id IN (${meets.join(',')}) ORDER BY l.relay_id, l.leg`)) : [];
+  const by = new Map();
+  for (const l of legs) { if (!by.has(l.relay_id)) by.set(l.relay_id, []); by.get(l.relay_id).push(l); }
+  for (const r of list) r.legs = by.get(r.id) || [];
+  return ok({ relays: list });
+}
+
+// Meets attended / splashes (TM's "Number of Meets Attended / Splashes"): per swimmer, how many meets and swims.
+// A splash is a swim that was actually swum (OK or DQ; no-shows don't count). Relay splashes count every leg swum.
+async function attendance(env, q) {
+  const f = filters(q);
+  if (!q.get('season') && !q.get('from') && !f.meets.length) return fail(400, 'Choose a season, dates or meets');
+  const list = await rows(env.HUB.prepare(`SELECT x.swimmer_id AS id, s.first, s.last, s.sex, r.practice_group, r.status AS member,
+      COUNT(DISTINCT x.meet_id) AS meets, SUM(CASE WHEN x.kind = 'I' AND x.status <> 'NS' THEN 1 ELSE 0 END) AS splashes,
+      SUM(CASE WHEN x.status = 'DQ' THEN 1 ELSE 0 END) AS dqs, SUM(CASE WHEN x.status = 'NS' THEN 1 ELSE 0 END) AS no_shows,
+      MIN(x.swim_date) AS first_swim, MAX(x.swim_date) AS last_swim, MAX(x.age) AS age
+    ${FROM} WHERE ${f.where} GROUP BY x.swimmer_id ORDER BY s.last COLLATE NOCASE, s.first COLLATE NOCASE`).bind(...f.b));
+  // relay swims at the same meets / dates: every leg swum (lead-off included; splashes above count individual swims only)
+  const rw = [], rb = [];
+  if (f.meets.length) rw.push(`x.meet_id IN (${f.meets.join(',')})`);
+  const from = date(q.get('from')), to = date(q.get('to'));
+  const season = /^\d{4}-\d{2}$/.test(q.get('season') || '') ? +q.get('season').slice(0, 4) : null;
+  if (season !== null) { rw.push('x.swim_date >= ? AND x.swim_date <= ?'); rb.push(`${season}-09-01`, `${season + 1}-08-31`); }
+  if (from) { rw.push('x.swim_date >= ?'); rb.push(from); }
+  if (to) { rw.push('x.swim_date <= ?'); rb.push(to); }
+  const relayLegs = await rows(env.HUB.prepare(`SELECT l.swimmer_id AS id, COUNT(*) AS legs FROM rpt_relay_leg l JOIN rpt_relay x ON x.id = l.relay_id
+    WHERE l.swimmer_id IS NOT NULL AND x.status <> 'NS' ${rw.length ? 'AND ' + rw.join(' AND ') : ''} GROUP BY l.swimmer_id`).bind(...rb));
+  const legs = new Map(relayLegs.map((r) => [r.id, r.legs]));
+  for (const r of list) r.relay_legs = legs.get(r.id) || 0;
+  return ok({ swimmers: list });
+}
+
+const ROUTES = { '/rpt/meta': (env) => meta(env), '/rpt/meets': meets, '/rpt/swimmers': swimmers, '/rpt/results': results, '/rpt/relays': relays, '/rpt/attendance': attendance };
+// Report runs that are written to the activity log (lookups for pickers are not).
+const LOGGED = new Set(['/rpt/results', '/rpt/relays', '/rpt/attendance']);
+
+export async function handleRptAdmin(env, me, method, path, url, audit) {
+  if (method !== 'GET') return fail(405, 'GET only');
+  if (!env.HUB) return fail(503, 'The results database is not connected yet.');
+  const fn = ROUTES[path];
+  if (!fn) return null;
+  try {
+    const res = await fn(env, url.searchParams);
+    if (LOGGED.has(path) && res.status === 200) {
+      const rep = String(url.searchParams.get('report') || path.slice(5)).replace(/[^A-Za-z0-9 -]/g, '').slice(0, 40);
+      await audit('reports', 'run report', rep);
+    }
+    return res;
+  } catch (e) {
+    if (/no such table: rpt_/i.test(String(e?.message || e)))
+      return fail(503, 'The coach report tables are not loaded in the results database yet. Load the latest data hub update (hub/delta.sql), then try again.');
+    throw e;
+  }
+}
