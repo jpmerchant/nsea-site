@@ -1,56 +1,67 @@
-// USA Swimming disqualification codes, as on the July 2019 DQ slip and in Meet Manager's USA DQ code file
-// (dqcodesUSA.txt). `code` is the Meet Manager code, `slip` the infraction number on the DQ slip.
+// USA Swimming disqualification codes, as on the current USA Swimming DQ slip (rev. 1/24). JP (Dec 2 2026): DQ codes
+// follow the USA Swimming slip; it is revised every few years, so older results carry older codes (the reports read
+// those with the edition in force on the swim date, /js/report-kit.js). Until Dec 2 2026 this list was the July 2019
+// slip / Meet Manager code file. `slip` is kept for saved calls (the 2019 slip numbered its infractions; rev. 1/24
+// does not). `alias` lists other wordings (Meet Mobile, results files, the 2019 slip) so written reasons still match.
 // A DQ is stored with the code AND its description, so a saved call reads the same even if this list changes.
-const T = (stroke, rows) => rows.map(([code, slip, desc, alias]) => ({ code, slip, desc, stroke, alias: alias || [] }));
+const T = (stroke, rows) => rows.map(([code, desc, alias]) => ({ code, slip: '', desc, stroke, alias: alias || [] }));
 
 export const DQ_CODES = [
   ...T('Fly', [
-    ['1A', '20', 'Alternating kick'], ['1B', '20', 'Breaststroke kick', ['kick breaststroke type']], ['1C', '20', 'Scissors kick'],
-    ['1D', '21', 'Non-simultaneous arms'], ['1E', '21', 'Underwater recovery', ['arms underwater recovery', 'arms not over water']],
-    ['1F', '23', 'One hand touch'], ['1G', '23', 'Non-simultaneous touch'],
-    ['1H', '24', 'Shoulders not at or past vertical toward breast off the wall', ['not on breast off wall']],
-    ['1I', '25', 'Head did not break the surface by 15 meters', ['past 15 m']],
-    ['1J', '29', 'Completely submerged during the swim'], ['1K', '29', 'Completely submerged prior to turn or finish'],
-    ['1S', '29', 'Hands not separated at touch'],
+    ['1A', 'Kick: alternating', ['alternating kick']], ['1B', 'Kick: breaststroke', ['breaststroke kick', 'kick breaststroke type']],
+    ['1C', 'Kick: scissors', ['scissors kick']],
+    ['1E', 'Arms: non-simultaneous', ['non-simultaneous arms']], ['1F', 'Arms: underwater recovery', ['underwater recovery', 'arms underwater recovery', 'arms not over water']],
+    ['1J', 'Touch: one hand', ['one hand touch']], ['1K', 'Touch: not separated', ['hands not separated at touch']],
+    ['1L', 'Touch: non-simultaneous', ['non-simultaneous touch']], ['1M', 'Touch: no touch', ['no touch']],
+    ['1N', 'Not toward the breast off wall', ['not on breast off wall', 'shoulders not at or past vertical toward breast off the wall']],
+    ['1P', 'Head did not break surface by 15 m', ['head did not break the surface by 15 meters', 'past 15 m']],
+    ['1R', 'Re-submerged', ['completely submerged during the swim', 'completely submerged prior to turn or finish']],
+    ['1T', 'Other (butterfly)'],
   ]),
   ...T('Back', [
-    ['2A', '30', 'Toes curled over gutter after the start'], ['2B', '31', 'Head did not break the surface by 15 meters', ['past 15 m']],
-    ['2C', '32', 'Shoulders not at or past vertical toward back off the wall', ['not on back off wall', 'not on back off the wall']],
-    ['2D', '33', 'No touch at turn', ['no touch on turn']], ['2E', '34', 'Delay initiating arm pull'], ['2F', '34', 'Delay initiating turn', ['non-continuous turn', 'delay initiating turn after past vertical']],
-    ['2G', '34', 'Multiple strokes', ['multiple strokes past vertical at turn']], ['2H', '35', 'Shoulders past vertical toward breast during swim', ['shoulders past vertical toward breast', 'shoulders past vertical']],
-    ['2I', '36', 'Shoulders past vertical at finish', ['finish not on back']],
-    ['2J', '39', 'Completely submerged during the swim'], ['2K', '39', 'Completely submerged prior to turn or finish'],
+    ['2A', 'No touch at turn', ['no touch on turn']],
+    ['2B', 'Past vertical at turn: delay initiating arm pull', ['delay initiating arm pull']],
+    ['2C', 'Past vertical at turn: delay initiating turn', ['delay initiating turn', 'non-continuous turn', 'delay initiating turn after past vertical']],
+    ['2D', 'Past vertical at turn: multiple strokes', ['multiple strokes', 'multiple strokes past vertical at turn']],
+    ['2E', 'Toes over lip of gutter after the start', ['toes curled over gutter after the start']],
+    ['2F', 'Head did not break surface by 15 m', ['head did not break the surface by 15 meters', 'past 15 m']],
+    ['2G', 'Re-submerged', ['completely submerged during the swim', 'completely submerged prior to turn or finish']],
+    ['2H', 'Not on back off wall', ['not on back off the wall', 'shoulders not at or past vertical toward back off the wall']],
+    ['2L', 'Shoulders past vertical towards the breast', ['shoulders past vertical toward breast', 'shoulders past vertical toward breast during swim', 'shoulders past vertical', 'shoulders past vertical at finish', 'finish not on back']],
+    ['2T', 'Other (backstroke)'],
   ]),
   ...T('Breast', [
-    ['3A', '10', 'Alternating kick'], ['3B', '10', 'Downward butterfly kick', ['downward fly kick']], ['3C', '10', 'Scissors kick'],
-    ['3D', '11', 'Non-simultaneous arms'], ['3E', '11', 'Two strokes underwater', ['two strokes under water']],
-    ['3F', '11', 'Arms not in same horizontal plane'], ['3G', '11', 'Hands beyond the hipline during stroke', ['hands brought beyond the hipline during stroke', 'hands past hips']],
-    ['3H', '12', 'Elbows recovered over the water'],
-    ['3I', '14', 'Head not up during cycle of pull and kick', ['head not up each cycle', 'incomplete stroke cycle other than one pull followed by one kick', 'incomplete stroke cycle', 'head under for 2 or more strokes']],
-    ['3J', '14', 'Double pulls or kicks', ['double pull', 'double kick']],
-    ['3K', '15', 'One hand touch'], ['3L', '15', 'Non-simultaneous touch'],
-    ['3M', '16', 'Shoulders not at or past vertical toward breast off the wall', ['not on breast off wall']],
-    ['3N', '19', 'Multiple butterfly kicks on pull out', ['multiple fly kicks']], ['3O', '19', 'Non-simultaneous kick'],
-    ['3P', '19', 'Fly kick prior to pull'], ['3Q', '19', 'Legs not in the same horizontal plane'],
-    ['3R', '19', 'Feet not pointed outward during propulsive part of kick'], ['3S', '19', 'Hands not separated at touch'],
+    ['3A', 'Kick: alternating', ['alternating kick']],
+    ['3B', 'Kick: butterfly', ['butterfly kick', 'downward butterfly kick', 'downward fly kick', 'multiple butterfly kicks on pull out', 'multiple fly kicks']],
+    ['3C', 'Kick: scissors', ['scissors kick']],
+    ['3D', 'Arms: past hipline', ['hands beyond the hipline during stroke', 'hands brought beyond the hipline during stroke', 'hands past hips']],
+    ['3E', 'Arms: non-simultaneous', ['non-simultaneous arms']],
+    ['3H', 'Elbows recovered over water', ['elbows recovered over the water']],
+    ['3J', 'Touch: one hand', ['one hand touch']], ['3K', 'Touch: not separated', ['hands not separated at touch']],
+    ['3L', 'Touch: non-simultaneous', ['non-simultaneous touch']], ['3M', 'Touch: no touch', ['no touch']],
+    ['3N', 'Not toward the breast off wall', ['not on breast off wall', 'shoulders not at or past vertical toward breast off the wall']],
+    ['3P', 'Cycle: kick before pull', ['kick before pull', 'fly kick prior to pull']],
+    ['3R', 'Cycle: head not up before hands turn inward', ['head not up during cycle of pull and kick', 'head not up each cycle', 'head under for 2 or more strokes']],
+    ['3S', 'Cycle: double pulls/kicks', ['double pulls or kicks', 'double pull', 'double kick']],
+    ['3T', 'Other (breaststroke)'],
   ]),
-  ...T('IM', [['5P', '42', 'Strokes out of sequence', ['out of order', 'strokes out of order']]]),
+  ...T('IM', [
+    ['5A', 'Stroke infraction(s)'], ['5B', 'Out of sequence', ['out of order', 'strokes out of order', 'strokes out of sequence']],
+    ['5C', 'Fourth distance swum in style of previous stroke'],
+  ]),
   ...T('Free', [
-    ['4K', '50', 'No touch on turn', ['no touch at turn']], ['4N', '51', 'Head did not break the surface by 15 meters', ['past 15 m']],
-    ['4M', '52', 'Completely submerged during the swim'], ['4O', '52', 'Completely submerged prior to turn or finish'],
+    ['4A', 'No touch at turn', ['no touch on turn']],
+    ['4B', 'Head did not break surface by 15 m', ['head did not break the surface by 15 meters', 'past 15 m']],
+    ['4C', 'Re-submerged', ['completely submerged during the swim', 'completely submerged prior to turn or finish']],
   ]),
   ...T('Misc', [
-    ['7A', '60', 'False start'], ['7B', '61', 'Delay of meet'], ['7C', '62', 'Did not finish'], ['7D', '63', 'Declared false start'],
-    ['7E', '69', 'Entered water without permission'], ['7F', '69', 'Interfered with another swimmer'],
-    ['7G', '69', 'Walking on or springing from bottom', ['walked on the bottom']], ['7H', '69', 'Standing on bottom'],
-    ['7I', '69', 'Pulling on lane line', ['pulled on the lane line']], ['7J', '69', 'Finished in wrong lane'],
-    ['7K', '69', 'Unsportsmanlike conduct'], ['7L', '69', 'No show prelim event'], ['7M', '69', 'No show final event'],
+    ['7A', 'False start'], ['7B', 'Declared false start'], ['7C', 'Did not finish'], ['7D', 'Delay of meet'],
+    ['7T', 'Other', ['entered water without permission', 'interfered with another swimmer', 'walking on or springing from bottom', 'walked on the bottom', 'standing on bottom', 'pulling on lane line', 'pulled on the lane line', 'finished in wrong lane', 'unsportsmanlike conduct']],
   ]),
   ...T('Relay', [
-    ['61', '70', 'Stroke infraction swimmer #1'], ['62', '70', 'Stroke infraction swimmer #2'],
-    ['63', '70', 'Stroke infraction swimmer #3'], ['64', '70', 'Stroke infraction swimmer #4'],
-    ['66', '71', 'Early take-off swimmer #2', ['early takeoff']], ['67', '71', 'Early take-off swimmer #3'], ['68', '71', 'Early take-off swimmer #4'],
-    ['6P', '72', 'Changed order of swimmers', ['out of order']], ['6Q', '79', 'Not enough swimmers'], ['6R', '79', 'Ineligible swimmer(s)'],
+    ['6A', 'Stroke infraction: swimmer #1'], ['6B', 'Stroke infraction: swimmer #2'], ['6C', 'Stroke infraction: swimmer #3'], ['6D', 'Stroke infraction: swimmer #4'],
+    ['6F', 'Early take-off: swimmer #2', ['early takeoff swimmer #2', 'early take-off swimmer #2']], ['6G', 'Early take-off: swimmer #3', ['early takeoff swimmer #3']], ['6H', 'Early take-off: swimmer #4', ['early takeoff swimmer #4']],
+    ['6L', 'Changed order', ['changed order of swimmers', 'out of order']], ['6T', 'Other (relay)', ['not enough swimmers', 'ineligible swimmer(s)']],
   ]),
 ];
 export const DQ_BY_CODE = new Map(DQ_CODES.map((c) => [c.code, c]));

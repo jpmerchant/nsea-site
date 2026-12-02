@@ -522,7 +522,7 @@ test('DQ reasons, stars, session check-in, coach assignments, per-session cuts',
   M = derive(P, ops); X = sessionSummary(M, 2);
   assert.equal(X.dqNoReason.length, 0); assert.deepEqual(M.rows.find((r) => r.id === '11-P-1').dq.codes, ['Shoulders past vertical']);
   // an older label-only call is read as its USA Swimming code
-  assert.deepEqual(M.rows.find((r) => r.id === '11-P-1').dq.calls.map((c) => c.code), ['2H']);
+  assert.deepEqual(M.rows.find((r) => r.id === '11-P-1').dq.calls.map((c) => c.code), ['2L']);
   assert.equal(X.starred.length, 1); assert.equal(X.starred[0].id, '11-P-2');
   // an official DQ loaded later keeps the coach's reason
   op('result', { entry: '11-P-1', time: null, status: 'DQ', official: true, source: 'official' });
@@ -574,14 +574,15 @@ test('DQ codes: groups by stroke, matching written reasons, stored calls', async
   assert.deepEqual(dqGroups('Breast').map((g) => g.group), ['Breast', 'Misc']);
   assert.deepEqual(dqGroups('IM').map((g) => g.group), ['IM', 'Fly', 'Back', 'Breast', 'Free', 'Misc']);
   assert.deepEqual(dqGroups('Medley', true).map((g) => g.group), ['Relay', 'Back', 'Breast', 'Fly', 'Free', 'Misc']);
-  assert.equal(DQ_BY_CODE.get('3A').slip, '10');
+  assert.equal(DQ_BY_CODE.get('3A').desc, 'Kick: alternating');   // current USA Swimming slip (rev. 1/24)
   // the event's stroke breaks ties; a "- fly" tail wins over it
   assert.equal(matchDq('Scissors kick', 'Breast').code, '3C');
   assert.equal(matchDq('Scissors kick', 'Fly').code, '1C');
-  assert.equal(matchDq('Non-simultaneous arms - fly', 'IM').code, '1D');
-  assert.equal(matchDq('Shoulders past vertical toward breast - back').code, '2H');
-  assert.equal(matchDq('Hands brought beyond the hipline during stroke', 'Breast').code, '3G');
-  assert.equal(matchDq('Head did not break the surface by 15 meters', 'Free').code, '4N');
+  assert.equal(matchDq('Non-simultaneous arms - fly', 'IM').code, '1E');
+  assert.equal(matchDq('Shoulders past vertical toward breast - back').code, '2L');
+  assert.equal(matchDq('Hands brought beyond the hipline during stroke', 'Breast').code, '3D');
+  assert.equal(matchDq('Head did not break the surface by 15 meters', 'Free').code, '4B');
+  assert.equal(matchDq('Downward butterfly kick', 'Breast').code, '3B');
   assert.equal(matchDq('Something the official made up'), null);
   assert.deepEqual(dqCalls({ calls: [{ code: '7A', slip: '60', desc: 'False start' }] }).map((c) => c.code), ['7A']);
   assert.deepEqual(dqCalls({ codes: ['Wandered off'] }), [{ code: '', slip: '', desc: 'Wandered off' }]);
@@ -596,12 +597,12 @@ test('results: DQ reason printed under the swim is kept and stands in for a miss
   const P = pkg();
   const ops = [{ id: 'opA1234567', at: '2026-11-14T10:00:00.000Z', by: 'Official', type: 'result', data: { entry: '11-P-1', time: null, status: 'DQ', official: true, dqWhy: R[0].dqWhy } }];
   let row = derive(P, ops).rows.find((r) => r.id === '11-P-1');
-  assert.equal(row.dq.official, true); assert.equal(row.dq.calls[0].code, '2H'); assert.equal(row.dqOfficial.call.code, '2H');
+  assert.equal(row.dq.official, true); assert.equal(row.dq.calls[0].code, '2L'); assert.equal(row.dqOfficial.call.code, '2L');
   assert.equal(sessionSummary(derive(P, ops), 2).dqNoReason.length, 0);
   // the coach's own call wins; the official reason stays alongside it
   ops.push({ id: 'opB1234567', at: '2026-11-14T10:05:00.000Z', by: 'Coach', type: 'dq', data: { entry: '11-P-1', calls: [{ code: '2C', slip: '32', desc: 'Shoulders not at or past vertical toward back off the wall' }], codes: ['2C'], text: '2nd wall' } });
   row = derive(P, ops).rows.find((r) => r.id === '11-P-1');
-  assert.equal(row.dq.calls[0].code, '2C'); assert.equal(row.dq.text, '2nd wall'); assert.equal(row.dqOfficial.call.code, '2H');
+  assert.equal(row.dq.calls[0].code, '2C'); assert.equal(row.dq.text, '2nd wall'); assert.equal(row.dqOfficial.call.code, '2L');
 });
 
 test('NS, DFS and DNF: their own results; a DQ called only 7C / 7D reads as DNF / DFS', () => {
