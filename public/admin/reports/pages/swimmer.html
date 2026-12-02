@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!-- Built by scripts/build-report-pages.mjs from reports-src/swimmer_report_template.html. Edit the source, then rebuild. No swimmer data in this file. -->
+<meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Swimmer Report</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--violet:#7C3AED;--sky:#0EA5E9;--cyan:#0891B2;--brown:#B45309;--rec:#A16207;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;position:sticky;top:0;z-index:5}
+.ctl label{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl select,.ctl button,.ctl input[type=text]{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl label.chk{flex-direction:row;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+.ctl button{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}.ctl button.alt{background:#fff;color:var(--tealD)}
+.seg{display:inline-flex}.seg button{border-radius:0;background:#fff;color:var(--tealD)}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}.seg button.on{background:var(--teal);color:#fff}
+.sheet{max-width:1080px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+.hd{display:flex;gap:16px;align-items:flex-start;border-bottom:3px solid var(--teal);padding-bottom:10px;margin-bottom:12px}
+.hd h2{margin:0;font:600 30px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1}
+.hd .meta{color:var(--gray);margin-top:4px}.hd .logo{margin-left:auto;height:40px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#e6f3f1;color:var(--tealD);margin:2px 4px 0 0}
+.sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.card{border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:96px}.card b{display:block;font:600 22px Oswald,sans-serif}.card span{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray)}
+.close{flex:1;min-width:300px}.close div{font-size:12.5px;margin-top:2px}.close b{display:inline;font:600 13px Inter,sans-serif}
+h3{font:600 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--tealD);margin:14px 0 4px;border-bottom:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid #eef2f2;vertical-align:middle}tr.ev{cursor:pointer}tr.ev:hover td{background:#f2faf8}
+.t{font:700 14px 'Space Mono',monospace}.dim{color:var(--gray);font-size:11.5px}.num{font-family:'Space Mono',monospace;font-size:12px}
+.fade td{font-size:12.5px}.fade .rd{font-weight:600}.fade .good{color:var(--tealD)}.fade .hi{color:var(--coral)}.trend{font-family:'Space Mono',monospace;font-size:11px;color:var(--gray)}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff;margin-right:3px}
+.c-violet{background:var(--violet)}.c-sky{background:var(--sky)}.c-cyan{background:var(--cyan)}.c-brown{background:var(--brown)}.c-teal{background:var(--teal)}.c-coral{background:var(--coral)}.c-ink{background:var(--ink)}.c-rec{background:var(--rec)}
+.chip.lite{opacity:.55}.chip{white-space:nowrap}.bar{margin-bottom:3px}
+.bar{position:relative;height:9px;background:#e8eeee;border-radius:5px;min-width:110px}.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--teal)}
+.bar.hot i{background:var(--coral)}
+.old{color:#9aa3a5}.gap{font-size:12px}.gap.neg{color:var(--teal);font-weight:700}
+tr.det td{background:#fafcfc;padding:8px 10px}.det .cols{display:flex;gap:18px;flex-wrap:wrap}.det svg{background:#fff;border:1px solid var(--line);border-radius:6px}
+.det table{width:auto}.det td,.det th{padding:2px 8px}
+.empty{padding:30px;text-align:center;color:var(--gray)}
+.foot{margin-top:14px;font-size:10.5px;color:var(--gray);border-top:1px solid var(--line);padding-top:6px}
+#bulk .sheet{page-break-after:always}
+@media print{body{background:#fff;font-size:11px}.mast,.ctl,.noprint{display:none!important}.sheet{border:0;margin:0;padding:0;max-width:none;border-radius:0}
+.sheet{page-break-after:always}.sheet:last-child{page-break-after:auto}tr.det{display:none}td,th{padding:3px 5px}.hd h2{font-size:26px}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:letter portrait;margin:.45in}}
+.spl{font:12px 'Space Mono',monospace}.spl td{padding:2px 6px}.spl .best{color:var(--teal);font-weight:700}.spl .slow{color:var(--coral)}.sph{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--gray);margin:8px 0 2px}.btn{cursor:pointer;color:var(--tealD);text-decoration:underline}
+.cmp{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}.cplist{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:#fff}
+.cpick{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:2px 0;cursor:pointer}.cpick i,.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}.cpick i{background:#e8eeee}
+.gdk{background:repeating-linear-gradient(90deg,#1B2325 0 4px,transparent 4px 7px)}.lgd{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;margin:4px 0}
+.gctl{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:6px}.gctl label,.fxctl label{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.gctl select,.fxctl select,.fxctl input,.gctl button{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}.gctl .seg button{cursor:pointer;color:var(--tealD)}.gctl .seg button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.cmpt tr.dl td{color:var(--gray);font-size:11px}.cmpt tr.gd td{background:#f3f0fb}.cmpt td{white-space:nowrap}.det .cmpt{display:block;overflow-x:auto;max-width:100%}
+.fxbox{margin-top:10px}.fxctl{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:end;margin:4px 0 6px}.fxev{display:flex;gap:4px 14px;flex-wrap:wrap}.chk2{display:flex!important;flex-direction:row!important;align-items:center;gap:5px;text-transform:none!important;letter-spacing:0!important;font-size:12.5px!important;color:var(--ink)!important}
+.fxsum{margin:6px 0;font-size:13px}.fxsum .big{font:600 22px Oswald,sans-serif;color:var(--tealD);margin-right:4px}.fxsum .good{color:var(--tealD)}.fxsum .hi{color:var(--coral)}
+</style></head><body>
+<div class="mast"><img id="lg" alt="NSEA"><h1>Swimmer Report</h1><small id="asof"></small></div>
+<div class="ctl">
+<label>Swimmer<select id="sw"></select></label>
+<label>Group<select id="grp"></select></label>
+<label class="chk"><input type="checkbox" id="inact">Include inactive</label>
+<label>Age basis<select id="ageb"><option value="0">Current age</option><option value="1">Next age up</option></select></label>
+<label>Season<select id="seas"></select></label>
+<label>Standards reported<div id="cutsBox"></div></label>
+<label>Sort<select id="sort"><option value="ev">Event order</option><option value="close">Closest to next cut</option><option value="lvl">Highest level</option></select></label>
+<label>Drop as<div class="seg"><button id="dS" class="on">Seconds</button><button id="dP">%</button></div></label>
+<label>Course<div class="seg"><button id="cY" class="on">SCY</button><button id="cL">LCM</button></div></label>
+<label>&nbsp;<button id="pr">Print this swimmer</button></label>
+<label>&nbsp;<button id="pg" class="alt">Print whole group</button></label>
+</div>
+<div id="main"></div><div id="bulk"></div>
+<script type="text/x-report-app" id="rp-app">
+const D=window.__NSEA_D;
+const SX={F:'W',M:'M'};
+const MOT=['B','BB','A','AA','AAA','AAAA'];
+const EVO=['50 FR','100 FR','200 FR','400 FR','500 FR','800 FR','1000 FR','1500 FR','1650 FR','50 BK','100 BK','200 BK','50 BR','100 BR','200 BR','50 FL','100 FL','200 FL','100 IM','200 IM','400 IM'];
+const EVN={FR:'Free',BK:'Back',BR:'Breast',FL:'Fly',IM:'IM'};
+const $=id=>document.getElementById(id);
+let st={course:'Y',drop:'s',open:null};
+$('lg').src=D.logo;$('asof').textContent='Data as of '+D.asOf;
+const today=new Date(D.asOf+'T12:00:00');
+function fmt(cs){if(cs==null)return'—';const m=Math.floor(cs/6000),s=(cs%6000)/100;return m?m+':'+(s<10?'0':'')+s.toFixed(2):s.toFixed(2)}
+function pc(t){if(typeof t==='number')return Math.round(t*100);t=String(t).trim();const p=t.split(':');let s=0;for(const x of p)s=s*60+parseFloat(x);return Math.round(s*100)}
+st.cuts=null;
+function cutOn(n){return !st.cuts||st.cuts.has(n)}
+function cutsLabel(){return !st.cuts?'all standards':(st.cuts.size+' selected')}
+function initCuts(onChange){
+ const box=$('cutsBox');const css=document.createElement('style');css.textContent='.dd{position:relative}.dd>button{min-width:170px;text-align:left;background:#fff!important;color:#1B2325!important;border:1px solid #c5cfd1!important;font-weight:400!important}.ddp{display:none;position:absolute;top:100%;left:0;z-index:20;background:#fff;border:1px solid #c5cfd1;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:8px;width:300px;max-height:60vh;overflow:auto;text-transform:none;letter-spacing:0;font-size:13px;color:#1B2325}.dd.open .ddp{display:block}.ddp .q{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.ddp .q button{font-size:11px;padding:2px 7px;background:#e6f3f1;color:#006A5C;border:0;border-radius:5px;cursor:pointer}.ddp label{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;padding:2px 0;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:#1B2325!important}.ddp h4{margin:8px 0 2px;font:600 10px Inter;text-transform:uppercase;letter-spacing:.08em;color:#676d70}.ddp .chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff}@media print{.dd{display:none}}';document.head.appendChild(css);
+ const seen={};for(const sx in D.std)for(const g in D.std[sx])for(const ev in D.std[sx][g])for(const r of D.std[sx][g][ev])if(!seen[r[0]])seen[r[0]]=r[2];
+ const mot=MOT.filter(n=>seen[n]),oth=Object.keys(seen).filter(n=>!MOT.includes(n)).sort();
+ const line=n=>`<label><input type="checkbox" value="${n}" checked><span class="chip c-${seen[n]}">${n}</span></label>`;
+ box.className='dd';box.innerHTML=`<button type="button" id="cutsBtn"></button><div class="ddp"><div class="q"><button type="button" data-q="all">All</button><button type="button" data-q="mot">Motivational only</button><button type="button" data-q="oth">Championship / qualifying only</button><button type="button" data-q="none">Clear</button></div><h4>Motivational</h4>${mot.map(line).join('')}<h4>Championship, qualifying &amp; other</h4>${oth.map(line).join('')}</div>`;
+ const bx=[...box.querySelectorAll('input')],btn=$('cutsBtn');
+ const apply=()=>{const on=bx.filter(b=>b.checked).map(b=>b.value);st.cuts=on.length===bx.length?null:new Set(on);btn.textContent=(st.cuts?on.length+' of '+bx.length+' selected':'All standards')+' ▾';onChange()};
+ bx.forEach(b=>b.onchange=apply);
+ box.querySelectorAll('[data-q]').forEach(q=>q.onclick=()=>{const k=q.dataset.q;bx.forEach(b=>b.checked=k==='all'||(k==='mot'&&MOT.includes(b.value))||(k==='oth'&&!MOT.includes(b.value)));apply()});
+ btn.onclick=e=>{e.stopPropagation();box.classList.toggle('open')};document.addEventListener('click',e=>{if(!box.contains(e.target))box.classList.remove('open')});
+ btn.textContent='All standards ▾';
+}
+function ageOf(s,add){let a;if(s.bd){const b=new Date(s.bd+'T12:00:00');a=Math.floor((today-b)/(365.25*864e5))}else if(s.a0!=null)a=s.a0;else a=s.sw[s.sw.length-1][5];return a+add}
+function grpOf(a){return a<=10?'10&U':a<=12?'11-12':a<=14?'13-14':a<=16?'15-16':'17-18'}
+function seasonOf(d){const y=+d.slice(0,4),m=+d.slice(5,7);return m>=9?y:y-1}
+function seasLbl(y){return y+'-'+String(y+1).slice(2)}
+function dfmt(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function stds(s,age,ev){const g=grpOf(age);let L=(D.std[SX[s.sx]]?.[g]?.[ev]||[]).slice();if(age>=17)L=L.concat(D.std[SX[s.sx]]?.['Open']?.[ev]||[]);
+ const seen={};const o=[];for(const r of L){const c=pc(r[1]);const k=r[0]+c;if(seen[k]||isNaN(c))continue;seen[k]=1;o.push({n:r[0],cs:c,k:r[2]})}
+ o.sort((a,b)=>b.cs-a.cs);return o}
+function recOf(kind,s,age,ev){const R=D.rec[kind][st.course][s.sx];if(!R)return null;return (R[grpOf(age)]?.[ev])||(age>=17&&R['Open']?.[ev])||null}
+function build(s){
+ const age=ageOf(s,+$('ageb').value),seas=$('seas').value;
+ const rows=[];
+ for(const ev of EVO){
+  const sw=s.sw.filter(x=>x[0]===ev&&x[1]===st.course&&(seas==='all'||seasonOf(x[2])==+seas));
+  if(!sw.length)continue;
+  let best=sw[0];for(const x of sw)if(x[3]<best[3]||(x[3]===best[3]&&x[2]<best[2]))best=x;
+  const last=sw[sw.length-1];
+  const all=st.course==='Y'?stds(s,age,ev).filter(r=>cutOn(r.n)):[];
+  const met=all.filter(r=>best[3]<=r.cs);
+  const mets=met.filter(r=>MOT.includes(r.n));
+  const topMot=mets.length?mets.reduce((a,b)=>b.cs<a.cs?b:a):null;
+  const topAny=met.length?met.reduce((a,b)=>b.cs<a.cs?b:a):null;
+  let pool=all.filter(r=>best[3]>r.cs);
+  const next=pool.length?pool.reduce((a,b)=>b.cs>a.cs?b:a):null;
+  let prev=null;const prevPool=all.filter(r=>best[3]<=r.cs&&(!next||r.cs>next.cs));
+  if(prevPool.length)prev=prevPool.reduce((a,b)=>b.cs<a.cs?b:a);
+  let frac=null;if(next){const p=prev?prev.cs:Math.round(next.cs*1.25);frac=Math.max(0,Math.min(1,(p-best[3])/(p-next.cs)))}
+  rows.push({ev,best,last,all,met,topMot,topAny,next,frac,gap:next?best[3]-next.cs:null,n:sw.length,
+   nrec:recOf('nsea',s,age,ev),srec:recOf('state',s,age,ev),sw});
+ }
+ return {age,rows,grp:grpOf(age)}}
+
+// Age on a date without a birth date (console pages, Dec 2 2026): ages come on a half-monthly grid plus every qualifying
+// meet's first day (D.ageGrid / s.ag); the latest grid date on or before the date is used. null when not on the grid.
+function ageAt(s,iso){if(!s.ag||!D.ageGrid)return null;let i=-1;for(let j=0;j<D.ageGrid.length;j++){if(D.ageGrid[j]<=iso)i=j;else break}return i<0?null:s.ag[i]}
+
+function dropTxt(gapcs,bestcs){if(gapcs==null)return'';return st.drop==='s'?'−'+(gapcs/100).toFixed(2)+'s':'−'+(gapcs/bestcs*100).toFixed(1)+'%'}
+function chip(r,lite){const n=r.n.length>12?r.n.slice(0,11)+'…':r.n;return `<span class="chip c-${r.k}${lite?' lite':''}" title="${r.n} ${fmt(r.cs)}">${n}</span>`}
+function recCell(rec,label,best){if(!rec)return'';const d=best-rec[0];const nb=d<=0;return `<div class="gap ${nb?'neg':''}"><span class="dim">${label}</span> <span class="num">${fmt(rec[0])}</span> ${nb?'<b>★ faster</b>':'<span class="dim">+'+(d/100).toFixed(2)+'</span>'}<span class="dim"> ${rec[1]?NSEAKit.name(String(rec[1]).split(/&/)[0].trim()).slice(0,24):''} ’${String(rec[2]).slice(2)}</span></div>`}
+function chart(s,r){
+ const W=520,H=200,P={l:46,r:12,t:10,b:24};const pts=r.sw.map(x=>[new Date(x[2]+'T12:00:00').getTime(),x[3]]);
+ const cand=[];if(r.topAny)cand.push([r.topAny.cs,r.topAny.k,r.topAny.n]);if(r.next)cand.push([r.next.cs,r.next.k,r.next.n]);
+ let ys=pts.map(p=>p[1]);const mn0=Math.min(...ys),mx0=Math.max(...ys);
+ const lo0=Math.min(mn0,r.next?r.next.cs:mn0);
+ const lines=cand.slice();if(r.nrec&&r.nrec[0]>lo0*0.93)lines.push([r.nrec[0],'rec','NSEA rec']);if(r.srec&&r.srec[0]>lo0*0.93)lines.push([r.srec[0],'rec','NC rec']);
+ let lo=Math.min(lo0,...lines.map(l=>l[0])),hi=mx0;const pad=(hi-lo)*.08||50;lo-=pad;hi+=pad;
+ let t0=Math.min(...pts.map(p=>p[0])),t1=Math.max(...pts.map(p=>p[0]));if(t1===t0){t0-=864e5*30;t1+=864e5*30}
+ const X=t=>P.l+(t-t0)/(t1-t0)*(W-P.l-P.r),Y=v=>P.t+(v-lo)/(hi-lo)*(H-P.t-P.b);
+ let g='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef2f2"/><text x="${P.l-4}" y="${Y(v)+3}" font-size="9" text-anchor="end" fill="#676d70">${fmt(Math.round(v))}</text>`}
+ const col={violet:'#7C3AED',sky:'#0EA5E9',cyan:'#0891B2',brown:'#B45309',teal:'#008675',coral:'#ee492f',ink:'#1B2325',rec:'#A16207'};
+ for(const l of lines){if(l[0]<lo||l[0]>hi)continue;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(l[0])}" y2="${Y(l[0])}" stroke="${col[l[1]]}" stroke-dasharray="4 3" opacity=".7"/><text x="${W-P.r-2}" y="${Y(l[0])-2}" font-size="9" text-anchor="end" fill="${col[l[1]]}">${l[2]}</text>`}
+ const yrs=new Set();for(const p of pts)yrs.add(new Date(p[0]).getFullYear());
+ [...yrs].forEach(y=>{const x=X(new Date(y+'-06-01').getTime());if(x>P.l&&x<W-P.r)g+=`<text x="${x}" y="${H-8}" font-size="9" text-anchor="middle" fill="#676d70">${y}</text>`});
+ g+=`<polyline fill="none" stroke="#008675" stroke-width="1.6" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+ pts.forEach(p=>{g+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${p[1]===mn0?4:2.5}" fill="${p[1]===mn0?'#ee492f':'#008675'}"/>`});
+ return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`}
+function laps(x){if(!x[7])return null;const d=+x[0].split(' ')[0],u=d===50?25:50,c=[0,...x[7],x[3]],o=[];for(let i=1;i<c.length;i++)o.push(c[i]-c[i-1]);return {u,o}}
+function fl(cs){return (cs/100).toFixed(2)}
+function splitHtml(r){
+ const top=r.sw.slice().sort((a,b)=>a[3]-b[3]).slice(0,6).map(x=>({x,l:laps(x)})).filter(a=>a.l);
+ if(!top.length)return '<div class="dim" style="margin-top:8px">No lap splits recorded for these swims.</div>';
+ const n=top[0].l.o.length,all=r.sw.map(laps).filter(l=>l&&l.o.length===n);
+ const bestLap=[...Array(n)].map((_,i)=>Math.min(...all.map(l=>l.o[i])));
+ const hd='<tr><th>Swim</th>'+bestLap.map((_,i)=>`<th>${(i+1)*top[0].l.u}</th>`).join('')+'<th>Final</th><th>Pace</th></tr>';
+ const rows=top.filter(a=>a.l.o.length===n).map(a=>{const o=a.l.o,h=Math.floor(n/2),f=o.slice(0,h).reduce((s,v)=>s+v,0),b=o.slice(n-h).reduce((s,v)=>s+v,0);
+  const diff=n>=2?b-f:0;const nsplit=n>=2?(diff<0?'<span class="best">neg '+fl(-diff)+'</span>':'+'+fl(diff)+' back half'):'';
+  return `<tr><td>${dfmt(a.x[2]).replace(/, \d{4}/,m=>m)}</td>${o.map((v,i)=>`<td class="${v===bestLap[i]?'best':''}">${fl(v)}</td>`).join('')}<td><b>${fmt(a.x[3])}</b></td><td class="dim">${nsplit}</td></tr>`}).join('');
+ return `<div class="sph">Lap splits (each ${top[0].l.u}, labeled by where the lap ends) — teal = best lap across all ${all.length} swims with splits</div><table class="spl"><thead>${hd}</thead><tbody>${rows}<tr><td class="dim">Best laps</td>${bestLap.map(v=>`<td class="dim">${fl(v)}</td>`).join('')}<td></td><td></td></tr></tbody></table>`}
+function detail(s,r){
+ const top=r.sw.slice().sort((a,b)=>a[3]-b[3]).slice(0,8);
+ const trs=top.map(x=>`<tr><td class="num">${fmt(x[3])}</td><td>${dfmt(x[2])}</td><td class="dim">${D.meets[x[4]]||''}${x[6]?' (relay lead-off)':''}</td></tr>`).join('');
+ return `<tr class="det"><td colspan="6"><div class="cols">${chart(s,r)}<div><b>${r.ev} — top swims</b><table><tbody>${trs}</tbody></table><div class="dim">${r.n} swim${r.n>1?'s':''} in view</div></div></div>${splitHtml(r)}${compareHtml(s,r)}</td></tr>`}
+const FSTK={1:'Free',2:'Back',3:'Breast',4:'Fly'};
+function fadeHtml(s){
+ const sn=$('seas').value, fd=s.fd||{}, rows=((sn==='all'?fd.w:(fd.s||{})[sn])||[]).filter(r=>r.course===st.course);
+ const R=sn==='all'?D.fadeRef.w:(D.fadeRef.s[sn]||{}), win=sn==='all'?`last 12 months (${dfmt(D.fadeRef.window[0])} – ${dfmt(D.fadeRef.window[1])})`:`${seasLbl(+sn)} season`;
+ if(!rows.length)return `<h3>How speed holds up</h3><div class="dim">Needs a 50 and a 200 (or a ${st.course==='Y'?'500':'400'} free) in the same stroke in the ${win}.</div>`;
+ const tr=rows.map(r=>{
+  const ref=R[`${r.course}-${r.stroke}-${s.sx}`]||R[`${r.course}-${r.stroke}-all`];
+  const rd=!ref?'<span class="dim">no team range</span>':r.fade<ref.p25?'<span class="rd good">Holds speed well</span>':r.fade>ref.p75?'<span class="rd hi">Fades more than most</span>':'<span class="rd">About the team middle</span>';
+  const ys=Object.entries(fd.s||{}).map(([y,v])=>[+y,v.find(x=>x.course===r.course&&x.stroke===r.stroke)]).filter(x=>x[1]).slice(-5);
+  const trend=ys.length>1?ys.map(([y,x])=>`${seasLbl(y).slice(2)} ${x.fade.toFixed(1)}`).join(' · '):'';
+  const bh=v=>v==null?'<span class="dim">—</span>':`+${v.toFixed(1)}%`;
+  const note=[r.flag,r.thin&&r.thin.length?`one swim at ${r.thin.join(', ')}`:''].filter(Boolean).join('; ');
+  return `<tr><td><b>${FSTK[r.stroke]}</b><div class="dim">${r.d.join(' / ')}</div></td><td class="num"><b>${r.fade.toFixed(1)}%</b></td><td class="num">${ref?`${ref.p25.toFixed(1)}–${ref.p75.toFixed(1)}% <span class="dim">(${ref.n})</span>`:'—'}</td><td>${rd}${note?`<div class="dim">${note}</div>`:''}</td><td class="num">${bh(r.back100)}</td><td class="num">${bh(r.back200)}</td><td class="dim">${r.whatif?`200 −${r.whatif.g200.toFixed(2)} s → 100 −${r.whatif.g100.toFixed(2)} s`:'—'}</td><td class="trend">${trend}</td></tr>`}).join('');
+ return `<h3>How speed holds up · ${win}</h3><table class="fade"><thead><tr><th>Stroke</th><th>Fade per doubling</th><th>Team middle half</th><th>Reads as</th><th>Back half, best 100</th><th>Back half, best 200</th><th>If the 200 were 1% faster</th><th>By season</th></tr></thead><tbody>${tr}</tbody></table>
+ <div class="dim" style="margin-top:4px">Fade per doubling = speed lost each time race distance doubles, from the best 50, 100 and 200 in this window (lower = holds speed better). Final times, dive included, so it is a same-scale trend number: compare a swimmer with their own past seasons and with teammates in the same stroke. Backstroke reads low (in-water start). Back half = second half of the race vs the first half (the first half includes the dive). The 1% line holds the 50 and gives the 100 about half the 200's gain.</div>`}
+/* ---- Split comparison: 2-3 swims of one event, with the championship pacing guide (Nov 27 2026) ---- */
+const SNUM={FR:1,BK:2,BR:3,FL:4,IM:5};
+const SERN={ALL:'All championships',NC_SC_AG:'NC Age Group (SC)',NC_LC_AG:'NC Age Group (LC)',NC_SC_SR:'NC Senior (SC)',NC_LC_SR:'NC Senior (LC)',ESSZ_SC_AG:'ESSZ Age Group Sectionals',ESSZ_SC_SR:'ESSZ Senior Sectionals (SC)',ESSZ_LC_SR:'ESSZ Senior Sectionals (LC)',SOUTHERN_ZONE_AG:'Southern Zone Age Group',SOUTHERN_ZONE_SR:'Southern Zone Senior',FUTURES:'Futures',WINTER_JRS:'Winter Juniors',JUNIOR_NATS:'Junior Nationals',US_OPEN:'U.S. Open',US_NATIONALS:'Nationals',WINTER_NATS:'Winter Nationals',YMCA_NATS:'YMCA Nationals'};
+const GRPN={champ:'Champion',top3:'Top 3',top8:'Top 8',top16:'Top 16',all:'Everyone'};
+const AGEO=['10&U','11-12','13-14','11-14','15-16','17-18','15-18','19&O','Open'];
+const CMPC=['#008675','#ee492f','#7C3AED'];
+st.cmp={key:null,picks:[]};st.cmpMode='s';st.gd={ser:'ALL',grp:'champ',rnd:'F',age:''};
+function ageBucket(a){return a<=10?'10&U':a<=12?'11-12':a<=14?'13-14':a<=16?'15-16':a<=18?'17-18':'19&O'}
+function guideFor(s,r,picks){
+ const G=D.guide&&D.guide.prof;const [d,sk]=r.ev.split(' ');if(!G||+d<100)return null;
+ const base=`|${st.course}|${d}|${SNUM[sk]}|${s.sx}|`;
+ const keys=Object.keys(G).filter(k=>k.includes(base));if(!keys.length)return null;
+ const sers=[...new Set(keys.map(k=>k.split('|')[0]))].sort((a,b)=>a==='ALL'?-1:b==='ALL'?1:(SERN[a]||a).localeCompare(SERN[b]||b));
+ const ser=sers.includes(st.gd.ser)?st.gd.ser:sers[0];
+ const ages=AGEO.filter(a=>keys.some(k=>k.startsWith(ser+base+a+'|')));
+ const auto=ageBucket(Math.max(...picks.map(x=>x[5]||0)));
+ let age=st.gd.age&&ages.includes(st.gd.age)?st.gd.age:ages.includes(auto)?auto:(auto==='15-16'||auto==='17-18'||auto==='19&O')&&ages.includes('Open')?'Open':ages[ages.length-1];
+ const rnds=['F','P'].filter(x=>G[ser+base+age+'|'+x]);const rnd=rnds.includes(st.gd.rnd)?st.gd.rnd:rnds[0];
+ const P=G[ser+base+age+'|'+rnd];if(!P)return null;
+ const grps=Object.keys(GRPN).filter(g=>P.g[g]);const grp=grps.includes(st.gd.grp)?st.gd.grp:grps[0];
+ return {sers,ser,ages,age,auto,rnds,rnd,grps,grp,y:P.y,n:P.g[grp][0],pct:P.g[grp][1]}}
+function cmpChart(sel,g,mode){
+ const n=sel[0].l.o.length,u=sel[0].l.u,W=560,H=220,P={l:48,r:14,t:12,b:26};
+ const val=(o,fin)=>o.map(v=>mode==='p'?v/fin*100:v/100);
+ const series=sel.map((a,i)=>({c:CMPC[i],v:val(a.l.o,a.x[3]),dash:''}));
+ if(g&&g.pct.length===n){const ref=Math.min(...sel.map(a=>a.x[3]));series.push({c:'#1B2325',v:mode==='p'?g.pct:g.pct.map(p=>p*ref/10000),dash:'5 4'})}
+ const all=series.flatMap(x=>x.v);let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.1||.5;lo-=pad;hi+=pad;
+ const X=i=>P.l+(n===1?.5:i/(n-1))*(W-P.l-P.r),Y=v=>P.t+(v-lo)/(hi-lo)*(H-P.t-P.b);
+ let s='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef2f2"/><text x="${P.l-4}" y="${Y(v)+3}" font-size="9" text-anchor="end" fill="#676d70">${mode==='p'?v.toFixed(1)+'%':v.toFixed(2)}</text>`}
+ const step=Math.ceil(n/14);for(let i=0;i<n;i+=step)s+=`<text x="${X(i)}" y="${H-8}" font-size="9" text-anchor="middle" fill="#676d70">${(i+1)*u}</text>`;
+ for(const se of series){s+=`<polyline fill="none" stroke="${se.c}" stroke-width="2" ${se.dash?`stroke-dasharray="${se.dash}"`:''} points="${se.v.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>`;if(!se.dash)se.v.forEach((v,i)=>{s+=`<circle cx="${X(i)}" cy="${Y(v)}" r="2.8" fill="${se.c}"/>`})}
+ s+=`<text x="${P.l+2}" y="${P.t+8}" font-size="9" fill="#676d70">${mode==='p'?'share of race (higher on the chart = faster)':'split seconds (higher on the chart = faster)'}</text>`;
+ return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%">${s}</svg>`}
+function compareHtml(s,r){
+ const withSp=r.sw.filter(x=>x[7]);if(!withSp.length)return '';
+ const key=s.id+'|'+st.course+'|'+r.ev+'|'+$('seas').value;
+ const idx=x=>s.sw.indexOf(x);
+ if(st.cmp.key!==key){st.gd.age='';const best=withSp.reduce((a,b)=>b[3]<a[3]?b:a),others=withSp.filter(x=>x!==best),last=others[others.length-1];st.cmp={key,picks:[idx(best)].concat(last?[idx(last)]:[])}}
+ st.cmp.picks=st.cmp.picks.filter(i=>s.sw[i]&&withSp.includes(s.sw[i]));
+ const sel=st.cmp.picks.map(i=>s.sw[i]).sort((a,b)=>a[2].localeCompare(b[2])).map(x=>({x,l:laps(x)}));
+ const bestT=Math.min(...withSp.map(x=>x[3]));
+ const list=withSp.slice().reverse().map(x=>{const i=idx(x),on=st.cmp.picks.includes(i),k=sel.findIndex(a=>a.x===x);
+  return `<label class="cpick"><input type="checkbox" data-cmp="${i}" ${on?'checked':''} ${!on&&st.cmp.picks.length>=3?'disabled':''}>${k>=0?`<i style="background:${CMPC[k]}"></i>`:'<i></i>'}<span class="num">${fmt(x[3])}</span>${x[3]===bestT?' ★':''} <span class="dim">${dfmt(x[2])} · ${(D.meets[x[4]]||'').slice(0,30)}${x[8]==='P'?' · prelim':''}${x[6]?' · lead-off':''}</span></label>`}).join('');
+ const pickBox=`<div class="cplist">${list}</div><div class="dim">Tick up to 3 swims (${withSp.length} with splits in this view).</div>`;
+ if(!sel.length)return `<div class="sph">Compare splits</div>${pickBox}`;
+ const g=guideFor(s,r,sel.map(a=>a.x)),mode=st.cmpMode,n=sel[0].l.o.length,u=sel[0].l.u;
+ const gOpt=g?`<label>Guide<select data-gd="ser"><option value="">None</option>${g.sers.map(x=>`<option value="${x}" ${st.gd.ser!==''&&x===g.ser?'selected':''}>${SERN[x]||x}</option>`).join('')}</select></label>`+(st.gd.ser!==''?`<label>Age<select data-gd="age">${g.ages.map(a=>`<option ${a===g.age?'selected':''}>${a}</option>`).join('')}</select></label><label>Place<select data-gd="grp">${g.grps.map(x=>`<option value="${x}" ${x===g.grp?'selected':''}>${GRPN[x]}</option>`).join('')}</select></label><label>Round<select data-gd="rnd">${g.rnds.map(x=>`<option value="${x}" ${x===g.rnd?'selected':''}>${x==='F'?'Finals':'Prelims'}</option>`).join('')}</select></label>`:''):`<span class="dim">${+r.ev.split(' ')[0]<100?'No championship guide for 50s.':'No championship guide for this event.'}</span>`;
+ const gg=g&&st.gd.ser!==''?g:null;
+ const seg=`<span class="seg"><button data-cmpmode="s" class="${mode==='s'?'on':''}">Seconds</button><button data-cmpmode="p" class="${mode==='p'?'on':''}">% of race</button></span>`;
+ const cell=(v,fin)=>mode==='p'?(v/fin*100).toFixed(1):fl(v);
+ const half=o=>{const h=Math.floor(o.length/2);return [o.slice(0,h).reduce((a,b)=>a+b,0),o.slice(o.length-h).reduce((a,b)=>a+b,0)]};
+ const hd=`<tr><th>Swim</th>${sel[0].l.o.map((_,i)=>`<th>${(i+1)*u}</th>`).join('')}<th>Final</th><th>Back − front half</th></tr>`;
+ let rows=sel.map((a,k)=>{const [f,b]=half(a.l.o);return `<tr><td><i class="sw" style="background:${CMPC[k]}"></i>${dfmt(a.x[2])}${a.x[8]==='P'?' <span class="dim">prelim</span>':''}</td>${a.l.o.map(v=>`<td>${cell(v,a.x[3])}</td>`).join('')}<td><b>${fmt(a.x[3])}</b></td><td>${n>=2?(b-f<0?'<span class="best">−'+fl(f-b)+'</span>':'+'+fl(b-f)):''}</td></tr>`}).join('');
+ if(sel.length>1){const A=sel[0],Z=sel[sel.length-1];const dd=Z.l.o.map((v,i)=>v-A.l.o[i]);const tot=Z.x[3]-A.x[3];
+  rows+=`<tr class="dl"><td>Change, first → last</td>${dd.map(v=>`<td class="${v<0?'best':v>0?'slow':''}">${v>0?'+':v<0?'−':''}${fl(Math.abs(v))}</td>`).join('')}<td class="${tot<0?'best':'slow'}">${tot>0?'+':'−'}${fl(Math.abs(tot))}</td><td></td></tr>`}
+ let gnote='';
+ if(gg&&gg.pct.length===n){const ref=sel.reduce((a,b)=>b.x[3]<a.x[3]?b:a);const gs=gg.pct.map(p=>p*ref.x[3]/100);
+  rows+=`<tr class="gd"><td>Guide paced at ${fmt(ref.x[3])}</td>${gs.map((v,i)=>`<td>${mode==='p'?gg.pct[i].toFixed(1):fl(v)}</td>`).join('')}<td>${fmt(ref.x[3])}</td><td>${(()=>{const [f,b]=half(gs);return (b-f<0?'−':'+')+fl(Math.abs(b-f))})()}</td></tr>`;
+  rows+=sel.map((a,k)=>{const dv=a.l.o.map((v,i)=>v-gg.pct[i]*a.x[3]/100);return `<tr class="dl"><td><i class="sw" style="background:${CMPC[k]}"></i>vs guide pacing</td>${dv.map(v=>`<td class="${v<-5?'best':v>5?'slow':''}">${v>0?'+':v<0?'−':''}${fl(Math.abs(v))}</td>`).join('')}<td></td><td></td></tr>`}).join('');
+  gnote=`Guide: ${SERN[gg.ser]||gg.ser}, ${gg.age}, ${GRPN[gg.grp].toLowerCase()} ${gg.rnd==='F'?'finals':'prelims'} (${gg.n} swims, ${gg.y}), each 50 as a share of the final time${gg.age!==gg.auto?` · swimmer's age group (${gg.auto}) has no guide here, nearest shown`:''}. In Seconds view the dashed line is the guide paced at the fastest swim ticked. “vs guide pacing” puts each swim's own final time on the guide's shape: − = that 50 was quicker than the guide's share (teal), + = slower (coral), so it shows pacing, not speed.`}
+ else if(g&&gg&&gg.pct.length!==n)gnote='The guide uses 50 splits; this event\u2019s splits do not line up with it.';
+ const tbl=`<table class="spl cmpt"><thead>${hd}</thead><tbody>${rows}</tbody></table>`;
+ const key2=`<div class="lgd">${sel.map((a,k)=>`<span><i class="sw" style="background:${CMPC[k]}"></i>${fmt(a.x[3])} · ${dfmt(a.x[2])}</span>`).join('')}${gg&&gg.pct.length===n?`<span><i class="sw gdk"></i>Guide · ${GRPN[gg.grp]}</span>`:''}</div>`;
+ return `<div class="cmp"><div class="sph">Compare splits — ${r.ev.replace(/ (\w+)$/,(m,a)=>' '+EVN[a])} (${st.course==='Y'?'SCY':'LCM'})</div><div class="cols"><div style="min-width:280px;flex:1">${pickBox}</div><div><div class="gctl">${seg}${gOpt}</div>${cmpChart(sel,gg&&gg.pct.length===n?gg:null,mode)}${key2}</div></div>${tbl}<div class="dim" style="margin-top:4px">Splits are each ${u}, labeled by where the lap ends; the first includes the start. ${gnote}</div></div>`}
+
+/* ---- Speed drop-off over any events and any dates (Nov 27 2026) ---- */
+const FXS=[['FR','Free'],['BK','Back'],['BR','Breast'],['FL','Fly'],['IM','IM']];
+st.fx={stk:null,win:'12',from:'',to:'',on:{},touched:0,sid:null};
+function fxWindow(){const w=st.fx.win;if(w==='12')return [D.fadeRef.window[0],D.fadeRef.window[1]];if(w==='all')return ['0000','9999'];if(w==='custom')return [st.fx.from||'0000',st.fx.to||'9999'];const y=+w;return [`${y}-09-01`,`${y+1}-08-31`]}
+function fxBests(s,stk,win){const out={};for(const x of s.sw){const [d,k]=x[0].split(' ');if(k!==stk||x[1]!==st.course||x[6])continue;if(x[2]<win[0]||x[2]>win[1])continue;if(!out[d]||x[3]<out[d][3])out[d]=x}return out}
+function fxFit(pts){const xs=pts.map(p=>Math.log(p[0])),ys=pts.map(p=>Math.log(p[1]/100));const mx=xs.reduce((a,b)=>a+b)/xs.length,my=ys.reduce((a,b)=>a+b)/ys.length;let nu=0,de=0;xs.forEach((x,i)=>{nu+=(x-mx)*(ys[i]-my);de+=(x-mx)**2});const b=nu/de;return {a:Math.exp(my-b*mx),b}}
+const fxFade=b=>(1-Math.pow(2,1-b))*100;
+function fxChart(pts,f,unit){
+ const W=440,H=190,P={l:44,r:12,t:12,b:26};const v=pts.map(p=>p[0]/(p[1]/100));const d0=Math.min(...pts.map(p=>p[0]))/1.3,d1=Math.max(...pts.map(p=>p[0]))*1.3;
+ const curve=[];for(let i=0;i<=40;i++){const d=d0*Math.pow(d1/d0,i/40);curve.push([d,d/(f.a*Math.pow(d,f.b))])}
+ const all=v.concat(curve.map(c=>c[1]));let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.1||.05;lo-=pad;hi+=pad;
+ const X=d=>P.l+Math.log(d/d0)/Math.log(d1/d0)*(W-P.l-P.r),Y=s=>P.t+(hi-s)/(hi-lo)*(H-P.t-P.b);
+ let g='';for(let i=0;i<=4;i++){const s=lo+(hi-lo)*i/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(s)}" y2="${Y(s)}" stroke="#eef2f2"/><text x="${P.l-4}" y="${Y(s)+3}" font-size="9" text-anchor="end" fill="#676d70">${s.toFixed(2)}</text>`}
+ pts.forEach(p=>{g+=`<text x="${X(p[0])}" y="${H-8}" font-size="9" text-anchor="middle" fill="#676d70">${p[0]}</text>`});
+ g+=`<polyline fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-dasharray="4 3" points="${curve.map(c=>X(c[0])+','+Y(c[1])).join(' ')}"/>`;
+ pts.forEach((p,i)=>{g+=`<circle cx="${X(p[0])}" cy="${Y(v[i])}" r="4" fill="#008675"/>`});
+ g+=`<text x="${P.l+2}" y="${P.t+8}" font-size="9" fill="#676d70">average speed, ${unit}/s (higher = faster) · dashed = fitted curve</text>`;
+ return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%">${g}</svg>`}
+function fxHtml(s){
+ if(st.fx.sid!==s.id){st.fx.sid=s.id;st.fx.stk=null;st.fx.on={};st.fx.touched=0}
+ let win=fxWindow();
+ const has=stk=>Object.keys(fxBests(s,stk,win)).length;
+ if(!st.fx.stk){st.fx.stk=(FXS.find(([k])=>has(k)>=2)||FXS.find(([k])=>has(k))||FXS[0])[0];if(st.fx.win==='12'&&has(st.fx.stk)<2&&!st.fx.touched){st.fx.win='all';win=fxWindow();st.fx.stk=(FXS.find(([k])=>has(k)>=2)||[st.fx.stk])[0]}}
+ const stk=st.fx.stk,B=fxBests(s,stk,win);
+ const dists=EVO.filter(e=>e.endsWith(' '+stk)).map(e=>e.split(' ')[0]).filter(d=>s.sw.some(x=>x[0]===d+' '+stk&&x[1]===st.course&&!x[6]));
+ const STDS=stk==='IM'?['100','200','400']:['50','100','200'];if(!st.fx.on[stk]){const av=dists.filter(d=>B[d]),sd=STDS.filter(d=>B[d]);st.fx.on[stk]=new Set(B[STDS[0]]&&B[STDS[2]]?sd:av)}const on=st.fx.on[stk];
+ const seasons=[...new Set(s.sw.filter(x=>x[1]===st.course).map(x=>seasonOf(x[2])))].sort().reverse();
+ const ctl=`<div class="fxctl noprint"><label>Stroke<select data-fx="stk">${FXS.map(([k,n])=>`<option value="${k}" ${k===stk?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>Swims from<select data-fx="win"><option value="12" ${st.fx.win==='12'?'selected':''}>Last 12 months</option><option value="all" ${st.fx.win==='all'?'selected':''}>All time</option>${seasons.map(y=>`<option value="${y}" ${st.fx.win===String(y)?'selected':''}>${seasLbl(y)} season</option>`).join('')}<option value="custom" ${st.fx.win==='custom'?'selected':''}>Pick dates…</option></select></label>
+ ${st.fx.win==='custom'?`<label>From<input type="date" data-fx="from" value="${st.fx.from}"></label><label>To<input type="date" data-fx="to" value="${st.fx.to}"></label>`:''}
+ <div class="fxev">${dists.length?dists.map(d=>{const x=B[d];return `<label class="chk2"><input type="checkbox" data-fx="ev" value="${d}" ${x&&on.has(d)?'checked':''} ${x?'':'disabled'}><b>${d}</b> ${x?`<span class="num">${fmt(x[3])}</span> <span class="dim">${dfmt(x[2])}</span>`:'<span class="dim">none in these dates</span>'}</label>`}).join(''):'<span class="dim">No '+FXS.find(f=>f[0]===stk)[1].toLowerCase()+' swims in this course.</span>'}</div></div>`;
+ const use=dists.filter(d=>B[d]&&on.has(d)).map(Number).sort((a,b)=>a-b);
+ const unit=st.course==='Y'?'yd':'m';
+ let res='';
+ if(use.length<2)res=`<div class="dim" style="margin:6px 0">Tick at least two distances with a swim in these dates${dists.length>=2&&st.fx.win!=='all'?' (or choose All time)':''}.</div>`;
+ else{
+  const pts=use.map(d=>[d,B[d][3]]),f=fxFit(pts),fade=fxFade(f.b),v0=pts[0][0]/pts[0][1];
+  const rows=pts.map((p,i)=>{const x=B[p[0]],pace=p[1]/p[0]*100,v=p[0]/p[1];let step='';
+   if(i){const q=pts[i-1],bb=Math.log(p[1]/q[1])/Math.log(p[0]/q[0]);step=`<span class="num">${fxFade(bb).toFixed(1)}%</span> <span class="dim">per doubling from the ${q[0]}</span>`}
+   const pr=f.a*Math.pow(p[0],f.b)*100;
+   return `<tr><td><b>${p[0]} ${EVN[stk]}</b></td><td class="num"><b>${fmt(p[1])}</b></td><td class="dim">${dfmt(x[2])} · ${(D.meets[x[4]]||'').slice(0,28)}</td><td class="num">${fmt(Math.round(pace))}</td><td class="num">${i?((1-v/v0)>=0?'−':'+')+Math.abs((1-v/v0)*100).toFixed(1)+'%':'—'}</td><td>${step||'<span class="dim">—</span>'}</td><td class="num dim">${Math.abs(p[1]-pr)<0.5?'0.00':(p[1]-pr>0?'+':'−')+fl(Math.abs(p[1]-pr))}</td></tr>`}).join('');
+  const std=use.join('/')==='50/100/200'&&stk!=='IM'&&(st.fx.win==='12'||/^\d+$/.test(st.fx.win));
+  let ref='';if(std){const R=st.fx.win==='12'?D.fadeRef.w:(D.fadeRef.s[st.fx.win]||{}),rf=R[`${st.course}-${SNUM[stk]}-${s.sx}`]||R[`${st.course}-${SNUM[stk]}-all`];
+   if(rf)ref=` · team middle half ${rf.p25.toFixed(1)}–${rf.p75.toFixed(1)}% (${rf.n}) → ${fade<rf.p25?'<b class="good">holds speed well</b>':fade>rf.p75?'<b class="hi">fades more than most</b>':'<b>about the team middle</b>'}`}
+  else ref=' <span class="dim">· team ranges only exist for the standard 50/100/200 set in a 12-month window or a season</span>';
+  const spanDays=(new Date(Math.max(...use.map(d=>+new Date(B[d][2]))))-new Date(Math.min(...use.map(d=>+new Date(B[d][2])))))/864e5;
+  const warn=spanDays>540?`<div class="dim" style="color:#B45309">These swims are ${(spanDays/365).toFixed(1)} years apart, so the fade mixes fitness from different times. Narrow the dates for a cleaner read.</div>`:'';
+  const ends=st.course==='Y'?(stk==='FR'?[50,100,200,500,1000,1650]:stk==='IM'?[100,200,400]:[50,100,200]):(stk==='FR'?[50,100,200,400,800,1500]:stk==='IM'?[200,400]:[50,100,200]);
+  const pred=ends.filter(d=>!use.includes(d)&&d>=use[0]/2.01&&d<=use[use.length-1]*2.01).map(d=>`${d} ${fmt(Math.round(f.a*Math.pow(d,f.b)*100))}`).join(' · ');
+  res=`<div class="fxsum"><span class="big">${fade.toFixed(1)}%</span> speed lost per doubling of distance, ${use.join(' / ')} ${stk==='IM'?'IM':EVN[stk].toLowerCase()}${ref}</div>${fade<0?'<div class="dim" style="color:#B45309">Negative = faster at the longer distance than the shorter one, which usually means the swims come from different times (or a short race that went badly).</div>':''}${warn}
+  <div class="cols" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><table class="fade" style="width:auto;flex:1"><thead><tr><th>Event</th><th>Best</th><th>When</th><th>Pace /100</th><th>Speed vs ${pts[0][0]}</th><th>Drop-off step</th><th>vs curve</th></tr></thead><tbody>${rows}</tbody></table>${fxChart(pts,f,unit)}</div>
+  ${pred?`<div class="dim">Curve estimate for distances not ticked: ${pred} (rough; less reliable further from the swum distances).</div>`:''}`}
+ return `<div class="fxbox ${st.fx.touched?'':'noprint'}"><h3>Speed drop-off · choose events and dates</h3>${ctl}${res}<div class="dim" style="margin-top:4px">Uses the best time at each ticked distance in the chosen dates (individual swims; relay lead-offs left out, same as the table above). Fade per doubling = the same power-law number as above, fitted to whatever distances you tick, so 100/200/500, 200/400 IM or 500/1000/1650 all work. “Drop-off step” is the same number for just that step, which shows where the speed goes. “vs curve” = how far each swim sits off the fitted curve (− = faster than the curve).</div></div>`}
+function sheet(s){
+ const B=build(s);let rows=B.rows;
+ const so=$('sort').value;
+ if(so==='close')rows=rows.slice().sort((a,b)=>(a.gap==null)-(b.gap==null)||(a.gap/a.best[3])-(b.gap/b.best[3]));
+ if(so==='lvl')rows=rows.slice().sort((a,b)=>(a.topAny?a.topAny.cs:9e9)-(b.topAny?b.topAny.cs:9e9)).reverse();
+ const cnt={};if(st.course==='Y')for(const r of rows)if(r.topMot)cnt[r.topMot.n]=(cnt[r.topMot.n]||0)+1;
+ const cards=MOT.slice().reverse().map(n=>cnt[n]?`<div class="card"><b>${cnt[n]}</b><span>${n} events</span></div>`:'').join('');
+ const rc=rows.filter(r=>r.nrec&&r.best[3]<=r.nrec[0]).length;
+ const close=rows.filter(r=>r.gap!=null).sort((a,b)=>a.gap/a.best[3]-b.gap/b.best[3]).slice(0,3).map(r=>`<div><b>${r.ev}</b> ${fmt(r.best[3])} → ${chip(r.next)}${fmt(r.next.cs)} <span class="dim">(${dropTxt(r.gap,r.best[3])})</span></div>`).join('');
+ const tg=s.tg.filter(t=>t!=='active').map(t=>`<span class="tag">${t.replace(/_/g,' ')}</span>`).join('');
+ const body=rows.map(r=>{
+  const old=(today-new Date(r.last[2]+'T12:00:00'))/864e5>365;
+  const lvl=(r.topAny?chip(r.topAny):'')+(r.met.length>1?r.met.filter(x=>x!==r.topAny).sort((a,b)=>a.cs-b.cs).slice(0,5).map(x=>chip(x,1)).join(''):'')||'<span class="dim">—</span>';
+  const nx=r.next?`<div style="display:flex;gap:8px;align-items:center"><div class="bar ${r.frac>.8?'hot':''}" style="flex:1"><i style="width:${(r.frac*100).toFixed(0)}%"></i></div></div><div class="dim">${chip(r.next)}<span class="num">${fmt(r.next.cs)}</span> · ${dropTxt(r.gap,r.best[3])}</div>`:(st.course==='Y'&&r.all.length?'<span class="dim">Top cut met</span>':'');
+  const rec=recCell(r.nrec,'NSEA',r.best[3])+recCell(r.srec,'NC',r.best[3]);
+  return `<tr class="ev" data-ev="${r.ev}"><td><b>${r.ev.replace(/ (\w+)$/,(m,a)=>' '+EVN[a])}</b></td><td><div class="t">${fmt(r.best[3])}</div><div class="dim">${dfmt(r.best[2])} · ${(D.meets[r.best[4]]||'').slice(0,34)}</div></td><td>${lvl}</td><td style="min-width:160px">${nx}</td><td>${rec}</td><td class="${old?'old':''} dim">${dfmt(r.last[2])}<br>${r.n} swim${r.n>1?'s':''}</td></tr>`+(st.open===s.id+r.ev?detail(s,r):'')}).join('');
+ const sn=$('seas').value;
+ return `<section class="sheet" data-sid="${s.id}"><div class="hd"><div><h2>${NSEAKit.name(s)}</h2><div class="meta">${s.sx==='F'?'Girls':'Boys'} · Age ${B.age}${$('ageb').value==='1'?' (next age up)':''} · ${B.grp} · ${s.pg?'Group '+s.pg+' · ':''}NSEA since ${s.jn?dfmt(s.jn.slice(0,10)):'—'}</div><div>${tg}</div></div><img class="logo" src="${D.logo}"></div>
+ <div class="sum">${cards}${rc?`<div class="card"><b>${rc}</b><span>NSEA records</span></div>`:''}<div class="card"><b>${rows.length}</b><span>events swum</span></div>${close?`<div class="card close"><span>Closest to next cut</span>${close}</div>`:''}</div>
+ <h3>${st.course==='Y'?'Short Course Yards':'Long Course Meters'} · ${sn==='all'?'All-time bests':'Season '+seasLbl(+sn)+' bests'}</h3>
+ ${rows.length?`<table><thead><tr><th>Event</th><th>Best time</th><th>Standards met</th><th>Progress to next ${st.cuts?'selected ':''}cut</th><th>Records</th><th>Last swim</th></tr></thead><tbody>${body}</tbody></table>`:'<div class="empty">No swims for this view.</div>'}
+ ${fadeHtml(s)}
+ ${fxHtml(s)}
+ <div class="foot">Best times from NSEA-era results plus relay lead-offs, all clubs. ${st.course==='Y'?'Standards: NSEA motivational and championship cuts for the swimmer’s age group.':'No LCM standards are loaded; records only.'} NSEA records from the team board; NC records from SwimNC. Click an event for its progression chart, lap splits and the split comparison.</div></section>`}
+let cur=null;
+function visible(){const g=$('grp').value,ia=$('inact').checked;return D.swimmers.filter(s=>(ia||s.tg.includes('active'))&&(g==='all'||(g==='none'?!s.pg:s.pg===g))).sort((a,b)=>NSEAKit.byName(a,b))}
+function fillSw(){const v=visible(),old=$('sw').value;$('sw').innerHTML=v.map(s=>`<option value="${s.id}">${s.ln}, ${s.n}</option>`).join('');if(v.some(s=>String(s.id)===old))$('sw').value=old;else if(v.length)$('sw').value=v[0].id}
+function fillSeas(){const ss=new Set();D.swimmers.forEach(s=>s.sw.forEach(x=>ss.add(seasonOf(x[2]))));const o=['<option value="all">All-time bests</option>'];[...ss].sort().reverse().forEach(y=>o.push(`<option value="${y}">${seasLbl(y)} season</option>`));$('seas').innerHTML=o.join('')}
+function render(){const s=D.swimmers.find(x=>String(x.id)===$('sw').value);$('bulk').innerHTML='';$('main').innerHTML=s?sheet(s):'<div class="empty">No swimmers match.</div>'}
+function bulk(){const v=visible();$('main').innerHTML='';$('bulk').innerHTML=v.map(sheet).join('');setTimeout(()=>{window.print();render()},100)}
+$('main').addEventListener('click',e=>{const mb=e.target.closest('[data-cmpmode]');if(mb){st.cmpMode=mb.dataset.cmpmode;render()}});
+$('main').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.cmp!=null){const i=+t.dataset.cmp,p=st.cmp.picks;if(t.checked){if(p.length<3&&!p.includes(i))p.push(i)}else st.cmp.picks=p.filter(x=>x!==i);render();return}
+ if(t.dataset.gd){st.gd[t.dataset.gd]=t.value;if(t.dataset.gd==='ser')st.gd.age=st.gd.age;render();return}
+ const k=t.dataset.fx;if(!k)return;st.fx.touched=1;
+ if(k==='stk')st.fx.stk=t.value;else if(k==='win')st.fx.win=t.value;else if(k==='from'||k==='to')st.fx[k]=t.value;
+ else if(k==='ev'){const o=st.fx.on[st.fx.stk];t.checked?o.add(t.value):o.delete(t.value)}
+ render()});
+$('main').addEventListener('click',e=>{const tr=e.target.closest('tr.ev');if(!tr)return;const s=D.swimmers.find(x=>String(x.id)===$('sw').value);const k=s.id+tr.dataset.ev;st.open=st.open===k?null:k;render()});
+['sw','ageb','seas','sort'].forEach(i=>$(i).onchange=()=>{st.open=null;render()});
+$('grp').onchange=$('inact').onchange=()=>{fillSw();render()};
+$('dS').onclick=()=>{st.drop='s';$('dS').className='on';$('dP').className='';render()};$('dP').onclick=()=>{st.drop='p';$('dP').className='on';$('dS').className='';render()};
+$('cY').onclick=()=>{st.course='Y';$('cY').className='on';$('cL').className='';render()};$('cL').onclick=()=>{st.course='L';$('cL').className='on';$('cY').className='';render()};
+$('pr').onclick=()=>window.print();$('pg').onclick=bulk;
+const gs=[...new Set(D.swimmers.map(s=>s.pg))].sort();$('grp').innerHTML='<option value="all">All groups</option>'+gs.filter(x=>x).map(g=>`<option>${g}</option>`).join('')+(gs.includes('')?'<option value="none">No group</option>':'');
+initCuts(()=>{st.open=null;render()});fillSeas();fillSw();render();
+</script>
+<script src="/js/report-kit.js"></script>
+<script>
+// Load this page's data from the coach-only results database, then start the report.
+(function () {
+  var names = ["report_data","split_guide"];
+  function say(t) { var p = document.createElement('p'); p.setAttribute('role', 'alert'); p.style.cssText = 'margin:16px;padding:12px 14px;border:1px solid #ee492f;border-radius:8px;background:#FCE7E3;color:#1B2325;font:15px Arial,sans-serif'; p.textContent = t; document.body.insertBefore(p, document.body.firstChild); }
+  var wait = document.createElement('p'); wait.textContent = 'Loading the report data…'; wait.style.cssText = 'margin:16px;font:15px Arial,sans-serif;color:#676d70'; document.body.insertBefore(wait, document.body.firstChild);
+  Promise.all(names.map(function (n) {
+    return fetch('/api/admin/rpt/page?name=' + n, { credentials: 'same-origin' }).then(function (r) {
+      if (r.ok) return r.json();
+      return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || ('The report data could not load (HTTP ' + r.status + ').')); });
+    });
+  })).then(function (a) {
+    var D = a[0]; if (a[1]) D.guide = a[1];
+    window.__NSEA_D = D; wait.remove();
+    var s = document.createElement('script'); s.textContent = document.getElementById('rp-app').textContent; document.body.appendChild(s);
+  }).catch(function (e) { wait.remove(); say(e.message + ' Sign in to the admin console with Reports access, then reload.'); });
+})();
+</script></body></html>

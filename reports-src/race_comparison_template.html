@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Race Comparison</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.ctl label,.ctl .lbl{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl .full{flex-basis:100%}
+.ctl select,.ctl button{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl label.chk{flex-direction:row;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+#pr,#csv{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+button.sec{cursor:pointer;background:#e6f3f1!important;color:var(--tealD)!important;border:1px solid #b9dcd6!important;font-weight:600}
+.hide{display:none!important}
+.slots{display:flex;flex-wrap:wrap;gap:6px;align-items:center;text-transform:none;letter-spacing:0}
+.slot{display:flex;align-items:center;gap:4px;border:2px solid;border-radius:8px;padding:3px 5px;background:#fff}
+.slot b{color:#fff;border-radius:4px;padding:1px 7px;font-size:12px}
+.slot select{max-width:300px}
+.slot .x{border:0!important;background:none!important;cursor:pointer;color:var(--gray)!important;font-size:16px!important;padding:0 3px!important}
+.dd{position:relative}.dd>button{min-width:160px;text-align:left;background:#fff!important;color:#1B2325!important;border:1px solid #c5cfd1!important;font-weight:400!important}
+.ddp{display:none;position:absolute;top:100%;left:0;z-index:20;background:#fff;border:1px solid #c5cfd1;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:8px;width:300px;max-height:60vh;overflow:auto;text-transform:none;letter-spacing:0;font-size:13px;color:#1B2325}
+.dd.open .ddp{display:block}.ddp .q{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.ddp .q button{font-size:11px;padding:2px 7px;background:#e6f3f1;color:#006A5C;border:0;border-radius:5px;cursor:pointer}
+.ddp label{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;padding:2px 0;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:#1B2325!important}
+.sheet{max-width:1240px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+.hd{display:flex;gap:16px;align-items:flex-start;border-bottom:3px solid var(--teal);padding-bottom:10px;margin-bottom:12px}
+.hd h2{margin:0;font:600 28px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}.hd .meta{color:var(--gray);margin-top:4px}.hd .logo{margin-left:auto;height:40px}
+.races{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 2px;font-size:12.5px}
+h3{font:600 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--tealD);margin:18px 0 4px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}h3 small{font:400 11px Inter;color:var(--gray);text-transform:none;letter-spacing:0}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:bottom}
+th.r{text-align:right}td{padding:4px 6px;border-bottom:1px solid #eef2f2;vertical-align:middle}.r{text-align:right}.num{font-family:'Space Mono',monospace;font-size:12.5px}.t{font:700 13px 'Space Mono',monospace}.dim{color:var(--gray);font-size:11.5px}
+.good{color:var(--tealD);font-weight:700}.bad{color:var(--coral);font-weight:600}.empty{padding:8px 0;color:var(--gray)}
+.warn{background:#fff6e5;border:1px solid #f0c36d;border-radius:8px;padding:10px 14px;color:#6b4a00}
+.foot{margin-top:14px;font-size:10.5px;color:var(--gray);border-top:1px solid var(--line);padding-top:6px}
+.cell{white-space:nowrap}.cell .sub2{display:block;font-size:10.5px;color:var(--gray);font-weight:400}
+.ed{border:0;background:none;cursor:pointer;color:#a9b3b5;font-size:12px;padding:0 0 0 4px}.ed:hover{color:var(--teal)}
+td.pick{background:#fff8e8}
+.tg{cursor:pointer}.tg i{font-style:normal;color:var(--teal);display:inline-block;width:12px}
+tr.rowh td:first-child{font-weight:600}
+tr.det>td{background:#fafcfc;padding:10px 12px 14px;border-bottom:2px solid var(--line)}
+.detg{display:grid;grid-template-columns:minmax(320px,1fr) minmax(300px,540px);gap:18px;align-items:start}
+.splt th,.splt td{padding:3px 6px;font-size:12px}.splt tr.pr td{background:#f1f6f6}.splt tr.pr:first-of-type td{border-top:2px solid var(--line)}
+.why{margin-top:8px;font-size:13px}.why p{margin:4px 0}
+.lg{font-size:12px;margin-bottom:6px}.lg div{margin:1px 0}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.kpi b{display:block;font:700 19px 'Space Mono',monospace;color:var(--tealD)}.kpi span{font-size:11px;color:var(--gray)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;align-items:center;justify-content:center}
+.ovb{background:#fff;border-radius:10px;max-width:720px;width:94%;max-height:80vh;overflow:auto;padding:14px 18px}
+.ovb tbody tr{cursor:pointer}.ovb tbody tr:hover td{background:#e6f3f1}.ovb tr.cur td{background:#fff3d6}
+.ovb button{font:inherit;font-size:13px;padding:5px 9px;border-radius:6px}
+@media print{body{background:#fff;font-size:11px}.mast,.ctl{display:none!important}.sheet{border:0;margin:0;padding:0;max-width:none}.ed,.tg i{display:none}tr{page-break-inside:avoid}tr.det{page-break-inside:avoid}h3{page-break-after:avoid}td.pick{background:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:letter landscape;margin:.4in}}
+</style></head><body>
+<div class="mast"><img id="lg" alt="NSEA"><h1>Race Comparison</h1><small id="asof"></small></div>
+<div class="ctl">
+<div class="lbl full">Races to compare <span style="text-transform:none;letter-spacing:0">— pick a meet and round for each race (A, B, C…), or “pick swims by hand”; click ✎ on any time to swap in a different swim</span><div class="slots" id="slots"></div></div>
+<label>Swimmers<select id="scope"><option value="team">Whole team</option><option value="groups">Group(s)</option><option value="sel">Selected swimmers</option></select></label>
+<div class="lbl hide" id="grpL">Groups<div id="grpBox"></div></div>
+<div class="lbl hide" id="swL">Swimmers<div id="swBox"></div></div>
+<label class="chk" id="inL"><input type="checkbox" id="inact" checked>Include inactive</label>
+<div class="lbl">Events<div id="evBox"></div></div>
+<label>Course<select id="course"><option value="Y">SCY</option><option value="L">LCM</option></select></label>
+<label>Show rows<select id="inc"><option value="2">Swum in 2+ of the races</option><option value="any">Swum in any of the races</option><option value="all">Every event swum (for hand-picking)</option></select></label>
+<label>View<select id="view"><option value="ev">By event</option><option value="sw">By swimmer</option></select></label>
+<label>Sort<select id="sort"><option value="chg">Biggest improvement first</option><option value="name">Name</option></select></label>
+<label>Splits by<select id="gr"><option value="auto">Auto</option><option value="50">50s</option><option value="100">100s</option></select></label>
+<label>Show change as<select id="dm"><option value="s">Seconds</option><option value="p">Percent</option></select></label>
+<label class="chk"><input type="checkbox" id="pp">Split % of race</label>
+<label class="chk"><input type="checkbox" id="xa">Open every breakdown</label>
+<label class="chk"><input type="checkbox" id="smy" checked>Summary</label>
+<label>&nbsp;<button id="rst" class="sec">Clear hand picks</button></label>
+<label>&nbsp;<button id="csv">CSV</button></label>
+<label>&nbsp;<button id="pr">Print</button></label>
+</div>
+<div id="main"></div>
+<script>
+__COMMON__
+const COL=['#008675','#ee492f','#7C3AED','#0EA5E9','#B45309','#1B2325'],LET='ABCDEF';
+const RL={P:'Prelim',F:'Final',S:'Swim-off',T:'Time trial',I:'Other round'};
+const STK=['Fly','Back','Breast','Free'];
+const nm=s=>NSEAKit.name(s),EO=e=>EVO.indexOf(e),DIST=ev=>+ev.split(' ')[0];
+const evn=(e,c)=>e.replace(/ (\w+)$/,(x,y)=>' '+EVN[y])+(c==='L'?' LCM':'');
+const sd=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'});
+const sgn=v=>v<0?'−':v>0?'+':'±',s2=v=>(v/100).toFixed(2);
+const dsec=cs=>sgn(cs)+s2(Math.abs(cs));
+const dchg=(cs,base)=>$('dm').value==='s'?dsec(cs)+'s':sgn(cs)+(Math.abs(cs)/base*100).toFixed(1)+'%';
+const cls=v=>v<0?'good':v>0?'bad':'dim';
+const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
+const SBI={};D.swimmers.forEach(s=>SBI[s.id]=s);
+// ---- meets, grouped (Hy-Tek sometimes stores one meet under a full and a truncated name)
+const MI={};D.swimmers.forEach(s=>s.sw.forEach(x=>{const m=MI[x[4]]||(MI[x[4]]={i:x[4],a:x[2],b:x[2]});if(x[2]<m.a)m.a=x[2];if(x[2]>m.b)m.b=x[2]}));
+const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
+const MG=[],GOF={};
+for(const m of Object.values(MI).filter(m=>D.meets[m.i]).sort((a,b)=>a.a.localeCompare(b.a))){
+ const n=norm(D.meets[m.i]);
+ let g=MG.find(g=>Math.abs((new Date(g.a)-new Date(m.a))/864e5)<=3&&g.keys.some(k=>k===n||(k.length>=12&&n.length>=12&&(k.startsWith(n)||n.startsWith(k)))));
+ if(!g){g={id:MG.length,a:m.a,b:m.b,name:D.meets[m.i],keys:[],sw:new Set(),rd:{},cr:{}};MG.push(g)}
+ g.keys.push(n);if(D.meets[m.i].length>g.name.length)g.name=D.meets[m.i];if(m.b>g.b)g.b=m.b;GOF[m.i]=g.id}
+D.swimmers.forEach(s=>s.sw.forEach(x=>{const g=MG[GOF[x[4]]];if(!g)return;g.sw.add(s.id);const r=x[8]||'F';g.rd[r]=(g.rd[r]||0)+1;g.cr[x[1]]=(g.cr[x[1]]||0)+1}));
+const MGD=MG.slice().sort((a,b)=>b.a.localeCompare(a.a));
+const rlab=(r,g)=>(r||'F')==='F'&&g&&!g.rd.P?'Timed final':RL[r||'F']||r;
+const gOf=x=>MG[GOF[x[4]]];
+// ---- race slots
+let SID=0;const SL=[],OV={},OPEN=new Set();
+const addSlot=(g,r)=>SL.push({id:++SID,g,r});
+{const dg=MGD.find(g=>(g.rd.P||0)>=5&&(g.rd.F||0)>=3);if(dg){addSlot(dg.id,'P');addSlot(dg.id,'F')}else{addSlot(MGD[1]?MGD[1].id:'hand','best');addSlot(MGD[0]?MGD[0].id:'hand','best')}}
+function slotHead(sl,j){if(sl.g==='hand')return '<span class="dim">swims picked by hand</span>';const g=MG[sl.g];return `${g.name}<br><span class="dim">${sl.r==='best'?'Best swim':rlab(sl.r,g)} · ${sd(g.a)}</span>`}
+function slotText(sl){if(sl.g==='hand')return 'Picked by hand';const g=MG[sl.g];return `${g.name} — ${sl.r==='best'?'best swim at the meet':rlab(sl.r,g)} (${dfmt(g.a)})`}
+function fitCourse(){const cs=new Set();SL.forEach(sl=>{if(sl.g==='hand')return;const c=MG[sl.g].cr;const k=Object.keys(c);if(k.length===1)cs.add(k[0])});if(cs.size===1){const c=[...cs][0];if($('course').value!==c)$('course').value=c}}
+function drawSlots(){
+ const opts=MGD.map(m=>`<option value="${m.id}">${sd(m.a)} — ${m.name} (${m.sw.size})</option>`).join('');
+ $('slots').innerHTML=SL.map((sl,i)=>{const g=sl.g==='hand'?null:MG[sl.g];const ro=g?['best',...['P','F','S','T','I'].filter(r=>g.rd[r])]:[];
+  return `<span class="slot" style="border-color:${COL[i]}"><b style="background:${COL[i]}">${LET[i]}</b><select class="sm" data-s="${i}"><option value="hand">— Pick swims by hand —</option>${opts}</select>${g?`<select class="sr" data-s="${i}">${ro.map(r=>`<option value="${r}"${r===sl.r?' selected':''}>${r==='best'?'Best swim at meet':rlab(r,g)+' ('+g.rd[r]+' swims)'}</option>`).join('')}</select>`:''}${SL.length>1?`<button type="button" class="x" data-s="${i}" title="Remove race ${LET[i]}">×</button>`:''}</span>`}).join('')
+  +(SL.length<6?'<button type="button" id="addSlot" class="sec">+ Add race</button>':'')+'<button type="button" id="pvf" class="sec" title="Use race A’s meet: prelims (A) vs finals (B)">Prelims vs finals</button>';
+ $('slots').querySelectorAll('select.sm').forEach(e=>{const sl=SL[+e.dataset.s];e.value=String(sl.g);e.onchange=()=>{sl.g=e.value==='hand'?'hand':+e.value;if(sl.g!=='hand'&&sl.r!=='best'&&!MG[sl.g].rd[sl.r])sl.r='best';fitCourse();drawSlots();render()}});
+ $('slots').querySelectorAll('select.sr').forEach(e=>e.onchange=()=>{SL[+e.dataset.s].r=e.value;render()});
+ $('slots').querySelectorAll('.x').forEach(e=>e.onclick=()=>{SL.splice(+e.dataset.s,1);drawSlots();render()});
+ if($('addSlot'))$('addSlot').onclick=()=>{const l=SL[SL.length-1];addSlot(l?l.g:'hand','best');drawSlots();render()};
+ $('pvf').onclick=()=>{const g=SL[0].g;if(g==='hand'||!MG[g].rd.P){flash('Race A’s meet has no prelims. Choose a prelims/finals meet for race A first.');return}SL.splice(0,SL.length);addSlot(g,'P');addSlot(g,'F');fitCourse();drawSlots();render()};
+}
+let FL='';function flash(t){FL=t;render();FL=''}
+// ---- multi-select dropdown
+function multi(id,items,init,onChange,quick,search){
+ const box=$(id);box.className='dd';const sel=new Set(init);let q='';
+ const lab=()=>!sel.size?'None selected':sel.size===items.length?'All ('+items.length+')':sel.size<=2?items.filter(i=>sel.has(i.v)).map(i=>i.short||i.label).join(', '):sel.size+' of '+items.length+' selected';
+ const filt=()=>{const t=q.toLowerCase();box.querySelectorAll('.ddp label').forEach(l=>l.style.display=!t||l.textContent.toLowerCase().includes(t)?'':'none')};
+ const draw=()=>{const o=box.classList.contains('open');box.innerHTML=`<button type="button">${lab()} ▾</button><div class="ddp">${search?'<input type="search" class="ddq" placeholder="Type a name…" style="width:100%;margin-bottom:6px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #c5cfd1;border-radius:5px">':''}<div class="q">${(quick||[]).map((x,i)=>`<button type="button" data-q="${i}">${x[0]}</button>`).join('')}<button type="button" data-q="clear">Clear</button></div>${items.map(it=>`<label><input type="checkbox" value="${it.v}"${sel.has(it.v)?' checked':''}>${it.label}</label>`).join('')}</div>`;
+  if(o)box.classList.add('open');
+  box.querySelector('button').onclick=e=>{e.stopPropagation();box.classList.toggle('open')};
+  const qi=box.querySelector('.ddq');if(qi){qi.value=q;qi.oninput=()=>{q=qi.value;filt()};filt()}
+  box.querySelectorAll('.ddp input[type=checkbox]').forEach(b=>b.onchange=()=>{b.checked?sel.add(b.value):sel.delete(b.value);draw();onChange()});
+  box.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const k=b.dataset.q;sel.clear();if(k!=='clear')quick[+k][1]().forEach(v=>sel.add(v));draw();onChange()})};
+ document.addEventListener('click',e=>{if(!box.contains(e.target))box.classList.remove('open')});
+ draw();return {get:()=>[...sel]}}
+// ---- swims, laps, pacing
+function autoPick(s,ev,c,sl){if(sl.g==='hand')return -1;let b=-1;s.sw.forEach((x,i)=>{if(x[0]!==ev||x[1]!==c||GOF[x[4]]!==sl.g)return;if(sl.r!=='best'&&(x[8]||'F')!==sl.r)return;if(b<0||x[3]<s.sw[b][3]||(x[3]===s.sw[b][3]&&!x[6]&&s.sw[b][6]))b=i});return b}
+function cellOf(s,ev,c,sl){const k=s.id+'|'+ev+'|'+c+'|'+sl.id;const o=k in OV?{i:OV[k],pk:1}:{i:autoPick(s,ev,c,sl),pk:0};o.x=o.i>=0?s.sw[o.i]:null;o.k=k;return o}
+function baseLaps(x){const sp=x[7];if(!sp)return null;const cum=sp.concat([x[3]]);return cum.map((v,i)=>v-(i?cum[i-1]:0))}
+function gran(ev){const d=DIST(ev);if(d===50)return 25;const m=$('gr').value;if(m==='50')return 50;if(m==='100')return d>=200?100:50;return d>=500||ev==='400 IM'?100:50}
+function laps(x,ev){const L=baseLaps(x);if(!L)return null;const u=DIST(ev)===50?25:50,k=gran(ev)/u;if(k===1)return L;const o=[];for(let i=0;i<L.length;i+=k)o.push(L.slice(i,i+k).reduce((t,v)=>t+v,0));return o}
+function segs(ev,n){const d=DIST(ev),g=gran(ev),im=ev.endsWith('IM'),leg=d/4,o=[];
+ for(let i=0;i<n;i++){const a=i*g,b=Math.min(d,a+g);let st='';if(im){const s1=STK[Math.floor(a/leg)],s3=STK[Math.floor((b-1)/leg)];st=s1===s3?s1:s1+'/'+s3}
+  o.push({l:a+'–'+b+(st?' '+st:''),sh:String(b),name:(i===n-1&&n>1?'last ':ord(i+1)+' ')+(b-a)+(st?' ('+st+')':'')})}return o}
+function pace(L){const n=L.length,t=L.reduce((a,b)=>a+b,0),h=Math.floor(n/2);let fr=L.slice(0,h).reduce((a,b)=>a+b,0);if(n%2)fr+=L[h]/2;const bk=t-fr;
+ const fade=n>=3?(L[n-1]-Math.min(...L.slice(1)))/Math.min(...L.slice(1))*100:null;
+ const spread=n>=5?Math.max(...L.slice(1,-1))-Math.min(...L.slice(1,-1)):null;return {t,fr,bk,diff:bk-fr,fade,spread}}
+// ---- rows
+function pool(){const sc=$('scope').value;if(sc==='sel'){const ids=new Set(SWSEL.get());return D.swimmers.filter(s=>ids.has(String(s.id)))}
+ const ia=$('inact').checked;let L=D.swimmers.filter(s=>ia||s.tg.includes('active'));if(sc==='groups'){const g=new Set(GRP.get());L=L.filter(s=>g.has(s.pg||'none'))}return L}
+function rows(){const c=$('course').value,inc=$('inc').value,evs=EVSEL.get().sort((a,b)=>EO(a)-EO(b)),R=[];
+ for(const s of pool())for(const ev of evs){
+  const cells=SL.map(sl=>cellOf(s,ev,c,sl)),f=cells.filter(o=>o.x),n=f.length;
+  if(inc==='2'&&n<2)continue;if(inc==='any'&&n<1)continue;if(inc==='all'&&!s.sw.some(x=>x[0]===ev&&x[1]===c))continue;
+  const a=f[0]&&f[0].x,b=f[n-1]&&f[n-1].x,chg=n>=2?b[3]-a[3]:null;
+  R.push({s,ev,c,cells,n,a,b,chg,pct:chg!=null?chg/a[3]*100:null,key:s.id+'|'+ev+'|'+c})}
+ return R}
+// ---- cells, detail, chart, narrative
+function cellHtml(r,j){const o=r.cells[j],sl=SL[j];
+ const ed=`<button class="ed" data-k="${o.k}" data-j="${j}" title="Choose a different swim for race ${LET[j]}">✎</button>`;
+ if(!o.x)return `<td class="r cell${o.pk?' pick':''}"><span class="dim">—</span>${ed}</td>`;
+ let p=null;for(let i=j-1;i>=0;i--)if(r.cells[i].x){p=r.cells[i].x;break}
+ const d=p?` <span class="${cls(o.x[3]-p[3])}">${dchg(o.x[3]-p[3],p[3])}</span>`:'';
+ const free=sl.g==='hand'||o.pk;
+ const sub=[(free||sl.r==='best')?rlab(o.x[8],gOf(o.x)):'',free?sd(o.x[2]):'',o.x[6]?'lead-off':'',o.x[7]?'':'no splits'].filter(Boolean).join(' · ');
+ return `<td class="r cell${o.pk?' pick':''}"><span class="t">${fmt(o.x[3])}</span>${d}${ed}${sub?`<span class="sub2">${sub}</span>`:''}</td>`}
+function chart(W,LL,sg){const w=540,h=240,pl=44,pr=12,pt=12,pb=40,n=sg.length,all=LL.flat().filter(v=>v!=null);
+ let lo=Math.min(...all),hi=Math.max(...all);const pad=Math.max(8,(hi-lo)*.1);lo-=pad;hi+=pad;
+ const X=i=>pl+(n===1?(w-pl-pr)/2:i*(w-pl-pr)/(n-1)),Y=v=>pt+(v-lo)/(hi-lo)*(h-pt-pb);let g='';
+ for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${pl}" x2="${w-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e6eced"/><text x="${pl-6}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#676d70">${(v/100).toFixed(1)}</text>`}
+ const step=Math.ceil(n/14);sg.forEach((s,i)=>{if(i%step&&i!==n-1)return;g+=`<text x="${X(i).toFixed(1)}" y="${h-pb+14}" text-anchor="middle" font-size="10" fill="#676d70">${s.sh}</text>`});
+ g+=`<text x="${(pl+w-pr)/2}" y="${h-8}" text-anchor="middle" font-size="10" fill="#676d70">split ending at (distance) · higher on the chart = faster</text><text transform="translate(11,${(pt+h-pb)/2}) rotate(-90)" text-anchor="middle" font-size="10" fill="#676d70">split time (s)</text>`;
+ W.forEach((z,wi)=>{const L=LL[wi],pts=L.map((v,i)=>v==null?null:X(i).toFixed(1)+','+Y(v).toFixed(1)).filter(Boolean);
+  g+=`<polyline fill="none" stroke="${COL[z.j]}" stroke-width="2.2" stroke-linejoin="round" points="${pts.join(' ')}"/>`+L.map((v,i)=>v==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.3" fill="${COL[z.j]}"><title>${LET[z.j]} · ${sg[i].l}: ${s2(v)}</title></circle>`).join('')});
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;display:block">${g}</svg>`}
+function why(W,LL,sg){const out=[];
+ for(let wi=1;wi<W.length;wi++){const A=LL[wi-1],B=LL[wi],a=W[wi-1].o.x,b=W[wi].o.x;if(A.length!==B.length)continue;
+  const d=B.map((v,i)=>v-A[i]),tot=b[3]-a[3],pa=pace(baseLaps(a)),pz=pace(baseLaps(b));
+  const gains=d.map((v,i)=>({v,i})).filter(o=>o.v<=-5).sort((p,q)=>p.v-q.v),loss=d.map((v,i)=>({v,i})).filter(o=>o.v>=5).sort((p,q)=>q.v-p.v);
+  const lst=L=>L.slice(0,2).map(o=>sg[o.i].name+' ('+dsec(o.v)+')').join(' and ');
+  let t=`<b style="color:${COL[W[wi].j]}">${LET[W[wi].j]}</b> vs <b style="color:${COL[W[wi-1].j]}">${LET[W[wi-1].j]}</b>: ${tot<0?s2(-tot)+' faster':tot>0?s2(tot)+' slower':'same time'} — front half ${dsec(pz.fr-pa.fr)}, back half ${dsec(pz.bk-pa.bk)}.`;
+  if(gains.length)t+=` Gained most on the ${lst(gains)}.`;if(loss.length)t+=` Gave time back on the ${lst(loss)}.`;if(!gains.length&&!loss.length)t+=' Every split within 0.05.';
+  const dd=pz.diff-pa.diff;if(Math.abs(dd)>=10&&A.length>1)t+=dd<0?` Back half held up better against the front half (back − front ${dsec(dd)}).`:` Back half slipped against the front half (back − front ${dsec(dd)}).`;
+  out.push('<p>'+t+'</p>')}
+ return out.join('')}
+function detail(r){const ev=r.ev,F=r.cells.map((o,j)=>({o,j})).filter(z=>z.o.x),W=F.filter(z=>z.o.x[7]);
+ const lg='<div class="lg">'+F.map(z=>{const x=z.o.x;return `<div><span class="sw" style="background:${COL[z.j]}"></span><b>${LET[z.j]}</b> <span class="t">${fmt(x[3])}</span> — ${D.meets[x[4]]}, ${rlab(x[8],gOf(x))}, ${dfmt(x[2])}${x[5]?' · age '+x[5]:''}${x[6]?' · relay lead-off':''}${x[7]?'':' · <i>no splits on file</i>'}</div>`}).join('')+'</div>';
+ if(!W.length)return lg+'<div class="empty">No splits on file for these races.</div>';
+ const LL=W.map(z=>laps(z.o.x,ev)),n=Math.max(...LL.map(l=>l.length)),sg=segs(ev,n),pp=$('pp').checked,many=W.length>2;
+ let h=`<table class="splt"><thead><tr><th>Split</th>${W.map((z,wi)=>`<th class="r"><span class="sw" style="background:${COL[z.j]}"></span>${LET[z.j]}</th>${wi?`<th class="r">Δ vs ${LET[W[wi-1].j]}</th>`:''}`).join('')}${many?`<th class="r">${LET[W[0].j]} → ${LET[W[W.length-1].j]}</th>`:''}</tr></thead><tbody>`;
+ for(let i=0;i<n;i++){h+=`<tr><td>${sg[i].l}</td>`;W.forEach((z,wi)=>{const v=LL[wi][i];h+=`<td class="r num">${v==null?'—':fmt(v)}${pp&&v!=null?` <span class="dim">${(v/z.o.x[3]*100).toFixed(1)}%</span>`:''}</td>`;if(wi){const p=LL[wi-1][i];h+=`<td class="r num ${v!=null&&p!=null?cls(v-p):''}">${v!=null&&p!=null?dsec(v-p):''}</td>`}});
+  if(many){const a=LL[0][i],b=LL[W.length-1][i];h+=`<td class="r num ${a!=null&&b!=null?cls(b-a):''}">${a!=null&&b!=null?dsec(b-a):''}</td>`}h+='</tr>'}
+ const PP=W.map(z=>pace(baseLaps(z.o.x)));
+ const prow=(lab,get,fv,dv)=>{const v=PP.map(get);if(v.every(x=>x==null))return '';let t=`<tr class="pr"><td>${lab}</td>`;
+  v.forEach((x,wi)=>{t+=`<td class="r num">${x==null?'—':fv(x)}</td>`;if(wi){const p=v[wi-1];t+=`<td class="r num ${x!=null&&p!=null?cls(x-p):''}">${x!=null&&p!=null?dv(x-p):''}</td>`}});
+  if(many){const a=v[0],b=v[v.length-1];t+=`<td class="r num ${a!=null&&b!=null?cls(b-a):''}">${a!=null&&b!=null?dv(b-a):''}</td>`}return t+'</tr>'};
+ const two=W.every(z=>baseLaps(z.o.x).length<=2);h+=prow('Final time',p=>p.t,fmt,dsec)+(two?'':prow('Front half',p=>p.fr,fmt,dsec)+prow('Back half',p=>p.bk,fmt,dsec))
+  +prow('Back − front half',p=>p.diff,v=>(v<0?'−':'+')+s2(Math.abs(v)),dsec)
+  +(ev.endsWith('IM')?'':prow('Drop-off: last split vs fastest after the 1st',p=>p.fade,v=>v.toFixed(1)+'%',v=>sgn(v)+Math.abs(v).toFixed(1)+' pts')
+  +prow('Middle-split spread (fastest to slowest)',p=>p.spread,s2,dsec))+'</tbody></table>';
+ return `<div class="detg"><div>${lg}${h}<div class="why">${why(W,LL,sg)}</div></div><div>${chart(W,LL,sg)}</div></div>`}
+// ---- summary
+function summary(R){const C=R.filter(r=>r.n>=2);if(!C.length)return '';
+ const fast=C.filter(r=>r.chg<0).length,slow=C.filter(r=>r.chg>0).length,P=C.map(r=>r.pct).sort((a,b)=>a-b),m=P.length;
+ const med=m%2?P[(m-1)/2]:(P[m/2-1]+P[m/2])/2,avg=P.reduce((t,v)=>t+v,0)/m,tot=C.reduce((t,r)=>t+r.chg,0);
+ const S=C.map(r=>r.a[7]&&r.b[7]?(()=>{const pa=pace(baseLaps(r.a)),pz=pace(baseLaps(r.b));return {r,fr:pz.fr-pa.fr,bk:pz.bk-pa.bk,dd:pz.diff-pa.diff}})():null).filter(Boolean);
+ const av=(L,k)=>L.length?L.reduce((t,o)=>t+o[k],0)/L.length:null,pctf=v=>sgn(v)+Math.abs(v).toFixed(2)+'%';
+ const k=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+ let h=`<h3>Summary <small>each row compares the earliest and latest of the chosen races that the swimmer swam</small></h3><div class="kpis">`
+  +k(C.length,'races compared')+k(fast+' <span style="font-size:13px">('+(fast/C.length*100).toFixed(0)+'%)</span>','faster')+k(slow,'slower')
+  +k(pctf(avg),'average time change')+k(pctf(med),'median time change')+k(dsec(tot)+'s','total time change');
+ if(S.length)h+=k(S.length,'with splits for both races')+k(dsec(av(S,'fr'))+'s','avg front-half change')+k(dsec(av(S,'bk'))+'s','avg back-half change')+k(S.filter(o=>o.bk<0).length+' of '+S.length,'improved their back half');
+ h+='</div>';
+ const ev={};C.forEach(r=>{const e=ev[r.ev+'|'+r.c]=ev[r.ev+'|'+r.c]||{ev:r.ev,c:r.c,L:[],S:[]};e.L.push(r)});S.forEach(o=>ev[o.r.ev+'|'+o.r.c].S.push(o));
+ const E=Object.values(ev).sort((a,b)=>EO(a.ev)-EO(b.ev));
+ if(E.length>1||$('scope').value!=='sel'||pool().length>1)h+=`<table style="margin-top:6px"><thead><tr><th>Event</th><th class="r">Compared</th><th class="r">Faster</th><th class="r">Avg change</th><th class="r">Best change</th><th class="r">Avg front-half Δ</th><th class="r">Avg back-half Δ</th><th class="r">Back half improved</th></tr></thead><tbody>${E.map(e=>{const a=e.L.reduce((t,r)=>t+r.pct,0)/e.L.length,b=e.L.reduce((x,r)=>r.pct<x.pct?r:x);
+  return `<tr><td><b>${evn(e.ev,e.c)}</b></td><td class="r num">${e.L.length}</td><td class="r num">${e.L.filter(r=>r.chg<0).length}</td><td class="r num ${cls(a)}">${pctf(a)}</td><td class="r num ${cls(b.chg)}">${pctf(b.pct)} <span class="dim">${nm(b.s)}</span></td><td class="r num ${e.S.length?cls(av(e.S,'fr')):''}">${e.S.length?dsec(av(e.S,'fr')):'—'}</td><td class="r num ${e.S.length?cls(av(e.S,'bk')):''}">${e.S.length?dsec(av(e.S,'bk')):'—'}</td><td class="r num">${e.S.length?e.S.filter(o=>o.bk<0).length+' of '+e.S.length:'—'}</td></tr>`}).join('')}</tbody></table>`;
+ const top=C.filter(r=>r.chg<0).sort((a,b)=>a.pct-b.pct).slice(0,8);
+ if(top.length>1)h+=`<h3>Biggest improvements <small>by percent</small></h3><table><thead><tr><th>Swimmer</th><th>Event</th><th class="r">From</th><th class="r">To</th><th class="r">Change</th></tr></thead><tbody>${top.map(r=>`<tr><td><b>${nm(r.s)}</b> <span class="dim">${r.s.pg||''}</span></td><td>${evn(r.ev,r.c)}</td><td class="r t">${fmt(r.a[3])}</td><td class="r t">${fmt(r.b[3])}</td><td class="r num good">${dsec(r.chg)}s · ${pctf(r.pct)}</td></tr>`).join('')}</tbody></table>`;
+ return h}
+// ---- render
+let LAST=[];
+function render(){
+ const sc=$('scope').value;$('grpL').classList.toggle('hide',sc!=='groups');$('swL').classList.toggle('hide',sc!=='sel');$('inL').classList.toggle('hide',sc==='sel');
+ $('rst').textContent='Clear hand picks'+(Object.keys(OV).length?' ('+Object.keys(OV).length+')':'');
+ const msg=t=>`<section class="sheet"><div class="warn">${t}</div></section>`;
+ if(sc==='sel'&&!SWSEL.get().length){$('main').innerHTML=msg('Choose the swimmers to compare.');LAST=[];return}
+ if(sc==='groups'&&!GRP.get().length){$('main').innerHTML=msg('Choose one or more groups.');LAST=[];return}
+ if(!EVSEL.get().length){$('main').innerHTML=msg('Choose one or more events.');LAST=[];return}
+ let R=rows();LAST=R;const byName=(a,b)=>NSEAKit.byName(a.s,b.s);
+ const byChg=(a,b)=>(a.pct==null)-(b.pct==null)||(a.pct??0)-(b.pct??0)||byName(a,b);
+ const head=first=>`<tr><th>${first}</th>${SL.map((sl,j)=>`<th class="r" style="max-width:190px"><span class="sw" style="background:${COL[j]}"></span>${LET[j]} · ${slotHead(sl,j)}</th>`).join('')}<th class="r">${SL.length>2?'First → last':'Change'}</th></tr>`;
+ const row=(r,lab)=>{const op=$('xa').checked||OPEN.has(r.key);
+  return `<tr class="rowh"><td><span class="tg" data-o="${r.key}"><i>${op?'▾':'▸'}</i>${lab}</span></td>${SL.map((sl,j)=>cellHtml(r,j)).join('')}<td class="r num ${r.chg!=null?cls(r.chg):''}">${r.chg!=null?dchg(r.chg,r.a[3]):'—'}</td></tr>${op?`<tr class="det"><td colspan="${SL.length+2}">${detail(r)}</td></tr>`:''}`};
+ let body='';
+ if(!R.length)body='<div class="empty" style="padding:14px 0">'+(SL.length<2&&$('inc').value==='2'?'Add a second race to compare against (+ Add race), or set “Show rows” to “Swum in any of the races”.':'No swimmer in this selection swam these events in two or more of the chosen races. Try other races or events, or set “Show rows” to “Every event swum” and pick swims by hand with ✎.')+'</div>';
+ else if($('view').value==='ev'){const E=[...new Set(R.map(r=>r.ev+'|'+r.c))].sort((a,b)=>EO(a.split('|')[0])-EO(b.split('|')[0]));
+  for(const k of E){const L=R.filter(r=>r.ev+'|'+r.c===k).sort($('sort').value==='name'?byName:byChg);const [ev,c]=k.split('|');
+   body+=`<h3>${evn(ev,c)} <small>${L.length} swimmer${L.length>1?'s':''}</small></h3><table><thead>${head('Swimmer')}</thead><tbody>${L.map(r=>row(r,`${nm(r.s)} <span class="dim">${r.s.pg||''}</span>`)).join('')}</tbody></table>`}}
+ else{const S=[...new Set(R.map(r=>r.s))];
+  const sc2=s=>{const L=R.filter(r=>r.s===s&&r.pct!=null);return L.length?L.reduce((t,r)=>t+r.pct,0)/L.length:1e9};
+  S.sort($('sort').value==='name'?(a,b)=>NSEAKit.byName(a,b):(a,b)=>sc2(a)-sc2(b));
+  for(const s of S){const L=R.filter(r=>r.s===s).sort((a,b)=>EO(a.ev)-EO(b.ev));const v=sc2(s);
+   body+=`<h3>${nm(s)} <small>${s.pg||'No group'} · ${L.length} event${L.length>1?'s':''}${v<1e9?' · average change '+sgn(v)+Math.abs(v).toFixed(2)+'%':''}</small></h3><table><thead>${head('Event')}</thead><tbody>${L.map(r=>row(r,evn(r.ev,r.c))).join('')}</tbody></table>`}}
+ const scopeTxt=sc==='team'?'Whole team':sc==='groups'?'Groups: '+GRP.get().map(g=>g==='none'?'No group':g).join(', '):SWSEL.get().length<=3?SWSEL.get().map(i=>nm(SBI[i])).join(', '):SWSEL.get().length+' swimmers';
+ $('main').innerHTML=`<section class="sheet"><div class="hd"><div><h2>Race comparison</h2><div class="meta">${scopeTxt} · ${$('course').value==='Y'?'SCY':'LCM'} · ${R.length} row${R.length===1?'':'s'}</div><div class="races">${SL.map((sl,j)=>`<span><span class="sw" style="background:${COL[j]}"></span><b>${LET[j]}</b> ${slotText(sl)}</span>`).join('')}</div></div><img class="logo" src="${D.logo}"></div>
+ ${FL?`<div class="warn">${FL}</div>`:''}${$('smy').checked?summary(R):''}${body}
+ <div class="foot">Click a swimmer or event (▸) for the race breakdown: splits side by side, time gained or lost on each split, front/back half, drop-off, a split chart and a plain summary of where the time came from. ✎ swaps in any other swim (shaded cells are hand-picked). “Best swim at meet” takes the fastest swim in the event at that meet, any round. Change is shown against the previous race in the row; the last column is first → last. Relay lead-offs count as swims. Splits come from the meet results files (every 50; every 25 in 50s); swims without a full set of splits show times only. Same course only.</div></section>`}
+function csvOut(){if(!LAST.length)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const hd=['Swimmer','Group','Event','Course'];SL.forEach((sl,j)=>hd.push(LET[j]+' meet',LET[j]+' round',LET[j]+' date',LET[j]+' time',LET[j]+' splits'));hd.push('Change first→last (s)','Change %');
+ const rows=[hd,...LAST.map(r=>{const o=[nm(r.s),r.s.pg||'',r.ev,r.c==='Y'?'SCY':'LCM'];r.cells.forEach(c=>{const x=c.x;if(!x){o.push('','','','','');return}const L=laps(x,r.ev);o.push(D.meets[x[4]],rlab(x[8],gOf(x))+(x[6]?' (lead-off)':''),x[2],fmt(x[3]),L?L.map(fmt).join(' / '):'')});o.push(r.chg!=null?(r.chg/100).toFixed(2):'',r.pct!=null?r.pct.toFixed(2):'');return o})];
+ const b=new Blob([rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='race-comparison.csv';l.click()}
+function openPick(k,j){const [sid,ev,c]=k.split('|'),s=SBI[sid],L=s.sw.map((x,i)=>({x,i})).filter(o=>o.x[0]===ev&&o.x[1]===c).sort((a,b)=>b.x[2].localeCompare(a.x[2])||a.x[3]-b.x[3]);
+ const cur=cellOf(s,ev,c,SL[j]).i,best=L.length?Math.min(...L.map(o=>o.x[3])):null;
+ const ov=document.createElement('div');ov.className='ov';
+ ov.innerHTML=`<div class="ovb"><h3 style="margin-top:0">${nm(s)} · ${evn(ev,c)} <small>choose the swim for race ${LET[j]}</small></h3><div style="display:flex;gap:8px;margin:6px 0 10px"><button class="sec" data-a="auto">${SL[j].g==='hand'?'Clear':'Use automatic match'}</button><button class="sec" data-a="none">Leave empty</button><button class="sec" data-a="close" style="margin-left:auto">Close</button></div>
+ <table><thead><tr><th>Date</th><th>Meet</th><th>Round</th><th class="r">Time</th><th>Splits</th></tr></thead><tbody>${L.map(o=>`<tr data-i="${o.i}"${o.i===cur?' class="cur"':''}><td class="num">${sd(o.x[2])}</td><td>${D.meets[o.x[4]]}</td><td>${rlab(o.x[8],gOf(o.x))}${o.x[6]?' · lead-off':''}</td><td class="r t">${fmt(o.x[3])}${o.x[3]===best?' <span class="good">★</span>':''}</td><td>${o.x[7]?'✓':''}</td></tr>`).join('')}</tbody></table><div class="dim" style="margin-top:6px">★ fastest on file · ✓ splits on file</div></div>`;
+ document.body.appendChild(ov);
+ ov.onclick=e=>{if(e.target===ov){ov.remove();return}const a=e.target.closest('[data-a]');if(a){const v=a.dataset.a;if(v==='auto')delete OV[k];if(v==='none')OV[k]=-1;ov.remove();if(v!=='close')render();return}
+  const tr=e.target.closest('tr[data-i]');if(tr){OV[k]=+tr.dataset.i;ov.remove();render()}}}
+// ---- controls
+const gs=[...new Set(D.swimmers.map(s=>s.pg||'none'))].sort();
+const GRP=multi('grpBox',gs.map(g=>({v:g,label:g==='none'?'No group':g})),gs.filter(g=>g!=='none'),render,[['All groups',()=>gs]]);
+const SWS=D.swimmers.slice().sort((a,b)=>NSEAKit.byName(a,b));
+const SWSEL=multi('swBox',SWS.map(s=>({v:String(s.id),label:`${s.ln}, ${s.n}${s.pg?' <span class="dim">'+s.pg+'</span>':''}${s.tg.includes('active')?'':' <span class="dim">(inactive)</span>'}`,short:nm(s)})),[],render,[['Active only',()=>SWS.filter(s=>s.tg.includes('active')).map(s=>String(s.id))]],true);
+const EVQ=(f)=>()=>EVO.filter(f);
+const EVSEL=multi('evBox',EVO.map(e=>({v:e,label:evn(e,'Y')})),EVO,render,[['All',EVQ(()=>1)],['Free',EVQ(e=>e.endsWith('FR'))],['Back',EVQ(e=>e.endsWith('BK'))],['Breast',EVQ(e=>e.endsWith('BR'))],['Fly',EVQ(e=>e.endsWith('FL'))],['IM',EVQ(e=>e.endsWith('IM'))],['50s & 100s',EVQ(e=>DIST(e)<=100)],['200s',EVQ(e=>DIST(e)===200)],['Distance',EVQ(e=>DIST(e)>=400)]]);
+['scope','inact','course','inc','view','sort','gr','dm','pp','xa','smy'].forEach(i=>$(i).onchange=render);
+$('rst').onclick=()=>{for(const k in OV)delete OV[k];render()};$('pr').onclick=()=>window.print();$('csv').onclick=csvOut;
+$('main').onclick=e=>{const ed=e.target.closest('.ed');if(ed){openPick(ed.dataset.k,+ed.dataset.j);return}const t=e.target.closest('.tg');if(t){const k=t.dataset.o;OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render()}};
+fitCourse();drawSlots();render();
+</script></body></html>

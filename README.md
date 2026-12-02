@@ -234,6 +234,13 @@ Record Match. Standards use the edition in force on the swim date (`/api/admin/r
 codes read with the USA Swimming DQ slip in force on the swim date (kit `dqText`); Top 10 standing comes from
 `/api/admin/rpt/ranks` (the boards' age groups and rule).
 
+Report pages (Phase 3, Dec 2 2026): Swimmer Report, Team Report, Improvement, Meet Recap, Meet Comparison, Race
+Comparison, Meet Eligibility and Split Profiles open in the console from `public/admin/reports/pages/<id>.html`. Those
+files hold code only; they are built from `reports-src/` (the templates moved here from nsea-results-db) by
+`node scripts/build-report-pages.mjs` (rebuild and commit after any edit there; a test checks they are current). Each
+page loads its data from `/api/admin/rpt/page` (report_data, split_guide, split_profiles_data: JSON written by the
+results database build, no birth dates, loaded into the coach-only `rpt_page` table with the hub delta).
+
 To add a live report: add an entry to `REPORTS` in `public/admin/reports.js` (title, the filters it uses, `run(state)`
 returning `{ node, csv }`) and, if it needs a new query, a route in `worker/rpt.mjs` with a test in `test/rpt.test.mjs`.
 `results-db/report_kit.js` is a copy of `public/js/report-kit.js` (inlined into the uploaded pages); keep them the same.

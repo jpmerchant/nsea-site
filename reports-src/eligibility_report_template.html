@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Meet Eligibility</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--violet:#7C3AED;--sky:#0EA5E9;--cyan:#0891B2;--brown:#B45309;--rec:#A16207;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.tabs{background:#fff;display:flex;padding:0 20px;border-bottom:1px solid var(--line)}
+.tabs button{font:600 13px Oswald,sans-serif;letter-spacing:.07em;text-transform:uppercase;padding:10px 16px;border:0;background:none;color:var(--gray);cursor:pointer;border-bottom:3px solid transparent}.tabs button.on{color:var(--tealD);border-bottom-color:var(--teal)}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.ctl label{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl select,.ctl button,.ctl input{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl label.chk{flex-direction:row;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+.ctl button.go{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+.ctl .win{display:flex;gap:10px;padding:6px 10px;border:1px dashed #b8c7c9;border-radius:8px;background:#fafdfc}
+.sheet{max-width:1080px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px;overflow-x:auto}
+.sheet h2{margin:0;font:600 26px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em}.sub{color:var(--gray);margin:2px 0 10px;padding-bottom:8px;border-bottom:3px solid var(--teal)}
+.warn{background:#fff6e5;border:1px solid #f1d49a;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.card{border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-width:104px}.card b{display:block;font:600 24px Oswald,sans-serif}.card span{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray)}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.s{cursor:pointer}th.s:hover{color:var(--tealD)}td{padding:5px 6px;border-bottom:1px solid #eef2f2;vertical-align:middle}
+.r{text-align:right}.num{font-family:'Space Mono',monospace;font-size:12.5px}.t{font:700 13px 'Space Mono',monospace}.dim{color:var(--gray);font-size:11.5px}.rk{width:34px;color:var(--gray)}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff;white-space:nowrap;margin-right:3px}
+.c-violet{background:var(--violet)}.c-sky{background:var(--sky)}.c-cyan{background:var(--cyan)}.c-brown{background:var(--brown)}.c-teal{background:var(--teal)}.c-coral{background:var(--coral)}.c-ink{background:var(--ink)}.c-rec{background:var(--rec)}
+.good{color:var(--tealD);font-weight:700}.bad{color:var(--coral);font-weight:700}.z{color:#c3cbcd}.up{font-size:10px;background:#fff0e6;color:#b45309;border-radius:4px;padding:0 5px;margin-left:4px}
+.empty{padding:20px;text-align:center;color:var(--gray)}.foot{margin-top:14px;font-size:10.5px;color:var(--gray);border-top:1px solid var(--line);padding-top:6px}
+.grp td{background:#f3f8f7;font:600 13px Oswald,sans-serif;letter-spacing:.05em}
+@media print{body{background:#fff;font-size:11px}.mast,.ctl,.tabs{display:none!important}.sheet{border:0;margin:0;padding:0;max-width:none;overflow:visible}tr{page-break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:letter portrait;margin:.45in}}
+</style></head><body>
+<div class="mast"><img id="lg" alt="NSEA"><h1>Meet Eligibility</h1><small id="asof"></small></div>
+<div class="tabs"><button data-v="q" class="on">Qualified</button><button data-v="sw">By swimmer</button><button data-v="near">Within reach</button><button data-v="out">Outside the window</button></div>
+<div class="ctl">
+<label>Meet<select id="pre"></select></label>
+<label>Qualifying standard<select id="cut"></select></label>
+<div class="win"><label>Meet first day<input type="date" id="d0"></label><label>Times since<input type="date" id="d1"></label><label class="nsd"><input type="checkbox" id="nsd"> No since date (best recorded time counts)</label><label>Team entry deadline<input type="date" id="d2"></label></div>
+<label>Group<select id="grp"></select></label>
+<label>Sex<select id="sex"><option value="all">All</option><option value="F">Girls</option><option value="M">Boys</option></select></label>
+<label class="chk"><input type="checkbox" id="inact">Include inactive</label>
+<label>Within reach<select id="pct"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label>
+<label>&nbsp;<button class="go" id="csv">Download entry list (CSV)</button></label>
+<label>&nbsp;<button class="go" id="pr">Print</button></label>
+</div>
+<div id="main"></div>
+<script>
+__COMMON__
+let view='q',sortK='n',sortD=1;
+function nm(s){return NSEAKit.name(s)}
+function evn(e){return e.replace(/ (\w+)$/,(m,a)=>' '+EVN[a])}
+function ageOn(s,iso){if(!s.bd){const g=ageAt(s,iso);return g!=null?g:ageOf(s,0)}const b=new Date(s.bd+'T12:00:00'),d=new Date(iso+'T12:00:00');let a=d.getFullYear()-b.getFullYear();const m=d.getMonth()-b.getMonth();if(m<0||(m===0&&d.getDate()<b.getDate()))a--;return a}
+const names={};for(const sx in D.std)for(const g in D.std[sx])for(const ev in D.std[sx][g])for(const r of D.std[sx][g][ev])names[r[0]]=r[2];
+const nameList=[...MOT,...Object.keys(names).filter(n=>!MOT.includes(n)).sort()].filter(n=>names[n]);
+function ageOk(name,age){if(/18&U$/.test(name))return age<=18;if(/19&O$/.test(name))return age>=19;return true}
+function cutFor(s,age,ev,names){let best=null,nm=null;for(const name of names){if(!ageOk(name,age))continue;const g=grpOf(age),find=L=>(L||[]).find(r=>r[0]===name);let r=find(D.std[SX[s.sx]]?.[g]?.[ev]);if(!r&&age>=17)r=find(D.std[SX[s.sx]]?.['Open']?.[ev]);if(r){const c=pc(r[1]);if(best==null||c>best){best=c;nm=name}}}return best==null?null:{cs:best,name:nm}}
+function vis(){const g=$('grp').value,x=$('sex').value,ia=$('inact').checked;return D.swimmers.filter(s=>(ia||s.tg.includes('active'))&&(x==='all'||s.sx===x)&&(g==='all'||(g==='none'?!s.pg:s.pg===g)))}
+let ROLES=null;/* names of the bonus standards set in the events calendar; null = guess from the name */
+const isBonus=n=>ROLES?ROLES.has(n):/bonus/i.test(n);
+function analyze(){
+ const nsd=$('nsd').checked,d0=$('d0').value,a=nsd?'0000-01-01':$('d1').value,b=$('d2').value||'9999-12-31',names=$('cut').value.split('|'),out=[];
+ const hn=names.filter(n=>!isBonus(n)),bn=names.filter(isBonus);
+ if(!d0||!a)return null;
+ const best=L=>L.length?L.reduce((p,x)=>x[3]<p[3]?x:p):null;
+ for(const s of vis()){const age=ageOn(s,d0),now=ageOf(s,0),items=[];
+  for(const ev of EVO){const h=hn.length?cutFor(s,age,ev,hn):null,bo=bn.length?cutFor(s,age,ev,bn):null;if(!h&&!bo)continue;
+   const all=s.sw.filter(x=>x[0]===ev&&x[1]==='Y');if(!all.length)continue;
+   const bi=best(all.filter(x=>x[2]>=a&&x[2]<=b)),bw=best(all.filter(x=>x[2]<a||x[2]>b));
+   items.push({ev,h,bo,bi,bw})}
+  // a bonus cut only counts for a swimmer who holds at least one hard cut (in the window)
+  const hasHard=items.some(i=>i.h&&i.bi&&i.bi[3]<=i.h.cs);
+  for(const i of items){const {ev,h,bo,bi,bw}=i;
+   let status=null,cs=null,cname=null,kind='hard';
+   if(h&&bi&&bi[3]<=h.cs){status='Q';cs=h.cs;cname=h.name}
+   else if(bo&&bi&&bi[3]<=bo.cs){kind='bonus';cs=bo.cs;cname=bo.name;status=hasHard?'Q':'BONUS'}
+   if(!status){
+     const ref=(hasHard&&bo&&(!h||bo.cs>h.cs))?bo:(h||bo);if(!ref)continue;cs=ref.cs;cname=ref.name;kind=isBonus(ref.name)?'bonus':'hard';
+     if(bw&&bw[3]<=ref.cs&&(!bi||bi[3]>ref.cs)&&(kind==='hard'||hasHard))status='OUT';
+     else if(bi&&(bi[3]-ref.cs)/ref.cs*100<=+$('pct').value&&(kind==='hard'||hasHard||!h))status='NEAR';}
+   if(!status)continue;
+   out.push({s,ev,cs,cname,kind,hasHard,age,now,bi,bo:bw,status,gap:bi?bi[3]-cs:null,pct:bi?(bi[3]-cs)/cs*100:null})}}
+ return out}
+function th(k,l,cls){return `<th class="s ${cls||''}" data-k="${k}">${l}${sortK===k?(sortD<0?' ▼':' ▲'):''}</th>`}
+function srt(rows,g){rows.sort((x,y)=>{const a=g(x),b=g(y);return (a<b?-1:a>b?1:0)*sortD})}
+const EO=e=>EVO.indexOf(e);
+function ageCell(r){return `${r.age}${r.now!==r.age?`<span class="up" title="current age ${r.now}">age on day 1</span>`:''}`}
+function head(A,title){
+ const q=A.filter(a=>a.status==='Q'),sw=new Set(q.map(a=>a.s.id));
+ return `<h2>${title}</h2><div class="sub">${$('pre').selectedOptions[0].text.replace(/^— /,'')} · <b>${$('cut').value.split('|').join(' + ')}</b> · ages as of ${dfmt($('d0').value)} · ${$('nsd').checked?'best recorded times':'swims since '+dfmt($('d1').value)}${$('d2').value?' · team entry deadline '+dfmt($('d2').value):''} · SCY</div>
+ <div class="sum"><div class="card"><b>${sw.size}</b><span>Swimmers qualified</span></div><div class="card"><b>${q.length}</b><span>Event qualifications</span></div><div class="card"><b>${new Set(A.filter(a=>a.status==='NEAR').map(a=>a.s.id)).size}</b><span>Swimmers within reach</span></div><div class="card"><b>${A.filter(a=>a.status==='OUT').length}</b><span>Outside-window cuts</span></div>${A.some(a=>a.status==='BONUS')?`<div class="card"><b>${new Set(A.filter(a=>a.status==='BONUS').map(a=>a.s.id)).size}</b><span>Bonus cut, no hard cut</span></div>`:''}</div>`}
+function bonusOnly(A){const names=$('cut').value.split('|');const R=A.filter(a=>a.status==='BONUS').sort((x,y)=>NSEAKit.byName(x.s,y.s)||EO(x.ev)-EO(y.ev));
+ if(!R.length)return'';
+ return `<h3 style="font:600 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--coral);margin:18px 0 4px;border-bottom:1px solid var(--line)">Bonus cut only — not eligible yet</h3><div class="dim" style="margin-bottom:4px">These swimmers met a bonus cut but have no hard cut in any event, so the bonus swim does not qualify them.</div><table><thead><tr><th>Swimmer</th><th>Event</th><th class="r">Time</th><th class="r">Bonus cut</th><th class="r">Closest hard cut</th></tr></thead><tbody>${R.map(a=>`<tr><td><b>${nm(a.s)}</b> <span class="dim">${a.age}</span></td><td>${evn(a.ev)}</td><td class="r t">${fmt(a.bi[3])}</td><td class="r num dim">${fmt(a.cs)} <span class="dim">${a.cname}</span></td><td class="r num dim">${(()=>{const hs=names.filter(n=>!isBonus(n));const h=cutFor(a.s,a.age,a.ev,hs);return h?fmt(h.cs)+' (needs −'+((a.bi[3]-h.cs)/100).toFixed(2)+'s)':'—'})()}</td></tr>`).join('')}</tbody></table>`}
+function qualified(A){
+ let R=A.filter(a=>a.status==='Q');srt(R,{n:a=>NSEAKit.nameKey(a.s)+String(EO(a.ev)).padStart(2,'0'),ev:a=>EO(a.ev)*1000+a.s.ln.charCodeAt(0),age:a=>a.age,time:a=>a.bi[3],cut:a=>a.cs,mar:a=>a.bi[3]-a.cs,date:a=>a.bi[2]}[sortK]||(a=>NSEAKit.nameKey(a.s)));
+ return `<section class="sheet">${head(A,'Qualified')}${R.length?`<table><thead><tr><th class="rk">#</th>${th('n','Swimmer')}${th('age','Age','r')}${th('ev','Event')}${th('time','Time','r')}${th('cut','Cut','r')}${th('mar','Under cut by','r')}${th('date','Swim date')}<th>Meet</th></tr></thead><tbody>
+ ${R.map((a,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(a.s)}</b> <span class="dim">${a.s.pg}</span></td><td class="r num">${ageCell(a)}</td><td>${evn(a.ev)}</td><td class="r t">${fmt(a.bi[3])}</td><td class="r num dim">${fmt(a.cs)}${$('cut').value.includes('|')||a.kind==='bonus'?`<br><span class="dim">${a.cname}</span>`:''}</td><td class="r num good">${((a.cs-a.bi[3])/100).toFixed(2)}s</td><td class="dim">${dfmt(a.bi[2])}</td><td class="dim">${(D.meets[a.bi[4]]||'').slice(0,34)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No qualifying swims yet in this window.</div>'}
+ ${bonusOnly(A)}
+ <div class="foot">A swim counts only if it was swum since the “times since” date (when the meet has one) and by the team entry deadline. A bonus cut counts only for a swimmer who has at least one hard (non-bonus) cut. The cut is the one for the swimmer’s age on the meet’s first day. “age on day 1” marks swimmers whose age differs from today.</div></section>`}
+function bySwimmer(A){
+ const m={};A.forEach(a=>{(m[a.s.id]=m[a.s.id]||{s:a.s,age:a.age,now:a.now,Q:[],N:[],O:[]})[a.status==='Q'?'Q':a.status==='NEAR'?'N':'O'].push(a)});
+ const rows=Object.values(m);srt(rows,{n:r=>NSEAKit.nameKey(r.s),age:r=>r.age,q:r=>r.Q.length,nr:r=>r.N.length,o:r=>r.O.length}[sortK]||(r=>NSEAKit.nameKey(r.s)));
+ return `<section class="sheet">${head(A,'Eligibility by swimmer')}<table><thead><tr>${th('n','Swimmer')}${th('age','Age','r')}${th('q','Qualified','r')}<th>Events qualified</th>${th('nr','Within reach','r')}<th>Closest</th>${th('o','Out of window','r')}</tr></thead><tbody>
+ ${rows.map(r=>{const cl=r.N.slice().sort((x,y)=>x.pct-y.pct)[0];return `<tr><td><b>${nm(r.s)}</b> <span class="dim">${r.s.pg}</span></td><td class="r num">${ageCell(r)}</td><td class="r num ${r.Q.length?'good':'z'}">${r.Q.length||'·'}</td><td class="dim">${r.Q.sort((x,y)=>EO(x.ev)-EO(y.ev)).map(a=>evn(a.ev).replace('Free','FR').replace('Back','BK').replace('Breast','BR')).join(', ')}</td><td class="r num">${r.N.length||'·'}</td><td class="dim">${cl?`${evn(cl.ev)} −${((cl.bi[3]-cl.cs)/100).toFixed(2)}s`:''}</td><td class="r num ${r.O.length?'bad':'z'}">${r.O.length||'·'}</td></tr>`}).join('')}</tbody></table>
+ <div class="foot">Only swimmers with at least one qualified, near or out-of-window event appear.</div></section>`}
+function near(A){
+ let R=A.filter(a=>a.status==='NEAR');srt(R,{n:a=>NSEAKit.nameKey(a.s),ev:a=>EO(a.ev),pct:a=>a.pct,gap:a=>a.gap,time:a=>a.bi[3]}[sortK]||(a=>a.pct));
+ return `<section class="sheet">${head(A,'Within reach')}${R.length?`<table><thead><tr><th class="rk">#</th>${th('n','Swimmer')}${th('ev','Event')}${th('time','Best in window','r')}<th class="r">Cut</th>${th('gap','Needs','r')}${th('pct','%','r')}<th>Best swim</th></tr></thead><tbody>
+ ${R.map((a,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(a.s)}</b> <span class="dim">${a.age}</span></td><td>${evn(a.ev)}</td><td class="r t">${fmt(a.bi[3])}</td><td class="r num dim">${fmt(a.cs)}</td><td class="r num">−${(a.gap/100).toFixed(2)}s</td><td class="r num">${a.pct.toFixed(2)}%</td><td class="dim">${dfmt(a.bi[2])}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nobody is within that range.</div>'}
+ <div class="foot">Uses each swimmer’s best swim inside the qualifying period only.</div></section>`}
+function outside(A){
+ let R=A.filter(a=>a.status==='OUT');srt(R,{n:a=>NSEAKit.nameKey(a.s),ev:a=>EO(a.ev),time:a=>a.bo[3],date:a=>a.bo[2]}[sortK]||(a=>NSEAKit.nameKey(a.s)));
+ const a0=$('nsd').checked?'0000-01-01':$('d1').value;
+ return `<section class="sheet">${head(A,'Outside the window')}${R.length?`<table><thead><tr><th class="rk">#</th>${th('n','Swimmer')}${th('ev','Event')}${th('time','Fast swim','r')}<th class="r">Cut</th>${th('date','Date')}<th>Why it doesn’t count</th><th class="r">Best in window</th></tr></thead><tbody>
+ ${R.map((a,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(a.s)}</b> <span class="dim">${a.age}</span></td><td>${evn(a.ev)}</td><td class="r t">${fmt(a.bo[3])}</td><td class="r num dim">${fmt(a.cs)}</td><td class="dim">${dfmt(a.bo[2])}</td><td class="bad">${a.bo[2]<a0?'Before the period started':'After the entry deadline'}</td><td class="r num">${a.bi?fmt(a.bi[3]):'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No cuts hiding outside the window.</div>'}
+ <div class="foot">Swims that would meet the cut but fall before the “times since” date or after the team entry deadline, with nothing in the window that does. These swimmers need a new swim to qualify.</div></section>`}
+function render(){const A=analyze();const m=$('main');
+ if(!A){m.innerHTML='<section class="sheet"><h2>Meet eligibility</h2><div class="warn">Choose a meet, or enter the <b>meet first day</b> and the <b>times since</b> date (or tick “no since date”) above. Age is taken on the meet’s first day; only swims since that date, and by the team entry deadline, count.</div></section>';return}
+ const pre=$('pre').value;const note=pre!=='cus'&&D.qual[+pre]?.note;
+ m.innerHTML=(note?`<div style="max-width:1080px;margin:12px auto 0"><div class="warn">${note}</div></div>`:'')+(view==='q'?qualified(A):view==='sw'?bySwimmer(A):view==='near'?near(A):outside(A));
+ document.querySelectorAll('th.s').forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(sortK===k)sortD*=-1;else{sortK=k;sortD=['n','ev'].includes(k)?1:(['pct','gap','time','cut','date','mar'].includes(k)?1:-1)}render()})}
+function pick(){const v=$('pre').value;if(v==='cus')return;const q=D.qual[+v];const cv=(q.cuts||[]).join('|');if(cv&&![...$('cut').options].some(o=>o.value===cv)){const o=document.createElement('option');o.value=cv;o.textContent=(q.cuts||[]).join(' + ');$('cut').appendChild(o)}if(cv)$('cut').value=cv;ROLES=q.source==='calendar'?new Set(q.bonus||[]):null;$('nsd').checked=q.qual_basis==='best';$('d0').value=q.first_day||'';$('d1').value=q.qual_start||'';$('d2').value=q.qual_end||'';render()}
+function csv(){const A=analyze();if(!A)return;const R=A.filter(a=>a.status==='Q').sort((x,y)=>NSEAKit.byName(x.s,y.s)||EO(x.ev)-EO(y.ev));
+ const q=v=>'"'+String(v).replace(/"/g,'""')+'"';const rows=[['Swimmer','Sex','Age on day 1','Event','Time','Cut','Cut name','Hard or bonus','Swim date','Meet']].concat(R.map(a=>[NSEAKit.name(a.s),a.s.sx,a.age,a.ev,fmt(a.bi[3]),fmt(a.cs),a.cname,a.kind,a.bi[2],D.meets[a.bi[4]]||'']));
+ const blob=new Blob([rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download='entry-list-'+$('cut').value.replace(/\W+/g,'-')+'.csv';l.click()}
+$('cut').innerHTML=nameList.map(n=>`<option value="${n}">${n}</option>`).join('');$('cut').value='NC Senior'in names?'NC Senior':nameList[0];
+$('pre').innerHTML=D.qual.map((q,i)=>`<option value="${i}">${q.label}${q.qual_basis==='best'||(q.qual_basis==='since'&&q.qual_start)?'':' — not set in calendar'}</option>`).join('')+'<option value="cus">Custom meet…</option>';
+const gs=[...new Set(D.swimmers.map(s=>s.pg))].sort();$('grp').innerHTML='<option value="all">All groups</option>'+gs.filter(x=>x).map(g=>`<option>${g}</option>`).join('')+(gs.includes('')?'<option value="none">No group</option>':'');
+$('pre').onchange=pick;['cut','d0','d1','d2','nsd'].forEach(i=>$(i).onchange=()=>{if(i==='cut')ROLES=null;$('pre').value=($('pre').value==='cus'||i==='cut')?$('pre').value:'cus';render()});
+['grp','sex','inact','pct'].forEach(i=>$(i).onchange=render);$('pr').onclick=()=>window.print();$('csv').onclick=csv;
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.className='');b.className='on';view=b.dataset.v;sortK=view==='near'?'pct':'n';sortD=1;render()});
+if(D.qual.length)pick();else{$('pre').value='cus';render()}
+</script></body></html>
