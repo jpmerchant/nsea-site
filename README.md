@@ -212,6 +212,26 @@ npx wrangler d1 create nsea-hub          # done Nov 18 2026: database_id 7e588f1
 npx wrangler d1 execute nsea-hub --remote --yes --file="<NSEA Swim>/results-db/hub/hub.sql"   # after each export
 ```
 `hub.sql` drops and recreates its tables, so reloading replaces everything. The edge cache holds answers for up to an hour.
+After each meet, `hub_update.sh` in results-db writes only what changed (`hub/delta.sql`); it prints the two commands to run.
+
+## Reports (admin console › Reports)
+
+Coach reports open inside the console (`public/admin/reports.js`), with the shared report kit (`public/js/report-kit.js`):
+names read **Last, First**, swimmer lists sort by last name then first name, and on every chart **faster is higher**
+(JP, Dec 2 2026). A report's settings live in the address (`/admin/#reports/<report>?…`), so a report can be bookmarked or sent.
+
+- **Live reports** read the results database each time they run, through `/api/admin/rpt/*` (`worker/rpt.mjs`; GET only,
+  never cached, Reports role or owner, each run written to the activity log). They use the coach-only `rpt_*` tables in
+  `nsea-hub` that `export_hub.py` adds (every result of every NSEA member with DQs, DQ codes, event numbers, points,
+  practice groups, active / inactive / alumni, NSEA relays and legs). The public `/api/hub/*` routes never read them.
+  Until those tables are loaded the live reports say so (503).
+- **Report pages** uploaded from the results database (private R2 bucket `nsea-reports`) still work and now open inside
+  the console too. Each is retired once its live version has been checked against it (plan: project doc
+  `claude/reports-platform-plan.md`).
+
+To add a live report: add an entry to `REPORTS` in `public/admin/reports.js` (title, the filters it uses, `run(state)`
+returning `{ node, csv }`) and, if it needs a new query, a route in `worker/rpt.mjs` with a test in `test/rpt.test.mjs`.
+`results-db/report_kit.js` is a copy of `public/js/report-kit.js` (inlined into the uploaded pages); keep them the same.
 
 ## Practice Schedule (admin console › Practice Schedule)
 

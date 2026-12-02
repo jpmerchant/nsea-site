@@ -143,6 +143,8 @@ tr.foc td:first-child{box-shadow:inset 4px 0 0 var(--coral)}tr.avg td{font-style
 <div class="err" id="err"></div>
 </div>
 <script>
+// Names read Last, First everywhere on NSEA reports and tools (JP, Dec 2 2026; same rule as /js/report-kit.js).
+const nm = (r) => (r.last && r.first ? r.last + ', ' + r.first : r.last || r.first || '');
 const API = '/api/hub';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -187,7 +189,7 @@ async function search() {
   const q = $('q').value.trim();
   if (q.length < 2) { $('qres').innerHTML = ''; return; }
   const j = await api(`/swimmers?q=${encodeURIComponent(q)}`);
-  $('qres').innerHTML = j.swimmers.length ? j.swimmers.map((s) => `<div class="card" data-id="${s.id}"><b>${esc(s.first)} ${esc(s.last)}</b>${s.active ? '<span class="tag c">active</span>' : ''}<div>${esc(s.team || '')} · last swim ${esc(s.last_swim || '')}</div></div>`).join('') : '<div class="note">No swimmers found.</div>';
+  $('qres').innerHTML = j.swimmers.length ? j.swimmers.map((s) => `<div class="card" data-id="${s.id}"><b>${esc(nm(s))}</b>${s.active ? '<span class="tag c">active</span>' : ''}<div>${esc(s.team || '')} · last swim ${esc(s.last_swim || '')}</div></div>`).join('') : '<div class="note">No swimmers found.</div>';
 }
 $('qres').onclick = (e) => { const c = e.target.closest('.card'); if (c) profile(+c.dataset.id); };
 let P = null;
@@ -202,7 +204,7 @@ function drawProfile() {
   const count = {}; for (const x of P.swims) if (x.course === P.course) { const k = x.distance + ' ' + x.stroke; count[k] = (count[k] || 0) + 1; }
   const keys = Object.keys(best).sort((a, b) => { const [d1, s1] = a.split(' ').map(Number), [d2, s2] = b.split(' ').map(Number); return s1 - s2 || d1 - d2; });
   const ages = P.swims.map((x) => x.age).filter((a) => a != null);
-  $('profile').innerHTML = `<h2>${esc(s.first)} <span>${esc(s.last)}</span>${s.nsea ? '<span class="tag">NSEA</span>' : ''}</h2>
+  $('profile').innerHTML = `<h2>${esc(nm(s))}${s.nsea ? '<span class="tag">NSEA</span>' : ''}</h2>
     <div class="note">${P.swims.length} swims${ages.length ? ` · ages ${Math.min(...ages)}–${Math.max(...ages)}` : ''}. Click an event for every swim, splits and where the best time sits among standards and records.</div>
     <div class="pills noprint" id="p-course"></div>
     <div class="block"><h3>Best times · ${CNAME[P.course]}</h3><table><tr><th>Event</th><th class="tm">Best</th><th>Age</th><th>Date</th><th>Meet</th><th class="n">Swims</th></tr>
@@ -365,7 +367,7 @@ function listTitle() {
   return `${n} · ${L.event === 'all' ? 'every event' : evName(...L.event.split(' ').map(Number))} · ${CNAME[L.course]} · ${L.sex ? (L.sex === 'F' ? 'Women' : 'Men') : 'Women and men'} · ${age} · ${when}${L.series ? ' · ' + sname(L.series) : ''}`;
 }
 function drawList() {
-  const find = L.find.trim().toLowerCase(), isMe = (r) => find.length >= 2 && (r.first + ' ' + r.last).toLowerCase().includes(find);
+  const find = L.find.trim().toLowerCase(), isMe = (r) => find.length >= 2 && (r.first + ' ' + r.last + ' ' + nm(r)).toLowerCase().includes(find);
   const cut = L.limit === 'all' ? Infinity : +L.limit, unit = L.mode === 'performers' ? 'swimmers' : 'swims';
   $('l-note').innerHTML = 'NSEA swims only, the same rules as the team boards. Age is the swimmer\'s age on the day of the swim; seasons run September 1 – August 31. '
     + (L.mode === 'performers' ? 'One line per swimmer, their best time.' : 'Every swim; a swimmer can appear more than once.')
@@ -377,13 +379,13 @@ function drawList() {
   const notes = [];
   const row = (r) => {
     const tags = (L.sex === '' ? `<span class="tag">${r.sex === 'F' ? 'W' : 'M'}</span>` : '') + (r.kind === 'L' ? '<span class="tag" title="Relay lead-off">R</span>' : '') + (r.nsea_rec === 0 ? '<span class="tag" title="Unattached high-school swim">HS</span>' : '') + (r.round === 'P' ? '<span class="tag" title="Prelims">P</span>' : r.round === 'S' ? '<span class="tag" title="Swim-off">SO</span>' : '');
-    return `<tr${isMe(r) ? ' class="me"' : ''}><td class="n">${r.rk}</td><td class="tm">${fmt(r.time_cs)}</td><td><a data-id="${r.swimmer_id}">${esc(r.first)} ${esc(r.last)}</a>${tags}</td><td class="n">${r.age ?? ''}</td><td class="mut">${esc(r.swim_date)}</td><td class="mut">${esc(r.meet)}</td></tr>`;
+    return `<tr${isMe(r) ? ' class="me"' : ''}><td class="n">${r.rk}</td><td class="tm">${fmt(r.time_cs)}</td><td><a data-id="${r.swimmer_id}">${esc(nm(r))}</a>${tags}</td><td class="n">${r.age ?? ''}</td><td class="mut">${esc(r.swim_date)}</td><td class="mut">${esc(r.meet)}</td></tr>`;
   };
   let html = '';
   for (const k of order) {
     const list = byEv.get(k), top = list.filter((r) => r.rk <= cut), below = list.filter((r) => r.rk > cut);
     const name = evName(...k.split(' ').map(Number)), of = list[0].of_n;
-    const mine = list.find(isMe); if (mine) notes.push(`<b>${esc(mine.first)} ${esc(mine.last)}</b> · ${name}: #${mine.rk} of ${of} ${unit} (${fmt(mine.time_cs)})`);
+    const mine = list.find(isMe); if (mine) notes.push(`<b>${esc(nm(mine))}</b> · ${name}: #${mine.rk} of ${of} ${unit} (${fmt(mine.time_cs)})`);
     html += `<div class="block list"><h3>${L.event === 'all' ? `<a class="evlink" data-ev="${k}" title="Open this event">${name}</a>` : esc(listTitle())}<span class="cnt">${of} ${unit}</span></h3>
       <table><tr><th class="n">#</th><th class="tm">Time</th><th>Name</th><th class="n">Age</th><th>Date</th><th>Meet</th></tr>
       ${top.map(row).join('')}${below.length ? '<tr class="gap"><td colspan="6">· · ·</td></tr>' + below.map(row).join('') : ''}</table></div>`;
@@ -397,9 +399,9 @@ function drawList() {
   };
 }
 function csv() {
-  const head = ['event', 'rank', 'time', 'first', 'last', 'sex', 'age', 'date', 'meet', 'relay lead-off', 'HS unattached', 'round'];
+  const head = ['event', 'rank', 'time', 'last', 'first', 'sex', 'age', 'date', 'meet', 'relay lead-off', 'HS unattached', 'round'];
   const q = (v) => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const body = LR.map((r) => [evName(r.distance, r.stroke), r.rk, fmt(r.time_cs), r.first, r.last, r.sex, r.age, r.swim_date, r.meet, r.kind === 'L' ? 'Y' : '', r.nsea_rec === 0 ? 'Y' : '', r.round].map(q).join(','));
+  const body = LR.map((r) => [evName(r.distance, r.stroke), r.rk, fmt(r.time_cs), r.last, r.first, r.sex, r.age, r.swim_date, r.meet, r.kind === 'L' ? 'Y' : '', r.nsea_rec === 0 ? 'Y' : '', r.round].map(q).join(','));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([[head.join(','), ...body].join('\n')], { type: 'text/csv' })); a.download = 'nsea-top-times.csv'; a.click();
 }
 

@@ -4,6 +4,8 @@
 <div id="ac" class="ac"><p class="cp-loading">Loading…</p></div>
 <noscript><p>The admin console needs JavaScript.</p></noscript>
 <script is:inline src="/assets/rich.js"></script>
+<script is:inline src="/js/report-kit.js"></script>
+<script is:inline src="/admin/reports.js"></script>
 
 <script is:inline>
 (function () {
@@ -78,7 +80,7 @@
         el('nav', { class: 'ac-nav', 'aria-label': 'Admin sections' }, navItems()),
         el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
   }
-  function go(v) { view = v; ({ overview: vOverview, families: vFamilies, carpool: vCarpool, events: vEvents, schedule: vSchedule, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, carpool: vCarpool, events: vEvents, schedule: vSchedule, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -1519,31 +1521,14 @@
   }
 
   // ---------- reports (coach-only results reports; private storage) ----------
+  // Reports live in their own file (public/admin/reports.js, Dec 2 2026): live reports from the results database and the
+  // uploaded report pages, all opened inside the console.
   function vReports() {
     var box = el('div', null, loading()); shell(box);
-    api('GET', '/reports').then(function (o) {
-      var rows = o.reports.length ? o.reports.map(function (r) {
-        return el('div', { class: 'cp-row' }, el('strong', null, r.name.replace(/\.html$/, '')), el('span', { class: 'cp-small' }, ' ' + Math.round(r.size / 1024) + ' KB, updated ' + date(r.uploaded) + ' '),
-          el('a', { class: 'btn small', href: '/api/admin/reports/view/' + encodeURIComponent(r.name), target: '_blank', rel: 'noopener' }, 'Open'),
-          o.owner ? btn('Delete', function () { if (confirm('Delete ' + r.name + '?')) api('POST', '/reports/delete', { name: r.name }).then(function () { flash = 'Deleted.'; vReports(); }).catch(function (e) { alert(e.message); }); }, 'ghost') : null);
-      }) : el('p', { class: 'cp-empty' }, 'No reports uploaded yet.');
-      var up = null;
-      if (o.owner) {
-        var file = el('input', { type: 'file', accept: '.html,text/html', multiple: 'multiple' });
-        var out = el('div');
-        up = el('div', { class: 'cp-panel' }, el('h3', null, 'Upload reports'), el('p', { class: 'cp-small' }, 'Choose the report pages built from the results database. A file with the same name replaces the old one.'), file,
-          btn('Upload', function () {
-            var fs = Array.prototype.slice.call(file.files); if (!fs.length) { out.replaceChildren(msg('err', 'Choose at least one file.')); return; }
-            out.replaceChildren(msg('ok', 'Uploading…'));
-            fs.reduce(function (p, f) { return p.then(function () { return f.text().then(function (t) { return api('POST', '/reports/upload', { name: f.name, html: t }); }); }); }, Promise.resolve())
-              .then(function () { flash = fs.length + ' report' + (fs.length > 1 ? 's' : '') + ' uploaded.'; vReports(); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
-          }), out);
-      }
-      box.replaceChildren(el('h2', null, 'Reports'),
-        el('p', { class: 'cp-small' }, 'Coach-only. These pages show swimmer names and times, so they are stored privately and open only for signed-in admins with Reports access. Every view is logged.'),
-        el('div', { class: 'cp-panel' }, rows), up);
-    }).catch(function (e) { fail(box, e); });
+    if (!window.NSEAReports || !window.NSEAKit) { box.replaceChildren(msg('err', 'The reports could not load. Reload the page.')); return; }
+    window.NSEAReports.mount(box, { api: api, date: date });
   }
+
 
   // ---------- coaching schedule ----------
   // Who is on deck for every practice (from the coaching grid + the practice schedule), coach time off, hours and the meet log.
@@ -2005,6 +1990,7 @@
           if (!me) return signedOut(why);
           var h = location.hash.match(/^#(timeoff-(\d+)|coachsched)$/);
           if (h && me.modules.indexOf('coachsched') >= 0) { csTab = h[2] ? 'timeoff' : 'week'; csOpen = h[2] || null; history.replaceState(null, '', location.pathname); go('coachsched'); }
+          else if (/^#reports/.test(location.hash) && me.modules.indexOf('reports') >= 0) go('reports');   // a report link (settings in the address)
           else go('overview');
         });
     });

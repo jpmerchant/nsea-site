@@ -1,0 +1,70 @@
+// Shared report kit: Last, First names, last-name sort, times, and faster-is-up charts (Dec 2 2026).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../public/js/report-kit.js';
+const K = globalThis.NSEAKit;
+
+test('kit: names read Last, First from every shape the tools use', () => {
+  assert.equal(K.name('Eliza', 'Amin'), 'Amin, Eliza');
+  assert.equal(K.name({ first: 'Eliza', last: 'Amin' }), 'Amin, Eliza');
+  assert.equal(K.name({ n: 'Bryan', ln: 'Blair' }), 'Blair, Bryan');
+  assert.equal(K.name({ name: 'Blair, Abigail' }), 'Blair, Abigail');
+  assert.equal(K.name('Mila Yarnoz'), 'Yarnoz, Mila');
+  assert.equal(K.name({ first: '', last: 'Solo' }), 'Solo');
+  assert.equal(K.shortName('Eliza', 'Amin'), 'Amin, E.');
+});
+
+test('kit: swimmers sort by last name, then first name, ignoring case and accents', () => {
+  const list = [{ n: 'Bryan', ln: 'Blair' }, { n: 'Abigail', ln: 'Blair' }, { n: 'Zed', ln: 'blairs' }, { n: 'Eliza', ln: 'Amin' }, { n: 'Ana', ln: 'Ávila' }];
+  assert.deepEqual(K.sortByName(list).map((s) => K.name(s)), ['Amin, Eliza', 'Ávila, Ana', 'Blair, Abigail', 'Blair, Bryan', 'blairs, Zed']);
+  // the old (ln + n) joined sort put "Blairs, Zed" between the Blairs when a first name sorted after "s"
+  const old = [{ n: 'Zed', ln: 'Blair' }, { n: 'Amy', ln: 'Blairs' }];
+  assert.deepEqual(K.sortByName(old).map((s) => s.ln), ['Blair', 'Blairs']);
+});
+
+test('kit: times format and parse both ways; changes are signed', () => {
+  assert.equal(K.fmtTime(5891), '58.91');
+  assert.equal(K.fmtTime(17210), '2:52.10');
+  assert.equal(K.parseTime('2:52.10Y'), 17210);
+  assert.equal(K.parseTime('58.91'), 5891);
+  assert.ok(Number.isNaN(K.parseTime('NT')));
+  assert.equal(K.fmtChange(-123), '-1.23');
+  assert.equal(K.fmtChange(40), '+0.40');
+  assert.equal(K.seasonOf('2026-11-13'), '2026-27');
+  assert.equal(K.seasonOf('2026-08-31'), '2025-26');
+});
+
+test('kit: on every chart the faster value is higher', () => {
+  const t = K.yTime(5000, 6000, 10, 210);   // times: smaller is faster
+  assert.ok(t(5000) < t(6000), 'faster time sits higher (smaller y)');
+  const s = K.ySpeed(1.2, 1.8, 10, 210);    // speeds: bigger is faster
+  assert.ok(s(1.8) < s(1.2));
+  const svg = K.lineChart({ series: [{ label: 'A', values: [3000, 3300] }], xLabels: ['50', '100'], kind: 'time' });
+  const ys = [...svg.matchAll(/<circle cx="[\d.]+" cy="([\d.]+)"/g)].map((m) => +m[1]);
+  assert.ok(ys[0] < ys[1], 'the 30.00 split is drawn above the 33.00 split');
+  assert.match(svg, /higher on the chart = faster/);
+});
+
+test('kit: CSV quotes what needs quoting', () => {
+  assert.equal(K.csv([['Swimmer', 'Time'], ['Blair, Abigail', '57.19']]), 'Swimmer,Time\r\n"Blair, Abigail",57.19\r\n');
+});
+
+test('kit: nameKey sorts as plain strings the same way as byName', () => {
+  const list = [{ n: 'Zed', ln: 'Blair' }, { n: 'Amy', ln: 'Blairs' }, { n: 'Ana', ln: 'Ávila' }, { n: 'Bo', ln: 'avery' }];
+  const byKey = list.slice().sort((a, b) => (K.nameKey(a) < K.nameKey(b) ? -1 : 1)).map((s) => s.ln);
+  assert.deepEqual(byKey, K.sortByName(list).map((s) => s.ln));
+});
+
+test('kit: nameKey also sorts right with localeCompare and with names that have spaces', () => {
+  const list = [{ n: 'Zed', ln: 'Van' }, { n: 'Amy', ln: 'Van Dyke' }, { n: 'Bo', ln: 'Blairs' }, { n: 'Zoe', ln: 'Blair' }];
+  const want = K.sortByName(list).map((s) => s.ln);
+  assert.deepEqual(want, ['Blair', 'Blairs', 'Van', 'Van Dyke']);
+  assert.deepEqual(list.slice().sort((a, b) => K.nameKey(a).localeCompare(K.nameKey(b))).map((s) => s.ln), want);
+  assert.deepEqual(list.slice().sort((a, b) => (K.nameKey(a) < K.nameKey(b) ? -1 : 1)).map((s) => s.ln), want);
+});
+
+test('kit: safe to inline in a script element (no closing script tag text)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../public/js/report-kit.js', import.meta.url), 'utf8');
+  assert.ok(!/<\/script/i.test(src));
+});
