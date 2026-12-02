@@ -340,3 +340,114 @@ test('calendar through JP’s Apps Script: setup code carries the key, URL is ch
   assert.equal(r2.status, 200);
   assert.match(e.db.prepare('SELECT cal_error FROM co_posts WHERE request_id = ?').get(r2.json.id).cal_error, /Wrong key/);
 });
+
+test('Chat messages: short-notice time off posts once (as asked), follow-ups go in its thread; requests made early or imported never post', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const { etToday, addDays, dow } = await import('../worker/schedule.mjs');
+  const today = etToday();
+  // next Riptide days for Andy (Mon/Tue/Thu/Fri) 3+ days out, and one 20+ days out
+  let near = addDays(today, 3); while (![0, 1, 3, 4].includes(dow(near))) near = addDays(near, 1);
+  let far = addDays(today, 20); while (![0, 1, 3, 4].includes(dow(far))) far = addDays(far, 1);
+  // asked weeks ahead: no post now, and none later when the day comes within 7 days (it isn't short notice)
+  const f1 = fakeFetch();
+  const early = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: far, slot: 'Riptide|PM', cover_how: 'already' }] }, f1);
+  assert.equal(f1.of('chat.googleapis.com').length, 0);
+  e.db.prepare(`UPDATE co_lines SET date = ? WHERE request_id = ?`).run(near, early.json.id); // the day is now close, but it was asked for long ago
+  e.db.prepare(`UPDATE co_lines SET added_at = datetime('now', '-30 days') WHERE request_id = ?`).run(early.json.id);
+  const f2 = fakeFetch();
+  await cs.runDaily(e, f2);
+  assert.equal(f2.of('chat.googleapis.com').length, 0, 'not a reminder');
+  // asked 3 days ahead: posts, threaded
+  const f3 = fakeFetch();
+  const r = await call(e, RACHEL, 'POST', '/coachsched/requests', { note: 'Sick kid', lines: [{ date: addDays(today, 1) <= today ? today : (() => { let d = addDays(today, 2); while (![0, 1, 3, 4].includes(dow(d))) d = addDays(d, 1); return d; })(), slot: 'Breakers|PM', cover_how: 'coach', cover_id: ids.D }] }, f3);
+  const posted = f3.of('chat.googleapis.com');
+  assert.equal(posted.length, 1);
+  assert.match(posted[0].url, /messageReplyOption=REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD/);
+  const b = JSON.parse(posted[0].body);
+  assert.equal(b.thread.threadKey, `timeoff-${r.json.id}`);
+  assert.match(b.text, /^\*Rachel Soubier\* · short-notice time off \(pending\)/);
+  assert.match(b.text, /Devin covering \(not confirmed yet\)/); assert.match(b.text, /Note: Sick kid/);
+  // approve → a follow-up reply in the same thread, using the follow-up text
+  const f4 = fakeFetch();
+  await call(e, JP, 'POST', `/coachsched/requests/${r.json.id}/decide`, { action: 'approve' }, f4);
+  const up = f4.of('chat.googleapis.com').map((c) => JSON.parse(c.body));
+  assert.equal(up.length, 1); assert.equal(up[0].thread.threadKey, `timeoff-${r.json.id}`); assert.match(up[0].text, /^\*approved\*/);
+  // syncing again posts nothing new
+  const f5 = fakeFetch(); await cs.runDaily(e, f5);
+  assert.equal(f5.of('chat.googleapis.com').length, 0);
+  // imported requests never post
+  e.db.prepare(`INSERT INTO co_requests (coach_id, status, source, created_by) VALUES (?, 'approved', 'import', 'jp@nseaswim.com')`).run(ids.D);
+  const imp = e.db.prepare('SELECT MAX(id) id FROM co_requests').get().id;
+  e.db.prepare(`INSERT INTO co_lines (request_id, date, slot, cover_how, added_at) VALUES (?, ?, 'Splash|PM', 'none', datetime('now'))`).run(imp, addDays(today, 2));
+  const f6 = fakeFetch(); await cs.syncRequest(e, imp, {}, f6);
+  assert.equal(f6.of('chat.googleapis.com').length, 0);
+  // switched off: nothing posts
+  await call(e, JP, 'POST', '/coachsched/settings', { chat_msgs: { lastminute: { on: false } } });
+  const f7 = fakeFetch();
+  await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: near, slot: 'Riptide|PM', part: 'late', at_time: '17:45', cover_how: 'already' }] }, f7);
+  assert.equal(f7.of('chat.googleapis.com').length, 0);
+});
+
+test('Chat messages: settings are checked, text is editable with fill-ins, Preview and Send test; weekly, hours, changes and coverage post on their own triggers', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const chatmod = await import('../worker/coachchat.mjs');
+  const { etToday, addDays, mondayOf } = await import('../worker/schedule.mjs');
+  const today = etToday();
+  const st = (await call(e, JP, 'GET', '/coachsched/settings')).json;
+  assert.deepEqual(Object.keys(st.msgTypes), ['lastminute', 'weekly', 'assigned', 'changes', 'hours']);
+  assert.equal(st.chatMsgs.lastminute.on, true); assert.equal(st.chatMsgs.weekly.on, false);
+  assert.equal((await call(e, JP, 'POST', '/coachsched/settings', { chat_msgs: { weekly: { text: '   ' } } })).status, 400);
+  assert.equal((await call(e, RACHEL, 'POST', '/coachsched/test', { what: 'preview', type: 'weekly' })).status, 403);
+  // Preview uses the text being edited; unknown fill-ins stay visible
+  const pv = (await call(e, JP, 'POST', '/coachsched/test', { what: 'preview', type: 'hours', msg: { text: 'Due {due} for {period} {oops}' } })).json.text;
+  assert.match(pv, /^Due \w{3} \d+\/\d+ for .* – .* \{oops\}$/);
+  // weekly: only what differs from the grid
+  e.db.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, by_email) VALUES (?, 'Breakers|PM', ?, 'add', 'jp@nseaswim.com')`).run(addDays(mondayOf(today), 4), ids.R);
+  const wk = (await call(e, JP, 'POST', '/coachsched/test', { what: 'preview', type: 'weekly', msg: { which: 'this' } })).json.text;
+  assert.match(wk, /^\*Coaching, week of Mon/); assert.match(wk, /Breakers PM: Rachel’s turn/); assert.doesNotMatch(wk, /Tidepool PM/);
+  // turn weekly + hours + changes + assigned on (custom text), then drive the minute tick
+  await call(e, JP, 'POST', '/coachsched/settings', { chat_msgs: { weekly: { on: true, dow: 0, hour: 6 }, hours: { on: true, hour: 18 }, changes: { on: true, days: 7 }, assigned: { on: true, days: 7, text: 'COVER {when} {practice}: {coaches}{note}' } } });
+  // a Monday 6 AM ET
+  let mon = mondayOf(addDays(today, 7));
+  const at = (date, hourEt) => new Date(Date.parse(date + 'T00:00:00Z') + (hourEt + 5) * 3600000);
+  const f1 = fakeFetch();
+  let res = await cs.runChatTick(e, f1, at(mon, 6));
+  assert.equal(res.weekly, true);
+  res = await cs.runChatTick(e, f1, at(mon, 6)); // same hour again: not twice
+  assert.equal(res.weekly, undefined);
+  assert.equal(f1.of('chat.googleapis.com').length, 1);
+  const f2 = fakeFetch(); res = await cs.runChatTick(e, f2, at(mon, 7));
+  assert.equal(res.weekly, undefined);
+  // hours: the day before due (pay periods anchored on 11/23; due = Monday after a period)
+  const due = cs.payPeriod({ pay_start: '2026-11-23', pay_days: 14 }, addDays(today, 14)).due;
+  const f3 = fakeFetch(); res = await cs.runChatTick(e, f3, at(addDays(due, -1), 18));
+  assert.equal(res.hours, true);
+  assert.match(JSON.parse(f3.of('chat.googleapis.com')[0].body).text, /^Hours for .* are due /);
+  // changes: approved fewer than 7 days before the practice → one message for the batch, once; approved weeks ahead → never
+  const d2 = addDays(today, 2), d30 = addDays(today, 30);
+  e.db.prepare(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, reason, source, confidence, status, created_by, decided_by, decided_at)
+    VALUES (?, 'Surge', 'PM', 'time', '5:15 - 6:45', 'HS meet', '', 'manual', 'likely', 'approved', 'jp', 'jp', datetime('now')),
+           (?, 'All', 'PM', 'cancel', '', 'Pool closed', '', 'manual', 'likely', 'approved', 'jp', 'jp', datetime('now')),
+           (?, 'Senior', 'AM', 'cancel', '', '', '', 'manual', 'likely', 'approved', 'jp', 'jp', datetime('now'))`).run(d2, d2, d30);
+  const f4 = fakeFetch(); res = await cs.runChatTick(e, f4, new Date());
+  assert.equal(res.changes, 2);
+  const ct = JSON.parse(f4.of('chat.googleapis.com')[0].body).text;
+  assert.match(ct, /Surge PM: moved to 5:15 - 6:45 \(HS meet\)/); assert.match(ct, /All groups PM: cancelled \(Pool closed\)/); assert.doesNotMatch(ct, /Senior/);
+  const f5 = fakeFetch(); res = await cs.runChatTick(e, f5, new Date());
+  assert.equal(res.changes, undefined);
+  // coverage you set: posts for a practice within 7 days, with the custom text; not for one further out
+  let fri = addDays(today, 1); while (chatmod.etNow(new Date(fri + 'T17:00:00Z')).dow !== 4) fri = addDays(fri, 1);
+  const f6 = fakeFetch();
+  await call(e, JP, 'POST', '/coachsched/assign', { date: fri, slot: 'Breakers|PM', coaches: [ids.J], note: 'Rachel at work' }, f6);
+  assert.match(JSON.parse(f6.of('chat.googleapis.com')[0].body).text, /^COVER \w{3} \d+\/\d+ Breakers PM .*: JP \(Rachel at work\)$/);
+  const f7 = fakeFetch();
+  await call(e, JP, 'POST', '/coachsched/assign', { date: addDays(fri, 21), slot: 'Breakers|PM', coaches: [ids.R] }, f7);
+  assert.equal(f7.of('chat.googleapis.com').length, 0);
+  // Send test marks the message
+  const f8 = fakeFetch();
+  const tst = await call(e, JP, 'POST', '/coachsched/test', { what: 'sendtest', type: 'lastminute' }, f8);
+  assert.equal(tst.json.ok, true); assert.match(JSON.parse(f8.of('chat.googleapis.com')[0].body).text, /^\[Test\] \*Andy Harrison\*/);
+  // no webhook: the tick does nothing
+  await call(e, JP, 'POST', '/coachsched/settings', { chat_webhook: '' });
+  assert.deepEqual(await cs.runChatTick(e, fakeFetch(), at(mon, 6)), { skipped: true });
+});

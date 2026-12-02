@@ -8,8 +8,8 @@
 //   covered, and JP approves, denies or asks for more. A named covering coach is asked to confirm. Editing an approved
 //   request sends it back for approval. "Change the practice time" / "cancel the practice" (last resort) drop a
 //   suggestion into the Practice Schedule queue once JP approves.
-// * Alerts: JP gets a push (ntfy, its own topic). Anything within `chat_days` (7) of today goes to the coaches'
-//   Google Chat space (incoming webhook), including requests made earlier that move into the window (daily cron).
+// * Alerts: JP gets a push (ntfy, its own topic). The coaches' Google Chat space gets the messages set up under
+//   Alerts & settings › Chat messages (coachchat.mjs): short-notice time off, weekly summary, coverage, changes, hours.
 //   Pending and approved requests are written straight onto the Coaches Calendar (service account), and taken off
 //   when denied or withdrawn.
 // * Hours: practice coverage only (not a timesheet), per two-week pay period. Meets don't count toward hours; the meet
@@ -20,6 +20,7 @@ import { json, fail, clean } from './util.mjs';
 import { isManager, linkedCoach } from './staff.mjs';
 import { loadConfig as loadSched, seasonFor, baseTime, addDays, dow, mondayOf, etToday, parseRange } from './schedule.mjs';
 import { SCHED_GROUPS } from '../src/data/schedule-defaults.mjs';
+import { MSG_TYPES, msgCfg, parseMsgs, fill, postChat, isShortNotice, weekChanges, etNow, dueNow, WEBHOOK_OK } from './coachchat.mjs';
 import { saInfo, calendarRoute, calPut, calDelete, calPing, appsScriptCode, SCRIPT_URL_OK } from './google.mjs';
 
 const KEY = 'coaching-schedule';
@@ -31,7 +32,6 @@ export const COVER_HOW = ['coach', 'already', 'time', 'cancel', 'none'];
 const LIVE = ['pending', 'info', 'approved'];
 export const COACHES_CAL = 'c_bgfeutp46die53q8k0jneq9c00@group.calendar.google.com';
 const TOPIC_OK = /^[A-Za-z0-9_-]{12,64}$/;
-const WEBHOOK_OK = /^https:\/\/chat\.googleapis\.com\/v1\/spaces\/[A-Za-z0-9_-]+\/messages\?\S+$/;
 const DAY3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 // ---------- small helpers ----------
@@ -252,15 +252,7 @@ async function push(env, cfg, title, body, click, fetchImpl = fetch) {
     return r.ok;
   } catch { return false; }
 }
-async function chat(env, cfg, text, fetchImpl = fetch) {
-  const url = cfg.settings.chat_webhook;
-  if (!WEBHOOK_OK.test(url || '')) return false;
-  try {
-    const r = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
-    return r.ok;
-  } catch { return false; }
-}
+const chat = (env, cfg, text, fetchImpl = fetch, threadKey = null) => postChat(cfg.settings, text, threadKey, fetchImpl);
 function coverText(cfg, l, byId) {
   if (l.cover_how === 'coach') return l.cover_id && byId[l.cover_id] ? `${firstName(byId[l.cover_id].name)} covering${l.cover_status === 'accepted' ? '' : l.cover_status === 'declined' ? ' (declined)' : ' (not confirmed yet)'}` : 'no cover named';
   return { already: 'others already on deck', time: 'practice time to change', cancel: 'practice to be cancelled', none: 'not covered yet' }[l.cover_how] || '';
@@ -319,28 +311,35 @@ export async function syncRequest(env, id, ctx = {}, fetchImpl = fetch) {
         await env.DB.prepare(`UPDATE co_posts SET cal_error = ? WHERE request_id = ? AND date = ?`).bind(clean(e.message, 200), id, d).run();
       }
     }
-    // chat: only days within the window; a day that drops out of the request counts as withdrawn
-    if (daysApart(today, d) <= (+cfg.settings.chat_days || 7)) {
+    // chat (short-notice time off): a day is posted when one of its practices was asked for fewer than N days ahead;
+    // once posted, later changes to that day (approved, cover, denied, withdrawn) follow in the same thread
+    const lm = msgCfg(cfg.settings).lastminute;
+    if (lm.on && r.source !== 'import' && (p.chat_state || mine.some((l) => isShortNotice(l, lm.days)))) {
       const st = live ? word : (p.chat_state ? (r.status === 'denied' ? 'denied' : 'withdrawn') : '');
       const sig = st + (live ? ':' + mine.map((l) => l.slot + l.part + l.at_time + l.cover_how + (l.cover_id || '') + l.cover_status).join(',') : '');
-      if (st && sig !== p.chat_state) chatLines.push({ d, st, sig, text: live ? mine.map((l) => lineText(cfg, l, byId)).join('; ') : '' });
+      if (st && sig !== p.chat_state) chatLines.push({ d, st, sig, first: !p.chat_state, lines: live ? mine : [] });
     }
   }
   if (chatLines.length && WEBHOOK_OK.test(cfg.settings.chat_webhook || '')) {
-    const head = `*${name}* · time off`;
-    const text = head + '\n' + chatLines.map((c) => `${shortDay(c.d)} · *${c.st}*${c.text ? ' · ' + c.text : ''}`).join('\n') +
-      (r.status === 'denied' && r.reply ? `\nJP: ${r.reply}` : '');
-    if (await chat(env, cfg, text, fetchImpl))
+    const lm = msgCfg(cfg.settings).lastminute;
+    const firstPost = !posts.some((x) => x.chat_state) && chatLines.every((c) => c.first);
+    const statusWord = chatLines.length && chatLines.every((c) => c.st === chatLines[0].st) ? chatLines[0].st : word;
+    const vars = { coach: name, first: firstName(name), status: statusWord,
+      practices: chatLines.map((c) => c.lines.length ? c.lines.map((l) => `• ${shortDay(c.d)} · ${lineText(cfg, l, byId)}`).join('\n') : `• ${shortDay(c.d)} · ${c.st}`).join('\n'),
+      dates: chatLines.map((c) => shortDay(c.d)).join(', '), note: r.note ? `Note: ${r.note}\n` : '', reply: r.reply && ['denied', 'info'].includes(r.status) ? `\nJP: ${r.reply}` : '',
+      link: `${origin}/admin/#timeoff-${id}` };
+    const text = fill(firstPost ? lm.text : lm.update, vars);
+    if (await chat(env, cfg, text, fetchImpl, lm.thread ? `timeoff-${id}` : null))
       for (const c of chatLines) await env.DB.prepare(`UPDATE co_posts SET chat_state = ?, chat_at = datetime('now') WHERE request_id = ? AND date = ?`).bind(c.sig, id, c.d).run();
   }
 }
 
-// Daily (cron): requests moving into the Chat window get posted; calendar catches up; JP gets one digest push.
+// Daily (cron): the calendar catches up (requests coming within 60 days); JP gets one digest push.
 export async function runDaily(env, fetchImpl = fetch, now = new Date()) {
   const today = etToday(now), cfg = await loadCfg(env), coaches = await coachList(env), sched = await loadSched(env);
   const ids = (await env.DB.prepare(`SELECT DISTINCT l.request_id id FROM co_lines l WHERE l.date >= ? AND l.date <= ?`).bind(today, addDays(today, 60)).all()).results.map((x) => x.id);
   for (const id of ids) await syncRequest(env, id, { cfg, coaches, sched, today }, fetchImpl).catch((e) => console.error('coach sync', id, e && e.message));
-  const soon = addDays(today, +cfg.settings.chat_days || 7);
+  const soon = addDays(today, 7);
   const { entries } = await scheduleFor(env, today, soon, { cfg, coaches, sched });
   const holes = entries.filter((e) => e.uncovered || e.toAssign);
   const pend = (await env.DB.prepare(`SELECT COUNT(DISTINCT r.id) n FROM co_requests r JOIN co_lines l ON l.request_id = r.id WHERE r.status IN ('pending','info') AND l.date >= ? AND l.date <= ?`).bind(today, soon).first()).n;
@@ -353,6 +352,70 @@ export async function runDaily(env, fetchImpl = fetch, now = new Date()) {
     await push(env, cfg, 'Coaching schedule: this week', parts.join('. ') + '.', 'https://nsea-site.jp-a16.workers.dev/admin/#coachsched', fetchImpl);
   }
   return { synced: ids.length, holes: holes.length, pending: pend };
+}
+
+// Every minute (cron): timed Chat messages (weekly summary, hours reminder) and short-notice practice changes.
+// Each timed message is sent at most once per day it is due (site_data 'coaching-chat-sent').
+export async function runChatTick(env, fetchImpl = fetch, now = new Date()) {
+  const cfg = await loadCfg(env);
+  if (!WEBHOOK_OK.test(cfg.settings.chat_webhook || '')) return { skipped: true };
+  const msgs = msgCfg(cfg.settings), t = etNow(now), out = {};
+  const sentRow = await env.DB.prepare(`SELECT json FROM site_data WHERE key = 'coaching-chat-sent'`).first();
+  const sent = sentRow ? JSON.parse(sentRow.json) : {};
+  const mark = async (k) => { sent[k] = t.date; await env.DB.prepare(`INSERT INTO site_data (key, json, updated_by) VALUES ('coaching-chat-sent', ?, 'cron') ON CONFLICT(key) DO UPDATE SET json = excluded.json, updated_at = datetime('now')`).bind(JSON.stringify(sent)).run(); };
+  if (dueNow('weekly', msgs.weekly, t) && sent.weekly !== t.date) {
+    if (await chat(env, cfg, await composeMessage(env, cfg, 'weekly', msgs.weekly, { today: t.date }), fetchImpl)) { await mark('weekly'); out.weekly = true; }
+  }
+  const period = payPeriod(cfg.settings, t.date); // the reminder goes out on the period's last day, the day before hours are due
+  if (dueNow('hours', msgs.hours, t, { due: period.due }) && sent.hours !== t.date) {
+    if (await chat(env, cfg, await composeMessage(env, cfg, 'hours', msgs.hours, { today: t.date }), fetchImpl)) { await mark('hours'); out.hours = true; }
+  }
+  if (msgs.changes.on) {
+    const rows = (await env.DB.prepare(`SELECT id, date, group_name, session, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND coach_chat_at IS NULL
+      AND date >= ? AND decided_at IS NOT NULL AND julianday(date) - julianday(date(decided_at, '-5 hours')) < ? ORDER BY date, group_name`).bind(t.date, msgs.changes.days).all()).results;
+    if (rows.length) {
+      const text = fill(msgs.changes.text, { changes: rows.map(changeLine).join('\n'), count: rows.length, link: `${SITE_ORIGIN}/admin/#coachsched` });
+      if (await chat(env, cfg, text, fetchImpl)) {
+        for (const x of rows) await env.DB.prepare(`UPDATE sched_changes SET coach_chat_at = datetime('now') WHERE id = ?`).bind(x.id).run();
+        out.changes = rows.length;
+      }
+    }
+  }
+  return out;
+}
+const SITE_ORIGIN = 'https://nsea-site.jp-a16.workers.dev';
+function changeLine(x) {
+  const what = x.kind === 'cancel' ? 'cancelled' : x.kind === 'time' ? `moved to ${x.value}` : x.kind === 'add' ? `added: ${x.value}` : `now ${x.value}`;
+  return `• ${shortDay(x.date)} · ${x.group_name === 'All' ? 'All groups' : x.group_name} ${x.session}: ${what}${x.note ? ` (${x.note})` : ''}`;
+}
+// The text of a message, from live data (also used for Preview / Send test in the console).
+export async function composeMessage(env, cfg, type, m, opt = {}) {
+  const today = opt.today || etToday(), link = `${SITE_ORIGIN}/admin/#coachsched`;
+  if (type === 'weekly') {
+    const monday = addDays(mondayOf(today), m.which === 'next' ? 7 : 0);
+    const { entries } = await scheduleFor(env, monday, addDays(monday, 6), { cfg });
+    const lines = weekChanges(entries, shortDay);
+    return fill(m.text, { week: shortDay(monday), changes: lines.length ? lines.join('\n') : 'No changes from the usual grid.', gaps: entries.filter((e) => e.uncovered).length, link });
+  }
+  if (type === 'hours') {
+    const p = payPeriod(cfg.settings, today);
+    return fill(m.text, { period: `${shortDay(p.start)} – ${shortDay(p.end)}`, due: shortDay(p.due), link: `${SITE_ORIGIN}/admin/#coachsched` });
+  }
+  if (type === 'assigned') {
+    const a = opt.assigned || { date: addDays(today, 2), practice: 'Breakers PM 5:15 - 6:45', coaches: 'Rachel', note: '' };
+    return fill(m.text, { when: shortDay(a.date), practice: a.practice, coaches: a.coaches || 'nobody', note: a.note ? ` (${a.note})` : '', link });
+  }
+  if (type === 'changes') {
+    const rows = opt.rows || (await env.DB.prepare(`SELECT date, group_name, session, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND date >= ? AND date <= ? ORDER BY date LIMIT 6`).bind(today, addDays(today, m.days)).all()).results;
+    const list = rows.length ? rows : [{ date: addDays(today, 3), group_name: 'Surge', session: 'PM', kind: 'time', value: '5:15 - 6:45', note: 'example' }];
+    return fill(m.text, { changes: list.map(changeLine).join('\n'), count: list.length, link });
+  }
+  if (type === 'lastminute') {
+    const vars = { coach: 'Andy Harrison', first: 'Andy', status: 'pending', dates: shortDay(addDays(today, 2)),
+      practices: `• ${shortDay(addDays(today, 2))} · Riptide PM: Devin covering (not confirmed yet)`, note: 'Note: example\n', reply: '', link: `${SITE_ORIGIN}/admin/#timeoff-1` };
+    return fill(opt.update ? m.update : m.text, opt.update ? { ...vars, status: 'approved', practices: vars.practices.replace(' (not confirmed yet)', '') } : vars);
+  }
+  return '';
 }
 
 // ---------- requests ----------
@@ -392,8 +455,8 @@ async function writeLines(env, id, lines, old = []) {
     const o = old.find((x) => x.date === l.date && x.slot === l.slot);
     const same = o && o.cover_id === l.cover_id && o.cover_how === l.cover_how;
     const cs = l.cover_how === 'coach' ? (same && o.cover_status ? o.cover_status : 'asked') : '';
-    await env.DB.prepare(`INSERT INTO co_lines (request_id, date, slot, part, at_time, cover_id, cover_how, cover_note, cover_status, captyn, sched_change_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(id, l.date, l.slot, l.part, l.at_time, l.cover_id, l.cover_how, l.cover_note, cs, same ? o.captyn : 0, o ? o.sched_change_id : null).run();
+    await env.DB.prepare(`INSERT INTO co_lines (request_id, date, slot, part, at_time, cover_id, cover_how, cover_note, cover_status, captyn, sched_change_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
+      .bind(id, l.date, l.slot, l.part, l.at_time, l.cover_id, l.cover_how, l.cover_note, cs, same ? o.captyn : 0, o ? o.sched_change_id : null, o ? o.added_at || null : null).run();
   }
 }
 // "Change the practice time" / "cancel" -> a suggestion in the Practice Schedule queue (JP still approves it there).
@@ -487,7 +550,7 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     if (!manager) return fail(403, 'Only an owner or the Staff records role can change these settings.');
     const sa = saInfo(env);
     if (method === 'GET' && !cfg.settings.script_secret) { cfg.settings.script_secret = newTopic().replace('nsea-coaching-', '') + newTopic().slice(-10); await saveCfg(env, cfg, me.email); }
-    if (method === 'GET') return json({ calendarRoute: calendarRoute(env, cfg.settings), scriptUrl: cfg.settings.script_url || '', scriptCode: appsScriptCode(cfg.settings.script_secret), settings: { ...cfg.settings, script_secret: undefined, chat_webhook: cfg.settings.chat_webhook ? cfg.settings.chat_webhook.replace(/(key|token)=[^&]+/g, '$1=…') : '', chat_set: !!cfg.settings.chat_webhook },
+    if (method === 'GET') return json({ chatMsgs: msgCfg(cfg.settings), msgTypes: Object.fromEntries(Object.entries(MSG_TYPES).map(([k, t]) => [k, { label: t.label, help: t.help, fields: t.fields, vars: t.vars }])), calendarRoute: calendarRoute(env, cfg.settings), scriptUrl: cfg.settings.script_url || '', scriptCode: appsScriptCode(cfg.settings.script_secret), settings: { ...cfg.settings, script_secret: undefined, chat_webhook: cfg.settings.chat_webhook ? cfg.settings.chat_webhook.replace(/(key|token)=[^&]+/g, '$1=…') : '', chat_set: !!cfg.settings.chat_webhook },
       serviceAccount: sa ? sa.email : null, period: payPeriod(cfg.settings, today) });
     if (method === 'POST' && path === '/coachsched/settings') {
       const s = { ...cfg.settings };
@@ -498,7 +561,7 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
         if (w && !WEBHOOK_OK.test(w)) return fail(400, 'That does not look like a Google Chat webhook (it starts https://chat.googleapis.com/v1/spaces/…).');
         s.chat_webhook = w;
       }
-      if (body.chat_days != null) { const n = +body.chat_days; if (!Number.isInteger(n) || n < 0 || n > 30) return fail(400, 'Chat window: 0 to 30 days.'); s.chat_days = n; }
+      if (body.chat_msgs != null) { const pm = parseMsgs(body.chat_msgs, s.chat_msgs); if (pm.error) return fail(400, pm.error); s.chat_msgs = pm.msgs; }
       if (body.script_url != null) {
         const u = String(body.script_url).trim();
         if (u && !SCRIPT_URL_OK.test(u)) return fail(400, 'That does not look like an Apps Script Web app URL (it ends in /exec).');
@@ -514,7 +577,15 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     }
     if (method === 'POST' && path === '/coachsched/test') {
       if (body.what === 'push') return json({ ok: await push(env, cfg, 'Coaching schedule test', 'Push alerts for coach time off are working.', origin + '/admin/', fetchImpl) });
-      if (body.what === 'chat') return json({ ok: await chat(env, cfg, 'Coaching schedule: test message. Time off within 7 days will post here.', fetchImpl) });
+      if (body.what === 'chat') return json({ ok: await chat(env, cfg, 'Coaching Schedule: test message. The Chat messages switched on under Alerts & settings will post here.', fetchImpl) });
+      if (body.what === 'preview' || body.what === 'sendtest') {
+        if (!MSG_TYPES[body.type]) return fail(400, 'Unknown message.');
+        const pm = parseMsgs({ [body.type]: body.msg || {} }, cfg.settings.chat_msgs);
+        if (pm.error) return fail(400, pm.error);
+        const text = await composeMessage(env, cfg, body.type, pm.msgs[body.type], { update: !!body.update });
+        if (body.what === 'preview') return json({ ok: true, text });
+        return json({ ok: await chat(env, cfg, '[Test] ' + text, fetchImpl), text });
+      }
       if (body.what === 'calendar') {
         if (!calendarRoute(env, cfg.settings)) return fail(400, 'Paste the Web app URL first.');
         try { const name = await calPing(env, cfg.settings, fetchImpl); return json({ ok: true, calendar: name }); } catch (e) { return fail(400, e.message); }
@@ -687,6 +758,9 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     for (const id of want.filter((id) => !base.includes(id))) await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email) VALUES (?, ?, ?, 'add', ?, ?)`).bind(date, slot, id, note, me.email).run();
     for (const id of base.filter((id) => !want.includes(id))) await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email) VALUES (?, ?, ?, 'remove', ?, ?)`).bind(date, slot, id, note, me.email).run();
     await log('assign coverage', `${shortDay(date)} ${slotLabel(cfg, slot)}: ${want.map((id) => firstName(byId[id].name)).join(', ') || 'nobody'}`);
+    const am = msgCfg(cfg.settings).assigned;
+    if (am.on && date >= today && daysApart(today, date) < am.days)
+      await chat(env, cfg, await composeMessage(env, cfg, 'assigned', am, { assigned: { date, practice: `${day.label} ${day.text}`, coaches: want.map((id) => firstName(byId[id].name)).join(', '), note } }), fetchImpl);
     return json({ ok: true });
   }
   // Alternating slot: fill the next N weeks in turn, starting with one coach. Dates already picked are left alone.
@@ -707,6 +781,14 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       i = (i + 1) % order.length; filled++;
     }
     await log('alternate coverage', `${slotLabel(cfg, slot)} ${DAY3[wd]}: ${filled} dates`);
+    const am = msgCfg(cfg.settings).assigned;
+    if (am.on) {
+      const near = (await assignsBetween(env, today, addDays(today, am.days - 1))).filter((a) => a.slot === slot && a.kind === 'add' && a.note === 'alternating');
+      for (const a of near) {
+        const e = ents.find((x) => x.date === a.date);
+        if (e) await chat(env, cfg, await composeMessage(env, cfg, 'assigned', am, { assigned: { date: a.date, practice: `${e.label} ${e.text}`, coaches: firstName(byId[a.coach_id].name), note: '' } }), fetchImpl);
+      }
+    }
     return json({ ok: true, filled });
   }
 

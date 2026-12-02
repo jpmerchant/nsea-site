@@ -1904,12 +1904,49 @@
     }).catch(function (e) { fail(box, e); });
   }
 
+  // --- Chat messages: one card per type, each with on/off, timing, editable text, Preview and Send test ---
+  var CS_DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  function csHour(h) { return h === 0 ? '12 AM' : h < 12 ? h + ' AM' : h === 12 ? '12 PM' : (h - 12) + ' PM'; }
+  function csChatMsgs(o, msgs) {
+    var cards = Object.keys(o.msgTypes || {}).map(function (k) {
+      var t = o.msgTypes[k], m = msgs[k], out = el('div');
+      var num = function (f, lo, hi, label, suffix) { return el('label', { class: 'inline' }, label + ' ', el('input', { type: 'number', min: lo, max: hi, value: m[f], style: 'width:4.5em', onchange: function (e) { m[f] = +e.target.value; } }), suffix ? ' ' + suffix : ''); };
+      var sel = function (f, opts, label) { return el('label', { class: 'inline' }, label + ' ', el('select', { onchange: function (e) { m[f] = isNaN(+e.target.value) ? e.target.value : +e.target.value; } }, opts.map(function (x) { return el('option', { value: x[0], selected: String(m[f]) === String(x[0]) }, x[1]); }))); };
+      var area = function (f, label) { var a = el('textarea', { rows: 4, maxlength: 1500, class: 'cs-notebox', 'aria-label': t.label + ' ' + label, oninput: function (e) { m[f] = e.target.value; } }); a.value = m[f]; return el('label', { class: 'cs-notelabel' }, label, a); };
+      var opts = [];
+      if (t.fields.indexOf('days') >= 0) opts.push(num('days', 1, 30, 'Fewer than', 'days before the practice'));
+      if (t.fields.indexOf('dow') >= 0) opts.push(sel('dow', CS_DOW.map(function (d, i) { return [i, d]; }), 'Day'));
+      if (t.fields.indexOf('hour') >= 0) { var hs = []; for (var h = 0; h < 24; h++) hs.push([h, csHour(h)]); opts.push(sel('hour', hs, k === 'hours' ? 'At (the day before)' : 'At')); }
+      if (t.fields.indexOf('which') >= 0) opts.push(sel('which', [['this', 'that week'], ['next', 'the week after']], 'Covering'));
+      if (t.fields.indexOf('thread') >= 0) opts.push(el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: !!m.thread, onchange: function (e) { m.thread = e.target.checked; } }), ' Follow-ups as replies in the same thread'));
+      var run = function (what, update) {
+        out.replaceChildren(msg('ok', 'Working…'));
+        api('POST', '/coachsched/test', { what: what, type: k, msg: m, update: !!update }).then(function (r) {
+          out.replaceChildren.apply(out, [el('pre', { class: 'cs-preview' }, r.text), what === 'sendtest' ? msg(r.ok ? 'ok' : 'err', r.ok ? 'Sent to the Chat (marked [Test]).' : 'Not sent: check the webhook above.') : null].filter(Boolean));
+        }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
+      };
+      return el('details', { class: 'cp-panel cs-msg' + (m.on ? ' cs-msgon' : '') },
+        el('summary', null, el('strong', null, t.label), ' · ' + (m.on ? 'on' : 'off')),
+        el('p', { class: 'cp-small' }, t.help),
+        el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: !!m.on, onchange: function (e) { m.on = e.target.checked; } }), ' Send this message'),
+        el('div', { class: 'cp-inline' }, opts),
+        area('text', m.update != null ? 'Message' : 'Message'),
+        m.update != null ? area('update', 'Follow-up (reply in the thread)') : null,
+        el('p', { class: 'cp-small' }, 'Fill-ins: ', Object.keys(t.vars).map(function (v) { return el('span', { class: 'cs-var', title: t.vars[v] }, '{' + v + '} '); }), '· *bold*, _italic_, <link|text>'),
+        el('div', { class: 'cp-btns' }, btn('Preview', function () { run('preview'); }, 'ghost'), m.update != null ? btn('Preview follow-up', function () { run('preview', true); }, 'ghost') : null, btn('Send test', function () { run('sendtest'); }, 'ghost')),
+        out);
+    });
+    return el('div', { class: 'cp-panel' }, el('h3', null, 'Chat messages'),
+      el('p', { class: 'cp-small' }, 'What posts to the coaches’ Chat. Changes here take effect when you click Save settings at the bottom.'), cards);
+  }
+
   // --- alerts & settings (managers) ---
   function csSettings(box) {
     api('GET', '/coachsched/settings').then(function (o) {
       var s = o.settings, out = el('div');
       var hook = el('input', { type: 'url', placeholder: s.chat_set ? 'Saved (paste a new one to replace it)' : 'https://chat.googleapis.com/v1/spaces/…/messages?key=…&token=…', 'aria-label': 'Google Chat webhook' });
-      var days = el('input', { type: 'number', min: 0, max: 30, value: s.chat_days, 'aria-label': 'Days ahead for Chat' });
+      var msgs = JSON.parse(JSON.stringify(o.chatMsgs || {}));
+      var msgBox = csChatMsgs(o, msgs);
       var cal = el('input', { value: s.calendar_id, 'aria-label': 'Coaches Calendar id' });
       var scriptUrl = el('input', { type: 'url', value: o.scriptUrl, placeholder: 'https://script.google.com/macros/s/…/exec', 'aria-label': 'Web app URL' });
       var notify = el('input', { type: 'checkbox', checked: !!s.notify });
@@ -1922,8 +1959,9 @@
           el('div', { class: 'cp-btns' }, btn(s.ntfy_topic ? 'New topic' : 'Make a topic', function () { if (s.ntfy_topic && !confirm('Make a new topic? You will need to subscribe to it again.')) return; api('POST', '/coachsched/settings', { new_topic: true }).then(function () { flash = 'Topic made. Subscribe to it in ntfy.'; vCoachSched(); }).catch(function (e) { alert(e.message); }); }, 'ghost'), btn('Send a test', function () { test('push'); }, 'ghost'))),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Coaches’ Google Chat'),
           el('p', { class: 'cp-small' }, 'In the coaches’ Chat space: space name › Apps & integrations › Webhooks › Add webhook. Paste the URL here. ' + (s.chat_set ? 'A webhook is saved.' : 'Not set yet.')),
-          el('label', null, 'Webhook URL', hook), el('label', null, 'Post time off this many days ahead', days),
+          el('label', null, 'Webhook URL', hook),
           el('div', { class: 'cp-btns' }, btn('Send a test', function () { test('chat'); }, 'ghost'))),
+        msgBox,
         el('div', { class: 'cp-panel' }, el('h3', null, 'Coaches Calendar'),
           o.calendarRoute === 'script' ? el('p', null, '✓ Connected through your Apps Script.') : el('p', { class: 'fam-no' }, 'Not connected yet. Until it is, requests are saved but not put on the calendar; “Sync now” catches up afterwards.'),
           el('details', { open: o.calendarRoute !== 'script' }, el('summary', null, 'Set up (about 5 minutes, signed in as jp@nseaswim.com)'),
@@ -1944,7 +1982,7 @@
           el('div', { class: 'cp-inline' }, el('label', null, 'A period starting on ', pstart), el('label', null, 'Days per period ', plen))),
         out,
         el('div', { class: 'cp-btns' }, btn('Save settings', function () {
-          var b = { notify: notify.checked, chat_days: +days.value, calendar_id: cal.value, script_url: scriptUrl.value.trim(), pay_start: pstart.value, pay_days: +plen.value };
+          var b = { notify: notify.checked, chat_msgs: msgs, calendar_id: cal.value, script_url: scriptUrl.value.trim(), pay_start: pstart.value, pay_days: +plen.value };
           if (hook.value.trim()) b.chat_webhook = hook.value.trim();
           api('POST', '/coachsched/settings', b).then(function () { flash = 'Settings saved.'; vCoachSched(); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
         }), s.chat_set ? btn('Remove the webhook', function () { api('POST', '/coachsched/settings', { chat_webhook: '' }).then(function () { flash = 'Webhook removed.'; vCoachSched(); }); }, 'ghost') : null));
