@@ -589,9 +589,19 @@
     },
   ];
   // Planned next (Phase 3 / 5 of the reports plan, project doc claude/reports-platform-plan.md): shown so coaches can see what is coming.
+  // The report pages moved into the console in Phase 3 (Dec 2 2026): each is public/admin/reports/pages/<id>.html (code
+  // only, built from reports-src/ by scripts/build-report-pages.mjs) and loads its data from /api/admin/rpt/page.
+  var PAGES = [
+    { id: 'swimmer', title: 'Swimmer Report', group: 'Swimmer reports', blurb: 'One page per swimmer: best times, standards met and the next cut, record gaps, progression, splits, split comparison with the championship guide, speed drop-off.' },
+    { id: 'team', title: 'Team Report', group: 'Swimmer reports', blurb: 'Standards by swimmer, closest to a cut, and top times by event and age group.' },
+    { id: 'improvement', title: 'Improvement Report', group: 'Performance reports', blurb: 'Who dropped time over a period: by swimmer, biggest drops and by event.' },
+    { id: 'meet-recap', title: 'Meet Recap', group: 'Meet reports', blurb: 'For one meet: new standards, NSEA records, best times, first-time swims, near-misses and every swim.' },
+    { id: 'meet-comparison', title: 'Meet Comparison', group: 'Meet reports', blurb: 'Chosen meets side by side for the team, groups or one swimmer: participation, best times, standards, records, by group and event.' },
+    { id: 'race-comparison', title: 'Race Comparison', group: 'Meet reports', blurb: 'Prelims vs finals or races across meets: split by split, pacing, and where the time came from.' },
+    { id: 'eligibility', title: 'Meet Eligibility', group: 'Meet reports', tm: 'Meet Eligibility', blurb: 'Who is qualified for a championship meet: since dates, team entry deadline, bonus cuts, within reach.' },
+    { id: 'split-profiles', title: 'Split Profiles', group: 'Performance reports', blurb: 'How championship swimmers pace each event (by age, place and round), with any NSEA swim on top.' },
+  ];
   var COMING = [
-    ['Swimmer Report, Team Report, Meet Recap, Improvement', 'Moving into the console next (for now they open below as report pages).'],
-    ['Meet Comparison, Race Comparison, Meet Eligibility, Split Profiles', 'Moving into the console next.'],
     ['Entry reports', 'Meet entries, entry fees, entered / not entered, no-shows: planned.'],
   ];
 
@@ -601,7 +611,10 @@
     var cards = REPORTS.map(function (r) {
       return h('div', { class: 'rw-card' }, h('p', null, h('span', { class: 'rw-tag' }, 'Live'), h('span', { class: 'cp-small' }, r.group)), h('h3', null, r.title), h('p', { class: 'cp-small' }, r.blurb),
         h('button', { type: 'button', class: 'btn small', onclick: function () { openReport(box, r.id, {}); } }, 'Open'));
-    }).concat(COMING.map(function (c) {
+    }).concat(PAGES.map(function (r) {
+      return h('div', { class: 'rw-card' }, h('p', null, h('span', { class: 'rw-tag' }, 'Live'), h('span', { class: 'cp-small' }, r.group)), h('h3', null, r.title), h('p', { class: 'cp-small' }, r.blurb),
+        h('button', { type: 'button', class: 'btn small', onclick: function () { openPage(box, r.id); } }, 'Open'));
+    })).concat(COMING.map(function (c) {
       return h('div', { class: 'rw-card soon' }, h('p', null, h('span', { class: 'rw-tag', style: 'background:#eef1f2;color:#676d70' }, 'Coming next')), h('h3', null, c[0]), h('p', { class: 'cp-small' }, c[1]));
     }));
     box.replaceChildren(
@@ -644,6 +657,21 @@
       run();
     }).catch(function (e) { box.replaceChildren(h('p', { class: 'cp-msg err', role: 'alert' }, e.message)); });
   }
+  // A report page (Phase 3), inside the console. Its data comes from the results database when it opens.
+  function openPage(box, id) {
+    var p = PAGES.filter(function (x) { return x.id === id; })[0];
+    if (!p) { writeHash(null); return start(box); }
+    var src = '/admin/reports/pages/' + id + '.html';
+    var frame = h('iframe', { class: 'rw-frame', src: src, title: p.title });
+    var q = new URLSearchParams(); q.set('report', p.title);
+    writeHash(id, {});
+    box.replaceChildren(h('div', { class: 'rw-head' },
+      h('button', { type: 'button', class: 'btn small ghost', onclick: function () { writeHash(null); start(box); } }, '← All reports'),
+      h('h2', null, p.title),
+      h('button', { type: 'button', class: 'btn small ghost', onclick: function () { try { frame.contentWindow.print(); } catch (e) { window.open(src, '_blank', 'noopener'); } } }, 'Print'),
+      h('a', { class: 'btn small ghost', href: src, target: '_blank', rel: 'noopener' }, 'Open full screen')),
+      h('p', { class: 'cp-small' }, p.blurb + ' Always current: it reads the results database when it opens.'), frame);
+  }
   // An uploaded report page, shown inside the console.
   function openUploaded(box, name) {
     var src = '/api/admin/reports/view/' + encodeURIComponent(name);
@@ -676,8 +704,8 @@
               .then(function () { start(box); }).catch(function (e) { out.replaceChildren(h('p', { class: 'cp-msg err' }, e.message)); });
           } }, 'Upload'), out);
       }
-      panel.replaceChildren(h('h3', null, 'Report pages (until each moves in)'),
-        h('p', { class: 'cp-small' }, 'The pages built from the results database. They open here in the console; each one is retired once its live version is checked against it.'),
+      panel.replaceChildren(h('h3', null, 'Uploaded copies (being retired)'),
+        h('p', { class: 'cp-small' }, 'The older uploaded versions of the pages above, kept for checking. They will be removed once the live versions are confirmed.'),
         h('div', null, rows), up);
     }).catch(function (e) { panel.replaceChildren(h('p', { class: 'cp-msg err' }, e.message)); });
     return panel;
@@ -685,6 +713,7 @@
   function start(box) {
     var hs = readHash();
     if (hs.id === 'page' && hs.params.name) return openUploaded(box, hs.params.name);
+    if (hs.id && PAGES.some(function (p) { return p.id === hs.id; })) return openPage(box, hs.id);
     if (hs.id) return openReport(box, hs.id, hs.params);
     home(box, uploadsPanel(box));
   }

@@ -19,6 +19,7 @@ create table rpt_split(result_id int, idx int, cum_cs int, primary key(result_id
 create table rpt_relay(id integer primary key, meet_id int, team_id int, distance int, stroke int, course text, round text, time_cs int,
   status text, dq_code text, place int, points real, sex text, age_class text, relay_letter text, swim_date text);
 create table rpt_relay_leg(relay_id int, leg int, swimmer_id int, name text, time_cs int, is_leadoff int, primary key(relay_id, leg)) without rowid;
+create table rpt_page(name text, part int, body text, primary key(name, part)) without rowid;
 create table hub_benchmark_set(id integer primary key, code text, label text, family text, level text, course text, edition text, effective_from text, effective_to text, age_scope text, source text, note text, as_of text, series text, is_current int);
 create table hub_benchmark_time(set_id int, sex text, age_group text, age_lo int, age_hi int, distance int, stroke int, is_relay int, course text, time_cs int, time_text text, rank int, holder text, holder_team text, swim_date text, meet text, note text);`;
 
@@ -45,6 +46,7 @@ function hub({ noRpt = false } = {}) {
       (107,2,4,1,null,'I',50,1,'Y','F',2600,'OK',null,1,null,18,'2026-10-30','17','OPEN','F','nsea'),
       (108,2,2,1,null,'I',100,2,'Y','F',null,'NS',null,null,null,15,'2026-10-31','11','15OV','M','nsea');
     insert into rpt_split values(103,1,3856),(103,2,8142),(103,3,12691),(103,4,17210);
+    insert into rpt_page values('report_data',1,'2]}'),('report_data',0,'{"asOf":"2026-12-02","x":[1,');
     insert into hub_benchmark_set values(1,'MOT_A','A','standard','motivational','Y','2024-2028 Motivational','2024-09-01','2028-08-31','by_age',null,null,null,'MOT_A',1),
       (2,'NSEA_REC','NSEA Team Record','record','team','Y','built from results database',null,null,'by_age',null,null,null,'NSEA_REC',1),
       (3,'CUT_X','cutoffs','cutoff','lsc','Y','x',null,null,'by_age',null,null,null,'CUT_X',1),(4,'MOT_A','A','standard','motivational','L','x',null,null,'by_age',null,null,null,'MOT_A',1);
@@ -164,4 +166,13 @@ test('rpt: Top 10 board standing for chosen swims', { skip: !DatabaseSync }, asy
   const free = r.filter((x) => x.id === 102);
   assert.deepEqual(free.map((x) => x.grp).sort(), ['13-14', 'Open']);
   assert.ok(free.every((x) => x.faster_swims === 0 && x.faster_swimmers === 0 && x.own_best === 5891));
+});
+
+test('rpt: report page data comes back whole, in order, private', { skip: !DatabaseSync }, async () => {
+  const { env } = hub();
+  const r = await get(env, '/rpt/page?name=report_data');
+  assert.equal(r.status, 200); assert.equal(r.cache, 'private, no-store');
+  assert.deepEqual(r.json, { asOf: '2026-12-02', x: [1, 2] });
+  assert.equal((await get(env, '/rpt/page?name=../../etc')).status, 400);
+  assert.equal((await get(env, '/rpt/page?name=split_guide')).status, 503, 'not loaded yet');
 });

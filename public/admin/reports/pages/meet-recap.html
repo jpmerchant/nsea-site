@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!-- Built by scripts/build-report-pages.mjs from reports-src/meet_recap_template.html. Edit the source, then rebuild. No swimmer data in this file. -->
+<meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Meet Recap</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--violet:#7C3AED;--sky:#0EA5E9;--cyan:#0891B2;--brown:#B45309;--rec:#A16207;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;position:sticky;top:0;z-index:5}
+.ctl label{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl select,.ctl button{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl label.chk{flex-direction:row;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+.ctl>label>button.go,#pr{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+.sheet{max-width:1080px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+.hd{display:flex;gap:16px;align-items:flex-start;border-bottom:3px solid var(--teal);padding-bottom:10px;margin-bottom:12px}
+.hd h2{margin:0;font:600 28px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}.hd .meta{color:var(--gray);margin-top:4px}.hd .logo{margin-left:auto;height:40px}
+.sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.card{border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-width:104px}.card b{display:block;font:600 24px Oswald,sans-serif}.card span{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray)}
+h3{font:600 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--tealD);margin:18px 0 4px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}h3 small{font:400 11px Inter;color:var(--gray);text-transform:none;letter-spacing:0}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid #eef2f2;vertical-align:middle}.r{text-align:right}.num{font-family:'Space Mono',monospace;font-size:12.5px}.t{font:700 13px 'Space Mono',monospace}.dim{color:var(--gray);font-size:11.5px}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff;white-space:nowrap;margin-right:3px}.lite{opacity:.55}
+.c-violet{background:var(--violet)}.c-sky{background:var(--sky)}.c-cyan{background:var(--cyan)}.c-brown{background:var(--brown)}.c-teal{background:var(--teal)}.c-coral{background:var(--coral)}.c-ink{background:var(--ink)}.c-rec{background:var(--rec)}
+.good{color:var(--tealD);font-weight:700}.empty{padding:8px 0;color:var(--gray)}.foot{margin-top:14px;font-size:10.5px;color:var(--gray);border-top:1px solid var(--line);padding-top:6px}
+.sw td:first-child{font-weight:600}.grp td{background:#f3f8f7;font-weight:700;font-family:Oswald,sans-serif;letter-spacing:.04em}
+@media print{body{background:#fff;font-size:11px}.mast,.ctl{display:none!important}.sheet{border:0;margin:0;padding:0;max-width:none}tr{page-break-inside:avoid}h3{page-break-after:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:letter portrait;margin:.45in}}
+</style></head><body>
+<div class="mast"><img id="lg" alt="NSEA"><h1>Meet Recap</h1><small id="asof"></small></div>
+<div class="ctl">
+<label>Meet<select id="meet" style="max-width:420px"></select></label>
+<label>Group<select id="grp"></select></label>
+<label class="chk"><input type="checkbox" id="inact" checked>Include inactive</label>
+<label>Standards reported<div id="cutsBox"></div></label>
+<label>Near-miss within<select id="pct"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label>
+<label>Drop as<select id="dm"><option value="s">Seconds</option><option value="p">Percent</option></select></label>
+<label>&nbsp;<button id="pr">Print</button></label>
+</div>
+<div id="main"></div>
+<script type="text/x-report-app" id="rp-app">
+const D=window.__NSEA_D;
+const SX={F:'W',M:'M'};
+const MOT=['B','BB','A','AA','AAA','AAAA'];
+const EVO=['50 FR','100 FR','200 FR','400 FR','500 FR','800 FR','1000 FR','1500 FR','1650 FR','50 BK','100 BK','200 BK','50 BR','100 BR','200 BR','50 FL','100 FL','200 FL','100 IM','200 IM','400 IM'];
+const EVN={FR:'Free',BK:'Back',BR:'Breast',FL:'Fly',IM:'IM'};
+const $=id=>document.getElementById(id);
+let st={course:'Y',drop:'s',open:null};
+$('lg').src=D.logo;$('asof').textContent='Data as of '+D.asOf;
+const today=new Date(D.asOf+'T12:00:00');
+function fmt(cs){if(cs==null)return'—';const m=Math.floor(cs/6000),s=(cs%6000)/100;return m?m+':'+(s<10?'0':'')+s.toFixed(2):s.toFixed(2)}
+function pc(t){if(typeof t==='number')return Math.round(t*100);t=String(t).trim();const p=t.split(':');let s=0;for(const x of p)s=s*60+parseFloat(x);return Math.round(s*100)}
+st.cuts=null;
+function cutOn(n){return !st.cuts||st.cuts.has(n)}
+function cutsLabel(){return !st.cuts?'all standards':(st.cuts.size+' selected')}
+function initCuts(onChange){
+ const box=$('cutsBox');const css=document.createElement('style');css.textContent='.dd{position:relative}.dd>button{min-width:170px;text-align:left;background:#fff!important;color:#1B2325!important;border:1px solid #c5cfd1!important;font-weight:400!important}.ddp{display:none;position:absolute;top:100%;left:0;z-index:20;background:#fff;border:1px solid #c5cfd1;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:8px;width:300px;max-height:60vh;overflow:auto;text-transform:none;letter-spacing:0;font-size:13px;color:#1B2325}.dd.open .ddp{display:block}.ddp .q{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.ddp .q button{font-size:11px;padding:2px 7px;background:#e6f3f1;color:#006A5C;border:0;border-radius:5px;cursor:pointer}.ddp label{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;padding:2px 0;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:#1B2325!important}.ddp h4{margin:8px 0 2px;font:600 10px Inter;text-transform:uppercase;letter-spacing:.08em;color:#676d70}.ddp .chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff}@media print{.dd{display:none}}';document.head.appendChild(css);
+ const seen={};for(const sx in D.std)for(const g in D.std[sx])for(const ev in D.std[sx][g])for(const r of D.std[sx][g][ev])if(!seen[r[0]])seen[r[0]]=r[2];
+ const mot=MOT.filter(n=>seen[n]),oth=Object.keys(seen).filter(n=>!MOT.includes(n)).sort();
+ const line=n=>`<label><input type="checkbox" value="${n}" checked><span class="chip c-${seen[n]}">${n}</span></label>`;
+ box.className='dd';box.innerHTML=`<button type="button" id="cutsBtn"></button><div class="ddp"><div class="q"><button type="button" data-q="all">All</button><button type="button" data-q="mot">Motivational only</button><button type="button" data-q="oth">Championship / qualifying only</button><button type="button" data-q="none">Clear</button></div><h4>Motivational</h4>${mot.map(line).join('')}<h4>Championship, qualifying &amp; other</h4>${oth.map(line).join('')}</div>`;
+ const bx=[...box.querySelectorAll('input')],btn=$('cutsBtn');
+ const apply=()=>{const on=bx.filter(b=>b.checked).map(b=>b.value);st.cuts=on.length===bx.length?null:new Set(on);btn.textContent=(st.cuts?on.length+' of '+bx.length+' selected':'All standards')+' ▾';onChange()};
+ bx.forEach(b=>b.onchange=apply);
+ box.querySelectorAll('[data-q]').forEach(q=>q.onclick=()=>{const k=q.dataset.q;bx.forEach(b=>b.checked=k==='all'||(k==='mot'&&MOT.includes(b.value))||(k==='oth'&&!MOT.includes(b.value)));apply()});
+ btn.onclick=e=>{e.stopPropagation();box.classList.toggle('open')};document.addEventListener('click',e=>{if(!box.contains(e.target))box.classList.remove('open')});
+ btn.textContent='All standards ▾';
+}
+function ageOf(s,add){let a;if(s.bd){const b=new Date(s.bd+'T12:00:00');a=Math.floor((today-b)/(365.25*864e5))}else if(s.a0!=null)a=s.a0;else a=s.sw[s.sw.length-1][5];return a+add}
+function grpOf(a){return a<=10?'10&U':a<=12?'11-12':a<=14?'13-14':a<=16?'15-16':'17-18'}
+function seasonOf(d){const y=+d.slice(0,4),m=+d.slice(5,7);return m>=9?y:y-1}
+function seasLbl(y){return y+'-'+String(y+1).slice(2)}
+function dfmt(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function stds(s,age,ev){const g=grpOf(age);let L=(D.std[SX[s.sx]]?.[g]?.[ev]||[]).slice();if(age>=17)L=L.concat(D.std[SX[s.sx]]?.['Open']?.[ev]||[]);
+ const seen={};const o=[];for(const r of L){const c=pc(r[1]);const k=r[0]+c;if(seen[k]||isNaN(c))continue;seen[k]=1;o.push({n:r[0],cs:c,k:r[2]})}
+ o.sort((a,b)=>b.cs-a.cs);return o}
+function recOf(kind,s,age,ev){const R=D.rec[kind][st.course][s.sx];if(!R)return null;return (R[grpOf(age)]?.[ev])||(age>=17&&R['Open']?.[ev])||null}
+function build(s){
+ const age=ageOf(s,+$('ageb').value),seas=$('seas').value;
+ const rows=[];
+ for(const ev of EVO){
+  const sw=s.sw.filter(x=>x[0]===ev&&x[1]===st.course&&(seas==='all'||seasonOf(x[2])==+seas));
+  if(!sw.length)continue;
+  let best=sw[0];for(const x of sw)if(x[3]<best[3]||(x[3]===best[3]&&x[2]<best[2]))best=x;
+  const last=sw[sw.length-1];
+  const all=st.course==='Y'?stds(s,age,ev).filter(r=>cutOn(r.n)):[];
+  const met=all.filter(r=>best[3]<=r.cs);
+  const mets=met.filter(r=>MOT.includes(r.n));
+  const topMot=mets.length?mets.reduce((a,b)=>b.cs<a.cs?b:a):null;
+  const topAny=met.length?met.reduce((a,b)=>b.cs<a.cs?b:a):null;
+  let pool=all.filter(r=>best[3]>r.cs);
+  const next=pool.length?pool.reduce((a,b)=>b.cs>a.cs?b:a):null;
+  let prev=null;const prevPool=all.filter(r=>best[3]<=r.cs&&(!next||r.cs>next.cs));
+  if(prevPool.length)prev=prevPool.reduce((a,b)=>b.cs<a.cs?b:a);
+  let frac=null;if(next){const p=prev?prev.cs:Math.round(next.cs*1.25);frac=Math.max(0,Math.min(1,(p-best[3])/(p-next.cs)))}
+  rows.push({ev,best,last,all,met,topMot,topAny,next,frac,gap:next?best[3]-next.cs:null,n:sw.length,
+   nrec:recOf('nsea',s,age,ev),srec:recOf('state',s,age,ev),sw});
+ }
+ return {age,rows,grp:grpOf(age)}}
+
+// Age on a date without a birth date (console pages, Dec 2 2026): ages come on a half-monthly grid plus every qualifying
+// meet's first day (D.ageGrid / s.ag); the latest grid date on or before the date is used. null when not on the grid.
+function ageAt(s,iso){if(!s.ag||!D.ageGrid)return null;let i=-1;for(let j=0;j<D.ageGrid.length;j++){if(D.ageGrid[j]<=iso)i=j;else break}return i<0?null:s.ag[i]}
+
+const ageSet=(s,x)=>x[5]||ageOf(s,0);
+// meet list
+const MI={};D.swimmers.forEach(s=>s.sw.forEach(x=>{const m=MI[x[4]]||(MI[x[4]]={i:x[4],a:x[2],b:x[2],sw:new Set(),n:0,c:{}});if(x[2]<m.a)m.a=x[2];if(x[2]>m.b)m.b=x[2];m.sw.add(s.id);m.n++;m.c[x[1]]=(m.c[x[1]]||0)+1}));
+const MEETS=Object.values(MI).filter(m=>D.meets[m.i]&&m.sw.size>=2).sort((a,b)=>b.a.localeCompare(a.a));
+function nm(s){return NSEAKit.name(s)}
+function chip(r,l){const n=r.n.length>16?r.n.slice(0,15)+'…':r.n;return `<span class="chip c-${r.k}${l?' lite':''}" title="${r.n} ${fmt(r.cs)}">${n}</span>`}
+function dr(a,b){return $('dm').value==='s'?(a/100).toFixed(2)+'s':(a/b*100).toFixed(1)+'%'}
+function vis(){const g=$('grp').value,ia=$('inact').checked;return D.swimmers.filter(s=>(ia||s.tg.includes('active'))&&(g==='all'||(g==='none'?!s.pg:s.pg===g)))}
+function recAt(s,age,ev,course){const R=D.rec.nsea[course]?.[s.sx];if(!R)return null;const gl=[grpOf(age)];if(age<=8)gl.unshift('8&U');if(age<=10)gl.unshift('9-10');const c=[];for(const g of gl){const v=R[g]?.[ev];if(v)c.push(v)}if(age>=17&&R['Open']?.[ev])c.push(R['Open'][ev]);const hit=c.find(v=>true);return c.length?c:null}
+function analyze(m){
+ const out=[];
+ for(const s of vis()){
+  const here=s.sw.filter(x=>x[4]===m.i);if(!here.length)continue;
+  const keys=[...new Set(here.map(x=>x[0]+'|'+x[1]))];
+  for(const k of keys){const [ev,course]=k.split('|');const xs=here.filter(x=>x[0]===ev&&x[1]===course);let best=xs[0];for(const x of xs)if(x[3]<best[3])best=x;
+   const prior=s.sw.filter(y=>y[0]===ev&&y[1]===course&&y[2]<m.a&&y[4]!==m.i);const pb=prior.length?Math.min(...prior.map(y=>y[3])):null;
+   const age=ageSet(s,best);let L=[];if(course==='Y')L=stds(s,age,ev).filter(r=>cutOn(r.n));
+   const newS=L.filter(r=>best[3]<=r.cs&&(pb==null||pb>r.cs)).sort((a,b)=>a.cs-b.cs);
+   const nextC=L.filter(r=>best[3]>r.cs).sort((a,b)=>b.cs-a.cs)[0]||null;
+   const rec=recAt(s,age,ev,course);const recHit=(rec||[]).find(v=>best[3]<=v[0]&&String(v[1]).toLowerCase().includes(s.ln.toLowerCase())&&String(v[2])===m.a.slice(0,4));const isRec=!!recHit;
+   out.push({s,ev,course,best,n:xs.length,pb,age,first:pb==null,isPB:pb!=null&&best[3]<pb,drop:pb!=null?pb-best[3]:null,newS,nextC,gap:nextC?best[3]-nextC.cs:null,isRec,rec,lead:best[6]})}
+ }
+ return out}
+const EO=e=>EVO.indexOf(e);
+function render(){
+ const m=MI[$('meet').value];if(!m){$('main').innerHTML='<div class="sheet">No meet.</div>';return}
+ const A=analyze(m),sw=new Set(A.map(a=>a.s.id));
+ const pbs=A.filter(a=>a.isPB).sort((a,b)=>b.drop/b.pb-a.drop/a.pb);
+ const firsts=A.filter(a=>a.first).sort((a,b)=>NSEAKit.byName(a.s,b.s)||EO(a.ev)-EO(b.ev));
+ const news=A.filter(a=>a.newS.length).sort((a,b)=>a.newS[0].cs-b.newS[0].cs||NSEAKit.byName(a.s,b.s));
+ const recs=A.filter(a=>a.isRec);
+ const near=A.filter(a=>a.gap!=null&&a.gap/a.best[3]*100<=+$('pct').value&&!a.newS.some(n=>false)).sort((a,b)=>a.gap/a.best[3]-b.gap/b.best[3]);
+ const dropT=pbs.reduce((t,a)=>t+a.drop,0);
+ const nStd=news.reduce((t,a)=>t+a.newS.length,0);
+ const dts=m.a===m.b?dfmt(m.a):dfmt(m.a)+' – '+dfmt(m.b);
+ const tb=(rows,head)=>rows.length?`<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">None this meet.</div>';
+ const ev=a=>a.ev.replace(/ (\w+)$/,(x,y)=>' '+EVN[y])+(a.course==='L'?' <span class="dim">LCM</span>':'');
+ const sn=a=>`<td><b>${nm(a.s)}</b> <span class="dim">${a.age}</span></td>`;
+ const secNew=tb(news.map(a=>`<tr>${sn(a)}<td>${ev(a)}</td><td class="t">${fmt(a.best[3])}</td><td>${a.newS.map(r=>chip(r)).join('')}</td><td class="dim num">${a.pb==null?'first swim':'was '+fmt(a.pb)}</td></tr>`).join(''),'<th>Swimmer</th><th>Event</th><th>Time</th><th>New standards</th><th>Previous best</th>');
+ const secPB=tb(pbs.map(a=>`<tr>${sn(a)}<td>${ev(a)}</td><td class="t">${fmt(a.best[3])}</td><td class="num good">−${dr(a.drop,a.pb)}</td><td class="dim num">was ${fmt(a.pb)}</td><td>${a.newS.length?chip(a.newS[0]):''}</td></tr>`).join(''),'<th>Swimmer</th><th>Event</th><th>Time</th><th>Drop</th><th>Previous best</th><th>New cut</th>');
+ const secFirst=tb(firsts.map(a=>`<tr>${sn(a)}<td>${ev(a)}</td><td class="t">${fmt(a.best[3])}</td><td>${a.newS.length?a.newS.map(r=>chip(r)).join(''):''}</td></tr>`).join(''),'<th>Swimmer</th><th>Event</th><th>Time</th><th>Standards met</th>');
+ const secRec=tb(recs.map(a=>`<tr>${sn(a)}<td>${ev(a)}</td><td class="t">${fmt(a.best[3])}</td><td class="dim">${grpOf(a.age)} NSEA record${a.lead?' (relay lead-off)':''}</td></tr>`).join(''),'<th>Swimmer</th><th>Event</th><th>Time</th><th>Record</th>');
+ const secNear=tb(near.map(a=>`<tr>${sn(a)}<td>${ev(a)}</td><td class="t">${fmt(a.best[3])}</td><td>${chip(a.nextC)}<span class="num">${fmt(a.nextC.cs)}</span></td><td class="num r">−${dr(a.gap,a.best[3])}</td></tr>`).join(''),'<th>Swimmer</th><th>Event</th><th>Time</th><th>Next cut</th><th class="r">Needs</th>');
+ // all swims by swimmer
+ const by={};A.forEach(a=>(by[a.s.id]=by[a.s.id]||[]).push(a));
+ const sws=Object.values(by).sort((x,y)=>NSEAKit.byName(x[0].s,y[0].s));
+ const secAll=`<table class="sw"><thead><tr><th>Swimmer</th><th>Event</th><th>Time</th><th>Result</th><th>Standards met</th></tr></thead><tbody>${sws.map(L=>L.sort((a,b)=>EO(a.ev)-EO(b.ev)).map((a,i)=>{const met=(a.course==='Y'?stds(a.s,a.age,a.ev).filter(r=>cutOn(r.n)&&a.best[3]<=r.cs):[]).sort((x,y)=>x.cs-y.cs);
+  const res=a.first?'<span class="dim">first swim</span>':a.isPB?'<span class="good">PB −'+dr(a.drop,a.pb)+'</span>':'<span class="dim">+'+dr(a.best[3]-a.pb,a.pb)+' off best</span>';
+  return `<tr>${i?'<td></td>':`<td>${nm(a.s)} <span class="dim">${a.age} · ${a.s.pg}</span></td>`}<td>${ev(a)}</td><td class="t">${fmt(a.best[3])}</td><td>${res}${a.n>1?` <span class="dim">(${a.n} swims, best shown)</span>`:''}</td><td>${met.slice(0,4).map((r,j)=>chip(r,j)).join('')}</td></tr>`}).join('')).join('')}</tbody></table>`;
+ const mt=D.meets[m.i];
+ $('main').innerHTML=`<section class="sheet"><div class="hd"><div><h2>${mt}</h2><div class="meta">${dts} · ${sw.size} NSEA swimmers · ${A.length} events swum${$('grp').value!=='all'?' · group '+$('grp').value:''}</div></div><img class="logo" src="${D.logo}"></div>
+ <div class="sum"><div class="card"><b>${pbs.length}</b><span>Personal bests</span></div><div class="card"><b>${firsts.length}</b><span>First-time swims</span></div><div class="card"><b>${nStd}</b><span>New standards</span></div><div class="card"><b>${recs.length}</b><span>NSEA records</span></div><div class="card"><b>${(dropT/100).toFixed(1)}s</b><span>Total time dropped</span></div></div>
+ <h3>New standards <small>first time at or under a cut, using each swimmer’s age that day · ${nStd} cuts, ${news.length} swims</small></h3>${secNew}
+ ${recs.length?`<h3>NSEA records</h3>${secRec}`:''}
+ <h3>Personal bests <small>vs. all earlier swims in the event · biggest percent drops first</small></h3>${secPB}
+ <h3>First-time swims <small>no earlier swim in the event on file</small></h3>${secFirst}
+ <h3>Within ${$('pct').value}% of the next cut <small>closest first</small></h3>${secNear}
+ <h3>All swims by swimmer <small>best swim per event at this meet</small></h3>${secAll}
+ <div class="foot">Comparisons use every swim on file before the meet’s first day, all clubs. Standards: NSEA motivational and championship cuts for the swimmer’s age that day (17+ also use Open). Relay lead-offs count as individual swims. “Standards reported” controls which cuts appear.</div></section>`}
+const gs=[...new Set(D.swimmers.map(s=>s.pg))].sort();$('grp').innerHTML='<option value="all">All groups</option>'+gs.filter(x=>x).map(g=>`<option>${g}</option>`).join('')+(gs.includes('')?'<option value="none">No group</option>':'');
+$('meet').innerHTML=MEETS.map(m=>`<option value="${m.i}">${dfmt(m.a)} — ${D.meets[m.i]} (${m.sw.size})</option>`).join('');
+const pre=MEETS.find(m=>m.sw.size>=8);if(pre)$('meet').value=pre.i;
+['meet','grp','inact','pct','dm'].forEach(i=>$(i).onchange=render);$('pr').onclick=()=>window.print();
+initCuts(render);render();
+</script>
+<script src="/js/report-kit.js"></script>
+<script>
+// Load this page's data from the coach-only results database, then start the report.
+(function () {
+  var names = ["report_data"];
+  function say(t) { var p = document.createElement('p'); p.setAttribute('role', 'alert'); p.style.cssText = 'margin:16px;padding:12px 14px;border:1px solid #ee492f;border-radius:8px;background:#FCE7E3;color:#1B2325;font:15px Arial,sans-serif'; p.textContent = t; document.body.insertBefore(p, document.body.firstChild); }
+  var wait = document.createElement('p'); wait.textContent = 'Loading the report data…'; wait.style.cssText = 'margin:16px;font:15px Arial,sans-serif;color:#676d70'; document.body.insertBefore(wait, document.body.firstChild);
+  Promise.all(names.map(function (n) {
+    return fetch('/api/admin/rpt/page?name=' + n, { credentials: 'same-origin' }).then(function (r) {
+      if (r.ok) return r.json();
+      return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || ('The report data could not load (HTTP ' + r.status + ').')); });
+    });
+  })).then(function (a) {
+    var D = a[0]; if (a[1]) D.guide = a[1];
+    window.__NSEA_D = D; wait.remove();
+    var s = document.createElement('script'); s.textContent = document.getElementById('rp-app').textContent; document.body.appendChild(s);
+  }).catch(function (e) { wait.remove(); say(e.message + ' Sign in to the admin console with Reports access, then reload.'); });
+})();
+</script></body></html>

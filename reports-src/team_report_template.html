@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Team Report</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--violet:#7C3AED;--sky:#0EA5E9;--cyan:#0891B2;--brown:#B45309;--rec:#A16207;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.tabs{background:#fff;display:flex;gap:0;padding:0 20px;border-bottom:1px solid var(--line)}
+.tabs button{font:600 13px Oswald,sans-serif;letter-spacing:.07em;text-transform:uppercase;padding:10px 16px;border:0;background:none;color:var(--gray);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--tealD);border-bottom-color:var(--teal)}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.ctl label{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl select,.ctl button,.ctl input[type=number]{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl label.chk{flex-direction:row;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+.ctl button{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+.sheet{max-width:1080px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+.sheet{overflow-x:auto}.sheet h2{margin:0;font:600 26px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.sub{color:var(--gray);margin:2px 0 10px;padding-bottom:8px;border-bottom:3px solid var(--teal)}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.s{cursor:pointer}th.s:hover{color:var(--tealD)}td{padding:5px 6px;border-bottom:1px solid #eef2f2}
+.r{text-align:right}.num{font-family:'Space Mono',monospace;font-size:12.5px}.t{font:700 13px 'Space Mono',monospace}.dim{color:var(--gray);font-size:11.5px}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff;white-space:nowrap}
+.c-violet{background:var(--violet)}.c-sky{background:var(--sky)}.c-cyan{background:var(--cyan)}.c-brown{background:var(--brown)}.c-teal{background:var(--teal)}.c-coral{background:var(--coral)}.c-ink{background:var(--ink)}.c-rec{background:var(--rec)}
+.z{color:#c3cbcd}.hl{font-weight:700}.empty{padding:30px;text-align:center;color:var(--gray)}
+.foot{margin-top:14px;font-size:10.5px;color:var(--gray);border-top:1px solid var(--line);padding-top:6px}
+.rk{width:34px;color:var(--gray)}
+@media print{body{background:#fff;font-size:11px}.mast,.ctl,.tabs{display:none!important}.sheet{border:0;margin:0;padding:0;max-width:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:letter portrait;margin:.45in}tr{page-break-inside:avoid}}
+</style></head><body>
+<div class="mast"><img id="lg" alt="NSEA"><h1>Team Report</h1><small id="asof"></small></div>
+<div class="tabs"><button data-v="mat" class="on">Standards by swimmer</button><button data-v="cls">Closest to a cut</button><button data-v="top">Top times</button></div>
+<div class="ctl">
+<label>Group<select id="grp"></select></label>
+<label>Sex<select id="sex"><option value="all">All</option><option value="F">Girls</option><option value="M">Boys</option></select></label>
+<label class="chk"><input type="checkbox" id="inact">Include inactive</label>
+<label>Age basis<select id="ageb"><option value="0">Current age</option><option value="1">Next age up</option></select></label>
+<label>Season<select id="seas"></select></label>
+<label>Standards reported<div id="cutsBox"></div></label>
+<span id="vc" style="display:contents"></span>
+<label>&nbsp;<button id="pr">Print</button></label>
+</div>
+<div id="main"></div>
+<script>
+__COMMON__
+let view='mat',sortK='tot',sortD=-1;
+st.course='Y';
+function vis(){const g=$('grp').value,x=$('sex').value,ia=$('inact').checked;return D.swimmers.filter(s=>(ia||s.tg.includes('active'))&&(x==='all'||s.sx===x)&&(g==='all'||(g==='none'?!s.pg:s.pg===g)))}
+function chip(r){const n=r.n.length>14?r.n.slice(0,13)+'…':r.n;return `<span class="chip c-${r.k}" title="${r.n}">${n}</span>`}
+function nm(s){return NSEAKit.name(s)}
+const LV=['AAAA','AAA','AA','A','BB','B'];
+function cols(){if(!st.cuts)return LV;const seen={};for(const sx in D.std)for(const g in D.std[sx])for(const ev in D.std[sx][g])for(const r of D.std[sx][g][ev])seen[r[0]]=1;
+ return [...MOT.slice().reverse().filter(n=>st.cuts.has(n)),...Object.keys(seen).filter(n=>!MOT.includes(n)&&st.cuts.has(n)).sort()]}
+function matrix(){
+ const CL=cols();
+ const rows=vis().map(s=>{const B=build(s);const c={};let rec=0,tot=0;for(const r of B.rows){const names=new Set(r.met.map(m=>m.n));names.forEach(n=>c[n]=(c[n]||0)+1);if(names.size)tot++;if(r.nrec&&r.best[3]<=r.nrec[0])rec++}
+  return {s,B,c,ev:B.rows.length,rec,tot,top:CL.findIndex(l=>c[l])}}).filter(r=>r.ev);
+ const key=r=>sortK==='n'?NSEAKit.nameKey(r.s):sortK==='ev'?r.ev:sortK==='rec'?r.rec:sortK==='age'?r.B.age:sortK==='tot'?r.tot:(r.c[sortK]||0);
+ rows.sort((a,b)=>{const x=key(a),y=key(b);return (x<y?-1:x>y?1:0)*sortD});
+ const th=(k,l,cls)=>`<th class="s ${cls||''}" data-k="${k}">${l}${sortK===k?(sortD<0?' ▼':' ▲'):''}</th>`;
+ const tot={};rows.forEach(r=>CL.forEach(l=>tot[l]=(tot[l]||0)+(r.c[l]||0)));
+ return `<section class="sheet"><h2>Standards by swimmer</h2><div class="sub">SCY · ${$('seas').value==='all'?'all-time bests':seasLbl(+$('seas').value)+' season bests'} · number of events whose best time meets each standard${st.cuts?'':' (motivational levels)'} · ${rows.length} swimmers</div>
+ <table><thead><tr><th class="rk">#</th>${th('n','Swimmer')}${th('age','Age','r')}<th>Grp</th>${CL.map(l=>th(l,l,'r')).join('')}${th('tot','Events with<br>any shown','r')}${th('ev','Events','r')}${th('rec','Faster than<br>NSEA rec','r')}</tr></thead><tbody>
+ ${rows.map((r,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(r.s)}</b></td><td class="r num">${r.B.age}</td><td class="dim">${r.s.pg}</td>${CL.map(l=>`<td class="r num ${r.c[l]?'hl':'z'}">${r.c[l]||'·'}</td>`).join('')}<td class="r num hl">${r.tot}</td><td class="r num">${r.ev}</td><td class="r num ${r.rec?'hl':'z'}">${r.rec||'·'}</td></tr>`).join('')}
+ <tr><td></td><td><b>Team total</b></td><td></td><td></td>${CL.map(l=>`<td class="r num hl">${tot[l]||0}</td>`).join('')}<td class="r num hl">${rows.reduce((a,r)=>a+r.tot,0)}</td><td class="r num">${rows.reduce((a,r)=>a+r.ev,0)}</td><td></td></tr></tbody></table>
+ <div class="foot">Each column counts events whose best time is at or faster than that standard (a swim at AA also counts at A, BB and B). Standards use the swimmer’s age group (17+ also use Open). Choose which standards appear under “Standards reported”.</div></section>`}
+function closest(){
+ const maxp=+($('pct')?.value||2),ev=$('evf')?.value||'all',out=[];
+ for(const s of vis()){const B=build(s);for(const r of B.rows){if(r.gap==null||r.gap<=0)continue;if(ev!=='all'&&r.ev!==ev)continue;const p=r.gap/r.best[3]*100;if(p<=maxp)out.push({s,r,p,age:B.age})}}
+ out.sort((a,b)=>a.p-b.p);
+ return `<section class="sheet"><h2>Closest to a cut</h2><div class="sub">SCY · events within ${maxp}% of the next ${st.cuts?'selected ':''}standard · ${out.length} swims</div>
+ ${out.length?`<table><thead><tr><th class="rk">#</th><th>Swimmer</th><th>Event</th><th>Best</th><th>Next cut</th><th class="r">Drop</th><th class="r">%</th><th>Best swim</th></tr></thead><tbody>${out.map((o,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(o.s)}</b> <span class="dim">${o.age} · ${o.s.pg}</span></td><td>${o.r.ev.replace(/ (\w+)$/,(m,a)=>' '+EVN[a])}</td><td class="t">${fmt(o.r.best[3])}</td><td>${chip(o.r.next)} <span class="num">${fmt(o.r.next.cs)}</span></td><td class="r num">−${(o.r.gap/100).toFixed(2)}s</td><td class="r num">${o.p.toFixed(2)}%</td><td class="dim">${dfmt(o.r.best[2])}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nothing within that range.</div>'}
+ <div class="foot">Sorted by smallest percent drop needed. Use the Season selector to see only this season’s bests.</div></section>`}
+function topView(){
+ const ev=$('evt').value,n=+$('topn').value,agf=$('agf').value,out=[];
+ for(const s of vis()){const B=build(s);const r=B.rows.find(x=>x.ev===ev);if(!r)continue;if(agf!=='all'&&B.grp!==agf)continue;out.push({s,r,age:B.age,grp:B.grp})}
+ out.sort((a,b)=>a.r.best[3]-b.r.best[3]);
+ return `<section class="sheet"><h2>Top times · ${ev.replace(/ (\w+)$/,(m,a)=>' '+EVN[a])}</h2><div class="sub">${st.course==='Y'?'SCY':'LCM'} · ${$('seas').value==='all'?'all-time bests':seasLbl(+$('seas').value)+' season bests'} · ${$('sex').value==='all'?'girls and boys':$('sex').value==='F'?'girls':'boys'}${agf==='all'?'':' · '+agf} · each swimmer’s best, current NSEA roster scope</div>
+ <table><thead><tr><th class="rk">#</th><th>Swimmer</th><th>Age</th><th>Time</th><th>Standard</th><th>Date</th><th>Meet</th></tr></thead><tbody>${out.slice(0,n).map((o,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(o.s)}</b></td><td class="num">${o.age}</td><td class="t">${fmt(o.r.best[3])}</td><td>${o.r.topAny?chip(o.r.topAny):'<span class="dim">—</span>'}</td><td class="dim">${dfmt(o.r.best[2])}</td><td class="dim">${(D.meets[o.r.best[4]]||'').slice(0,40)}</td></tr>`).join('')}</tbody></table>
+ <div class="foot">This is a roster view of current swimmers. Official NSEA record and Top 10 boards are published separately.</div></section>`}
+function vc(){
+ let h='';
+ if(view==='cls')h=`<label>Within<select id="pct">${[0.5,1,1.5,2,3,5].map(v=>`<option ${v===2?'selected':''} value="${v}">${v}% of next cut</option>`).join('')}</select></label><label>Event<select id="evf"><option value="all">All events</option>${EVO.map(e=>`<option>${e}</option>`).join('')}</select></label>`;
+ if(view==='top')h=`<label>Event<select id="evt">${EVO.map(e=>`<option ${e==='100 FR'?'selected':''}>${e}</option>`).join('')}</select></label><label>Show<select id="topn"><option>10</option><option>20</option><option>50</option></select></label><label>Age group<select id="agf"><option value="all">All</option>${['10&U','11-12','13-14','15-16','17-18'].map(g=>`<option>${g}</option>`).join('')}</select></label><label>Course<select id="crs"><option value="Y">SCY</option><option value="L">LCM</option></select></label>`;
+ $('vc').innerHTML=h;$('vc').querySelectorAll('select').forEach(e=>e.onchange=()=>{if(e.id==='crs')st.course=e.value;render()});
+}
+function render(){$('main').innerHTML=view==='mat'?matrix():view==='cls'?closest():topView();document.querySelectorAll('th.s').forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(sortK===k)sortD*=-1;else{sortK=k;sortD=k==='n'?1:-1}render()})}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.className='');b.className='on';view=b.dataset.v;if(view!=='top')st.course='Y';vc();render()});
+['grp','sex','ageb','seas'].forEach(i=>$(i).onchange=render);$('inact').onchange=render;$('pr').onclick=()=>window.print();
+const gs=[...new Set(D.swimmers.map(s=>s.pg))].sort();$('grp').innerHTML='<option value="all">All groups</option>'+gs.filter(x=>x).map(g=>`<option>${g}</option>`).join('')+(gs.includes('')?'<option value="none">No group</option>':'');
+const ss=new Set();D.swimmers.forEach(s=>s.sw.forEach(x=>ss.add(seasonOf(x[2]))));$('seas').innerHTML='<option value="all">All-time bests</option>'+[...ss].sort().reverse().map(y=>`<option value="${y}">${seasLbl(y)} season</option>`).join('');
+initCuts(render);vc();render();
+</script></body></html>

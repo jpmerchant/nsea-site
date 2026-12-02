@@ -211,10 +211,22 @@ async function ranks(env, q) {
   return ok({ ranks: list });
 }
 
+// Data for the report pages that open in the console (public/admin/reports/pages/*.html, Phase 3, Dec 2 2026): the JSON
+// the results database build writes (report_data, split_guide, split_profiles_data; no birth dates), stored in parts in
+// rpt_page and joined back here. Coach-only like everything in this file; never cached.
+const PAGE_DATA = new Set(['report_data', 'split_guide', 'split_profiles_data']);
+async function page(env, q) {
+  const name = q.get('name');
+  if (!PAGE_DATA.has(name)) return fail(400, 'Unknown report data');
+  const parts = await rows(env.HUB.prepare('SELECT body FROM rpt_page WHERE name = ? ORDER BY part').bind(name));
+  if (!parts.length) return fail(503, 'The report data is not loaded in the results database yet. Load the latest data hub update (hub/delta.sql), then try again.');
+  return new Response(parts.map((p) => p.body).join(''), { headers: { 'content-type': 'application/json; charset=utf-8', ...NOSTORE, 'x-robots-tag': 'noindex' } });
+}
+
 const ROUTES = { '/rpt/meta': (env) => meta(env), '/rpt/meets': meets, '/rpt/swimmers': swimmers, '/rpt/results': results, '/rpt/relays': relays, '/rpt/attendance': attendance,
-  '/rpt/benchmarks': benchmarks, '/rpt/top': top, '/rpt/ranks': ranks };
+  '/rpt/benchmarks': benchmarks, '/rpt/top': top, '/rpt/ranks': ranks, '/rpt/page': page };
 // Report runs that are written to the activity log (lookups for pickers are not).
-const LOGGED = new Set(['/rpt/results', '/rpt/relays', '/rpt/attendance', '/rpt/top']);
+const LOGGED = new Set(['/rpt/results', '/rpt/relays', '/rpt/attendance', '/rpt/top', '/rpt/page']);
 
 export async function handleRptAdmin(env, me, method, path, url, audit) {
   if (method !== 'GET') return fail(405, 'GET only');
@@ -229,6 +241,8 @@ export async function handleRptAdmin(env, me, method, path, url, audit) {
     }
     return res;
   } catch (e) {
+    if (/no such table: rpt_page/i.test(String(e?.message || e)))
+      return fail(503, 'The report page data is not loaded in the results database yet. Load the latest data hub update (hub/delta.sql), then try again.');
     if (/no such table: rpt_/i.test(String(e?.message || e)))
       return fail(503, 'The coach report tables are not loaded in the results database yet. Load the latest data hub update (hub/delta.sql), then try again.');
     throw e;

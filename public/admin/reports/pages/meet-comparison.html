@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!-- Built by scripts/build-report-pages.mjs from reports-src/meet_comparison_template.html. Edit the source, then rebuild. No swimmer data in this file. -->
+<meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Meet Comparison</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--violet:#7C3AED;--sky:#0EA5E9;--cyan:#0891B2;--brown:#B45309;--rec:#A16207;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;position:sticky;top:0;z-index:5}
+.ctl label{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl select,.ctl button{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl label.chk{flex-direction:row;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+#pr,#csv{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+.hide{display:none!important}
+.sheet{max-width:1180px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+.hd{display:flex;gap:16px;align-items:flex-start;border-bottom:3px solid var(--teal);padding-bottom:10px;margin-bottom:12px}
+.hd h2{margin:0;font:600 28px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}.hd .meta{color:var(--gray);margin-top:4px}.hd .logo{margin-left:auto;height:40px}
+h3{font:600 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--tealD);margin:18px 0 4px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}h3 small{font:400 11px Inter;color:var(--gray);text-transform:none;letter-spacing:0}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:bottom}
+th.r{text-align:right}td{padding:4px 6px;border-bottom:1px solid #eef2f2;vertical-align:middle}.r{text-align:right}.num{font-family:'Space Mono',monospace;font-size:12.5px}.t{font:700 13px 'Space Mono',monospace}.dim{color:var(--gray);font-size:11.5px}
+td.best{background:#e6f3f1;font-weight:700;color:var(--tealD)}.good{color:var(--tealD);font-weight:700}.bad{color:var(--coral);font-weight:600}.empty{padding:8px 0;color:var(--gray)}
+.foot{margin-top:14px;font-size:10.5px;color:var(--gray);border-top:1px solid var(--line);padding-top:6px}.rowh td:first-child{font-weight:600}.sub td{color:var(--gray);padding-left:18px}
+.warn{background:#fff6e5;border:1px solid #f0c36d;border-radius:8px;padding:10px 14px;color:#6b4a00}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff;white-space:nowrap;margin-right:3px}
+@media print{body{background:#fff;font-size:11px}.mast,.ctl{display:none!important}.sheet{border:0;margin:0;padding:0;max-width:none}tr{page-break-inside:avoid}h3{page-break-after:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:letter landscape;margin:.45in}}
+</style></head><body>
+<div class="mast"><img id="lg" alt="NSEA"><h1>Meet Comparison</h1><small id="asof"></small></div>
+<div class="ctl">
+<label>Meets to compare<div id="meetsBox"></div></label>
+<label>Compare<select id="scope"><option value="team">Whole team</option><option value="groups">Group(s)</option><option value="swimmer">One swimmer</option></select></label>
+<label id="grpL" class="hide">Groups<div id="grpBox"></div></label>
+<label id="swL" class="hide">Swimmer<select id="swim" style="max-width:220px"></select></label>
+<label class="chk" id="inL"><input type="checkbox" id="inact" checked>Include inactive</label>
+<label>What to compare<div id="aspBox"></div></label>
+<label>Course<select id="course"><option value="all">SCY + LCM</option><option value="Y" selected>SCY</option><option value="L">LCM</option></select></label>
+<label>Standards reported<div id="cutsBox"></div></label>
+<label>Near-miss within<select id="pct"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label>
+<label>Show change as<select id="dm"><option value="s">Seconds</option><option value="p">Percent</option></select></label>
+<label>&nbsp;<button id="csv">CSV</button></label>
+<label>&nbsp;<button id="pr">Print</button></label>
+</div>
+<div id="main"></div>
+<script type="text/x-report-app" id="rp-app">
+const D=window.__NSEA_D;
+const SX={F:'W',M:'M'};
+const MOT=['B','BB','A','AA','AAA','AAAA'];
+const EVO=['50 FR','100 FR','200 FR','400 FR','500 FR','800 FR','1000 FR','1500 FR','1650 FR','50 BK','100 BK','200 BK','50 BR','100 BR','200 BR','50 FL','100 FL','200 FL','100 IM','200 IM','400 IM'];
+const EVN={FR:'Free',BK:'Back',BR:'Breast',FL:'Fly',IM:'IM'};
+const $=id=>document.getElementById(id);
+let st={course:'Y',drop:'s',open:null};
+$('lg').src=D.logo;$('asof').textContent='Data as of '+D.asOf;
+const today=new Date(D.asOf+'T12:00:00');
+function fmt(cs){if(cs==null)return'—';const m=Math.floor(cs/6000),s=(cs%6000)/100;return m?m+':'+(s<10?'0':'')+s.toFixed(2):s.toFixed(2)}
+function pc(t){if(typeof t==='number')return Math.round(t*100);t=String(t).trim();const p=t.split(':');let s=0;for(const x of p)s=s*60+parseFloat(x);return Math.round(s*100)}
+st.cuts=null;
+function cutOn(n){return !st.cuts||st.cuts.has(n)}
+function cutsLabel(){return !st.cuts?'all standards':(st.cuts.size+' selected')}
+function initCuts(onChange){
+ const box=$('cutsBox');const css=document.createElement('style');css.textContent='.dd{position:relative}.dd>button{min-width:170px;text-align:left;background:#fff!important;color:#1B2325!important;border:1px solid #c5cfd1!important;font-weight:400!important}.ddp{display:none;position:absolute;top:100%;left:0;z-index:20;background:#fff;border:1px solid #c5cfd1;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:8px;width:300px;max-height:60vh;overflow:auto;text-transform:none;letter-spacing:0;font-size:13px;color:#1B2325}.dd.open .ddp{display:block}.ddp .q{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.ddp .q button{font-size:11px;padding:2px 7px;background:#e6f3f1;color:#006A5C;border:0;border-radius:5px;cursor:pointer}.ddp label{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;padding:2px 0;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:#1B2325!important}.ddp h4{margin:8px 0 2px;font:600 10px Inter;text-transform:uppercase;letter-spacing:.08em;color:#676d70}.ddp .chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff}@media print{.dd{display:none}}';document.head.appendChild(css);
+ const seen={};for(const sx in D.std)for(const g in D.std[sx])for(const ev in D.std[sx][g])for(const r of D.std[sx][g][ev])if(!seen[r[0]])seen[r[0]]=r[2];
+ const mot=MOT.filter(n=>seen[n]),oth=Object.keys(seen).filter(n=>!MOT.includes(n)).sort();
+ const line=n=>`<label><input type="checkbox" value="${n}" checked><span class="chip c-${seen[n]}">${n}</span></label>`;
+ box.className='dd';box.innerHTML=`<button type="button" id="cutsBtn"></button><div class="ddp"><div class="q"><button type="button" data-q="all">All</button><button type="button" data-q="mot">Motivational only</button><button type="button" data-q="oth">Championship / qualifying only</button><button type="button" data-q="none">Clear</button></div><h4>Motivational</h4>${mot.map(line).join('')}<h4>Championship, qualifying &amp; other</h4>${oth.map(line).join('')}</div>`;
+ const bx=[...box.querySelectorAll('input')],btn=$('cutsBtn');
+ const apply=()=>{const on=bx.filter(b=>b.checked).map(b=>b.value);st.cuts=on.length===bx.length?null:new Set(on);btn.textContent=(st.cuts?on.length+' of '+bx.length+' selected':'All standards')+' ▾';onChange()};
+ bx.forEach(b=>b.onchange=apply);
+ box.querySelectorAll('[data-q]').forEach(q=>q.onclick=()=>{const k=q.dataset.q;bx.forEach(b=>b.checked=k==='all'||(k==='mot'&&MOT.includes(b.value))||(k==='oth'&&!MOT.includes(b.value)));apply()});
+ btn.onclick=e=>{e.stopPropagation();box.classList.toggle('open')};document.addEventListener('click',e=>{if(!box.contains(e.target))box.classList.remove('open')});
+ btn.textContent='All standards ▾';
+}
+function ageOf(s,add){let a;if(s.bd){const b=new Date(s.bd+'T12:00:00');a=Math.floor((today-b)/(365.25*864e5))}else if(s.a0!=null)a=s.a0;else a=s.sw[s.sw.length-1][5];return a+add}
+function grpOf(a){return a<=10?'10&U':a<=12?'11-12':a<=14?'13-14':a<=16?'15-16':'17-18'}
+function seasonOf(d){const y=+d.slice(0,4),m=+d.slice(5,7);return m>=9?y:y-1}
+function seasLbl(y){return y+'-'+String(y+1).slice(2)}
+function dfmt(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function stds(s,age,ev){const g=grpOf(age);let L=(D.std[SX[s.sx]]?.[g]?.[ev]||[]).slice();if(age>=17)L=L.concat(D.std[SX[s.sx]]?.['Open']?.[ev]||[]);
+ const seen={};const o=[];for(const r of L){const c=pc(r[1]);const k=r[0]+c;if(seen[k]||isNaN(c))continue;seen[k]=1;o.push({n:r[0],cs:c,k:r[2]})}
+ o.sort((a,b)=>b.cs-a.cs);return o}
+function recOf(kind,s,age,ev){const R=D.rec[kind][st.course][s.sx];if(!R)return null;return (R[grpOf(age)]?.[ev])||(age>=17&&R['Open']?.[ev])||null}
+function build(s){
+ const age=ageOf(s,+$('ageb').value),seas=$('seas').value;
+ const rows=[];
+ for(const ev of EVO){
+  const sw=s.sw.filter(x=>x[0]===ev&&x[1]===st.course&&(seas==='all'||seasonOf(x[2])==+seas));
+  if(!sw.length)continue;
+  let best=sw[0];for(const x of sw)if(x[3]<best[3]||(x[3]===best[3]&&x[2]<best[2]))best=x;
+  const last=sw[sw.length-1];
+  const all=st.course==='Y'?stds(s,age,ev).filter(r=>cutOn(r.n)):[];
+  const met=all.filter(r=>best[3]<=r.cs);
+  const mets=met.filter(r=>MOT.includes(r.n));
+  const topMot=mets.length?mets.reduce((a,b)=>b.cs<a.cs?b:a):null;
+  const topAny=met.length?met.reduce((a,b)=>b.cs<a.cs?b:a):null;
+  let pool=all.filter(r=>best[3]>r.cs);
+  const next=pool.length?pool.reduce((a,b)=>b.cs>a.cs?b:a):null;
+  let prev=null;const prevPool=all.filter(r=>best[3]<=r.cs&&(!next||r.cs>next.cs));
+  if(prevPool.length)prev=prevPool.reduce((a,b)=>b.cs<a.cs?b:a);
+  let frac=null;if(next){const p=prev?prev.cs:Math.round(next.cs*1.25);frac=Math.max(0,Math.min(1,(p-best[3])/(p-next.cs)))}
+  rows.push({ev,best,last,all,met,topMot,topAny,next,frac,gap:next?best[3]-next.cs:null,n:sw.length,
+   nrec:recOf('nsea',s,age,ev),srec:recOf('state',s,age,ev),sw});
+ }
+ return {age,rows,grp:grpOf(age)}}
+
+// Age on a date without a birth date (console pages, Dec 2 2026): ages come on a half-monthly grid plus every qualifying
+// meet's first day (D.ageGrid / s.ag); the latest grid date on or before the date is used. null when not on the grid.
+function ageAt(s,iso){if(!s.ag||!D.ageGrid)return null;let i=-1;for(let j=0;j<D.ageGrid.length;j++){if(D.ageGrid[j]<=iso)i=j;else break}return i<0?null:s.ag[i]}
+
+const ageSet=(s,x)=>x[5]||ageOf(s,0);
+const MI={};D.swimmers.forEach(s=>s.sw.forEach(x=>{const m=MI[x[4]]||(MI[x[4]]={i:x[4],a:x[2],b:x[2],sw:new Set(),n:0});if(x[2]<m.a)m.a=x[2];if(x[2]>m.b)m.b=x[2];m.sw.add(s.id);m.n++}));
+const MEETS=Object.values(MI).filter(m=>D.meets[m.i]).sort((a,b)=>b.a.localeCompare(a.a));
+const nm=s=>NSEAKit.name(s);
+const EO=e=>EVO.indexOf(e);
+const evn=(e,c)=>e.replace(/ (\w+)$/,(x,y)=>' '+EVN[y])+(c==='L'?' <span class="dim">LCM</span>':'');
+function dr(a,b){return $('dm').value==='s'?(a/100).toFixed(2)+'s':(a/b*100).toFixed(1)+'%'}
+function recAt(s,age,ev,course){const R=D.rec.nsea[course]?.[s.sx];if(!R)return null;const gl=[grpOf(age)];if(age<=8)gl.unshift('8&U');if(age<=10)gl.unshift('9-10');const c=[];for(const g of gl){const v=R[g]?.[ev];if(v)c.push(v)}if(age>=17&&R['Open']?.[ev])c.push(R['Open'][ev]);return c.length?c:null}
+// ---- multi-select dropdown (reuses the .dd styles injected by initCuts)
+function multi(id,items,init,onChange,quick){
+ const box=$(id);box.className='dd';const sel=new Set(init);
+ const render=()=>{box.innerHTML=`<button type="button">${sel.size?sel.size+' of '+items.length+' selected':'None selected'} ▾</button><div class="ddp"><div class="q">${(quick||[]).map((q,i)=>`<button type="button" data-q="${i}">${q[0]}</button>`).join('')}<button type="button" data-q="clear">Clear</button></div>${items.map(it=>`<label><input type="checkbox" value="${it.v}"${sel.has(it.v)?' checked':''}>${it.label}</label>`).join('')}</div>`;
+  const open=box.dataset.open==='1';if(open)box.classList.add('open');
+  box.querySelector('button').onclick=e=>{e.stopPropagation();box.classList.toggle('open');box.dataset.open=box.classList.contains('open')?'1':'0'};
+  box.querySelectorAll('input').forEach(b=>b.onchange=()=>{b.checked?sel.add(b.value):sel.delete(b.value);keep();onChange()});
+  box.querySelectorAll('[data-q]').forEach(q=>q.onclick=()=>{const k=q.dataset.q;sel.clear();if(k!=='clear')(quick[+k][1]()).forEach(v=>sel.add(v));keep();onChange()})};
+ const keep=()=>{const o=box.classList.contains('open');render();if(o)box.classList.add('open')};
+ document.addEventListener('click',e=>{if(!box.contains(e.target)){box.classList.remove('open');box.dataset.open='0'}});
+ render();return {get:()=>[...sel],has:v=>sel.has(v)}}
+const ASP=[['part','Participation'],['pb','Personal bests'],['first','First-time swims'],['std','New standards'],['rec','NSEA records'],['near','Near-misses'],['grp','By group'],['evt','By event'],['swim','Swimmer-by-swimmer times']];
+// ---- analysis
+function pool(){const sc=$('scope').value;if(sc==='swimmer')return D.swimmers.filter(s=>String(s.id)===$('swim').value);const ia=$('inact').checked;let L=D.swimmers.filter(s=>ia||s.tg.includes('active'));if(sc==='groups'){const g=new Set(GRP.get());L=L.filter(s=>g.has(s.pg||'none'))}return L}
+function analyze(m,P){
+ const out=[],cf=$('course').value;
+ for(const s of P){
+  const here=s.sw.filter(x=>x[4]===m.i&&(cf==='all'||x[1]===cf));if(!here.length)continue;
+  const keys=[...new Set(here.map(x=>x[0]+'|'+x[1]))];
+  for(const k of keys){const [ev,course]=k.split('|');const xs=here.filter(x=>x[0]===ev&&x[1]===course);let best=xs[0];for(const x of xs)if(x[3]<best[3])best=x;
+   const prior=s.sw.filter(y=>y[0]===ev&&y[1]===course&&y[2]<m.a&&y[4]!==m.i);const pb=prior.length?Math.min(...prior.map(y=>y[3])):null;
+   const age=ageSet(s,best);let L=[];if(course==='Y')L=stds(s,age,ev).filter(r=>cutOn(r.n));
+   const newS=L.filter(r=>best[3]<=r.cs&&(pb==null||pb>r.cs)).sort((a,b)=>a.cs-b.cs);
+   const nextC=L.filter(r=>best[3]>r.cs).sort((a,b)=>b.cs-a.cs)[0]||null;
+   const rec=recAt(s,age,ev,course);const isRec=!!(rec||[]).find(v=>best[3]<=v[0]&&String(v[1]).toLowerCase().includes(s.ln.toLowerCase())&&String(v[2])===m.a.slice(0,4));
+   out.push({s,ev,course,best,age,pb,first:pb==null,isPB:pb!=null&&best[3]<pb,drop:pb!=null?pb-best[3]:null,newS,nextC,gap:nextC?best[3]-nextC.cs:null,isRec})}
+ }
+ return out}
+function metrics(A){
+ const sw=new Set(A.map(a=>a.s.id)),pbs=A.filter(a=>a.isPB),withPrior=A.filter(a=>!a.first),firsts=A.filter(a=>a.first);
+ const stdN=A.reduce((t,a)=>t+a.newS.length,0),stdMot=A.reduce((t,a)=>t+a.newS.filter(r=>MOT.includes(r.n)).length,0);
+ const near=A.filter(a=>a.gap!=null&&a.gap/a.best[3]*100<=+$('pct').value&&!a.newS.length);
+ const avgPct=pbs.length?pbs.reduce((t,a)=>t+a.drop/a.pb*100,0)/pbs.length:null;
+ return {swimmers:sw.size,swims:A.length,per:sw.size?A.length/sw.size:null,pbs:pbs.length,pbRate:withPrior.length?pbs.length/withPrior.length*100:null,avgPct,totDrop:pbs.reduce((t,a)=>t+a.drop,0)/100,
+  firsts:firsts.length,firstRate:A.length?firsts.length/A.length*100:null,stdN,stdMot,stdOth:stdN-stdMot,stdSw:A.filter(a=>a.newS.length).length,stdPer:sw.size?stdN/sw.size:null,
+  recs:A.filter(a=>a.isRec).length,near:near.length,nearRate:A.length?near.length/A.length*100:null}}
+const f1=v=>v==null?'—':v.toFixed(1),pct=v=>v==null?'—':v.toFixed(0)+'%',int=v=>v==null?'—':String(v);
+const ROWS={
+ part:[['Swimmers','swimmers',int],['Swims (best per event)','swims',int],['Swims per swimmer','per',f1]],
+ pb:[['Personal best swims','pbs',int],['PB rate (of swims with an earlier swim)','pbRate',pct],['Average drop on PBs (%)','avgPct',v=>v==null?'—':v.toFixed(2)+'%'],['Total time dropped (s)','totDrop',v=>v==null?'—':v.toFixed(1)]],
+ first:[['First-time swims','firsts',int],['First-time share of swims','firstRate',pct]],
+ std:[['New standards achieved','stdN',int],['  Motivational','stdMot',int],['  Championship / qualifying','stdOth',int],['Swims with a new standard','stdSw',int],['New standards per swimmer','stdPer',v=>v==null?'—':v.toFixed(2)]],
+ rec:[['NSEA records','recs',int]],
+ near:[['Within '+'X% of the next cut','near',int],['Share of swims','nearRate',pct]]};
+let LAST=null;
+function render(){
+ const ids=MSEL.get(),ms=ids.map(i=>MI[i]).filter(Boolean).sort((a,b)=>a.a.localeCompare(b.a));
+ const P=pool(),asp=new Set(ASPSEL.get()),sc=$('scope').value;
+ $('grpL').classList.toggle('hide',sc!=='groups');$('swL').classList.toggle('hide',sc!=='swimmer');$('inL').classList.toggle('hide',sc==='swimmer');
+ if(!ms.length){$('main').innerHTML='<section class="sheet"><div class="warn">Choose the meets to compare (two or more works best).</div></section>';LAST=null;return}
+ if(!P.length){$('main').innerHTML='<section class="sheet"><div class="warn">Choose a'+(sc==='swimmer'?' swimmer.':' group.')+'</div></section>';LAST=null;return}
+ const data=ms.map(m=>{const A=analyze(m,P);return {m,A,M:metrics(A)}});
+ const scopeTxt=sc==='team'?'Whole team':sc==='groups'?'Groups: '+GRP.get().map(g=>g==='none'?'No group':g).join(', '):nm(P[0]);
+ const hd=`<tr><th>Measure</th>${data.map(d=>`<th class="r" style="max-width:150px">${D.meets[d.m.i]}<br><span class="dim">${d.m.a===d.m.b?dfmt(d.m.a):dfmt(d.m.a)+' – '+dfmt(d.m.b)}</span></th>`).join('')}</tr>`;
+ const mrows=k=>ROWS[k].map(([lab,key,fn])=>{const vals=data.map(d=>d.M[key]);const mx=Math.max(...vals.filter(v=>v!=null));
+  const lbl=lab.replace('X%',$('pct').value+'%');const sub=lab.startsWith('  ');
+  return `<tr class="${sub?'sub':'rowh'}"><td>${lbl.trim()}</td>${data.map((d,i)=>`<td class="r num${data.length>1&&vals[i]!=null&&vals[i]===mx&&mx>0&&!sub?' best':''}">${fn(vals[i])}</td>`).join('')}</tr>`}).join('');
+ const secs=[];LAST=[];
+ const tbl=(title,sub,keys)=>{const body=keys.map(mrows).join('');secs.push(`<h3>${title} <small>${sub}</small></h3><table><thead>${hd}</thead><tbody>${body}</tbody></table>`);keys.forEach(k=>ROWS[k].forEach(([lab,key,fn])=>LAST.push([lab.trim(),...data.map(d=>d.M[key]==null?'':d.M[key])])))};
+ if(asp.has('part'))tbl('Participation','swimmers and swims at each meet',['part']);
+ if(asp.has('pb'))tbl('Personal bests','vs. every earlier swim in the event, all clubs',['pb']);
+ if(asp.has('first'))tbl('First-time swims','no earlier swim in the event on file',['first']);
+ if(asp.has('std'))tbl('New standards','first time at or under a cut, at the swimmer’s age that day',['std']);
+ if(asp.has('rec'))tbl('NSEA records','',['rec']);
+ if(asp.has('near'))tbl('Near-misses','within the chosen % of the next cut, no new cut that swim',['near']);
+ if(asp.has('grp')&&sc!=='swimmer'){const gs=[...new Set(P.map(s=>s.pg||''))].sort();
+  const cell=(d,g)=>{const A=d.A.filter(a=>(a.s.pg||'')===g);if(!A.length)return '<td class="r dim">—</td>';const M=metrics(A);return `<td class="r num">${M.swimmers} sw · ${M.pbs} PB${M.pbRate!=null?' ('+M.pbRate.toFixed(0)+'%)':''} · ${M.stdN} std</td>`};
+  secs.push(`<h3>By group <small>swimmers · personal bests (PB rate) · new standards</small></h3><table><thead>${hd.replace('Measure','Group')}</thead><tbody>${gs.map(g=>`<tr class="rowh"><td>${g||'No group'}</td>${data.map(d=>cell(d,g)).join('')}</tr>`).join('')}</tbody></table>`)}
+ if(asp.has('evt')){const evs=[...new Set(data.flatMap(d=>d.A.map(a=>a.ev+'|'+a.course)))].sort((x,y)=>EO(x.split('|')[0])-EO(y.split('|')[0])||x.localeCompare(y));
+  const cell=(d,k)=>{const [ev,c]=k.split('|');const A=d.A.filter(a=>a.ev===ev&&a.course===c);if(!A.length)return '<td class="r dim">—</td>';const pb=A.filter(a=>a.isPB).length;const ap=pb?A.filter(a=>a.isPB).reduce((t,a)=>t+a.drop/a.pb*100,0)/pb:null;return `<td class="r num">${A.length} swims · ${pb} PB${ap!=null?' (−'+ap.toFixed(1)+'%)':''}</td>`};
+  secs.push(`<h3>By event <small>swims · personal bests (average drop)</small></h3><table><thead>${hd.replace('Measure','Event')}</thead><tbody>${evs.map(k=>`<tr class="rowh"><td>${evn(...k.split('|'))}</td>${data.map(d=>cell(d,k)).join('')}</tr>`).join('')}</tbody></table>`)}
+ if(asp.has('swim')){const idx={};data.forEach((d,i)=>d.A.forEach(a=>{const k=a.s.id+'|'+a.ev+'|'+a.course;(idx[k]=idx[k]||{s:a.s,ev:a.ev,c:a.course,t:{}}).t[i]=a.best[3]}));
+  let R=Object.values(idx).filter(r=>sc==='swimmer'||Object.keys(r.t).length>=2);
+  R.forEach(r=>{const ks=Object.keys(r.t).map(Number).sort((a,b)=>a-b);r.first=r.t[ks[0]];r.last=r.t[ks[ks.length-1]];r.n=ks.length;r.chg=r.n>1?(r.last-r.first)/r.first:0});
+  R.sort((a,b)=>sc==='swimmer'?EO(a.ev)-EO(b.ev):a.chg-b.chg);
+  const cell=(r,i)=>{if(r.t[i]==null)return '<td class="r dim">—</td>';let prev=null;for(let j=i-1;j>=0;j--)if(r.t[j]!=null){prev=r.t[j];break}
+   const d=prev==null?'':(r.t[i]<prev?` <span class="good">−${dr(prev-r.t[i],prev)}</span>`:r.t[i]>prev?` <span class="bad">+${dr(r.t[i]-prev,prev)}</span>`:' <span class="dim">=</span>');return `<td class="r"><span class="t">${fmt(r.t[i])}</span>${d}</td>`};
+  const head=sc==='swimmer'?hd.replace('Measure','Event'):hd.replace('Measure','Swimmer · event').replace('</tr>','<th class="r">First → last</th></tr>');
+  secs.push(`<h3>${sc==='swimmer'?'Times by event':'Swimmer-by-swimmer times'} <small>${sc==='swimmer'?'best swim in each event at each meet; change vs the previous selected meet in that event':'swimmers who swam the same event at two or more of the selected meets · biggest improvement first'}${R.length?'':''}</small></h3>${R.length?`<table><thead>${head}</thead><tbody>${R.map(r=>`<tr class="rowh"><td>${sc==='swimmer'?evn(r.ev,r.c):`${nm(r.s)} <span class="dim">${evn(r.ev,r.c)}</span>`}</td>${data.map((d,i)=>cell(r,i)).join('')}${sc==='swimmer'?'':`<td class="r num ${r.chg<0?'good':r.chg>0?'bad':''}">${r.n>1?(r.chg<0?'−':'+')+dr(Math.abs(r.last-r.first),r.first):'—'}</td>`}</tr>`).join('')}</tbody></table>`:'<div class="empty">No swimmer swam the same event at two of these meets.</div>'}`)}
+ $('main').innerHTML=`<section class="sheet"><div class="hd"><div><h2>Meet comparison</h2><div class="meta">${scopeTxt} · ${data.length} meet${data.length>1?'s':''} · ${$('course').value==='all'?'SCY + LCM':$('course').value==='Y'?'SCY':'LCM'}</div></div><img class="logo" src="${D.logo}"></div>${secs.join('')||'<div class="empty">Choose what to compare.</div>'}
+ <div class="foot">Personal bests and first-time swims compare each swim with everything on file before that meet’s first day (all clubs). New standards use the swimmer’s age on the day and the cuts chosen under “Standards reported” (SCY only). The highlighted cell is the highest value in the row. Relay lead-offs count as individual swims. Counts depend on how many swimmers attended, so use the rate rows to compare meets of different sizes.</div></section>`}
+function csvOut(){if(!LAST)return;const ids=MSEL.get().map(i=>MI[i]).filter(Boolean).sort((a,b)=>a.a.localeCompare(b.a));const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ const rows=[['Measure',...ids.map(m=>D.meets[m.i]+' '+m.a)],...LAST];const b=new Blob([rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='meet-comparison.csv';l.click()}
+// ---- controls
+initCuts(render);
+const gs=[...new Set(D.swimmers.map(s=>s.pg||'none'))].sort();
+const GRP=multi('grpBox',gs.map(g=>({v:g,label:g==='none'?'No group':g})),gs.filter(g=>g!=='none'),render,[['All groups',()=>gs]]);
+const MSEL=multi('meetsBox',MEETS.map(m=>({v:String(m.i),label:`${dfmt(m.a)} — ${D.meets[m.i]} (${m.sw.size})`})),MEETS.filter(m=>m.sw.size>=8).slice(0,3).map(m=>String(m.i)),render,
+ [['Last 2',()=>MEETS.filter(m=>m.sw.size>=8).slice(0,2).map(m=>String(m.i))],['Last 3',()=>MEETS.filter(m=>m.sw.size>=8).slice(0,3).map(m=>String(m.i))],['Last 4',()=>MEETS.filter(m=>m.sw.size>=8).slice(0,4).map(m=>String(m.i))],['This season',()=>MEETS.filter(m=>seasonOf(m.a)===seasonOf(D.asOf)).map(m=>String(m.i))]]);
+const ASPSEL=multi('aspBox',ASP.map(a=>({v:a[0],label:a[1]})),['part','pb','first','std','rec','near','swim'],render,[['All',()=>ASP.map(a=>a[0])],['Summary only',()=>['part','pb','first','std','rec']]]);
+$('swim').innerHTML=D.swimmers.slice().sort((a,b)=>NSEAKit.byName(a,b)).map(s=>`<option value="${s.id}">${s.ln}, ${s.n}</option>`).join('');
+['scope','swim','inact','course','pct','dm'].forEach(i=>$(i).onchange=render);$('pr').onclick=()=>window.print();$('csv').onclick=csvOut;
+render();
+</script>
+<script src="/js/report-kit.js"></script>
+<script>
+// Load this page's data from the coach-only results database, then start the report.
+(function () {
+  var names = ["report_data"];
+  function say(t) { var p = document.createElement('p'); p.setAttribute('role', 'alert'); p.style.cssText = 'margin:16px;padding:12px 14px;border:1px solid #ee492f;border-radius:8px;background:#FCE7E3;color:#1B2325;font:15px Arial,sans-serif'; p.textContent = t; document.body.insertBefore(p, document.body.firstChild); }
+  var wait = document.createElement('p'); wait.textContent = 'Loading the report data…'; wait.style.cssText = 'margin:16px;font:15px Arial,sans-serif;color:#676d70'; document.body.insertBefore(wait, document.body.firstChild);
+  Promise.all(names.map(function (n) {
+    return fetch('/api/admin/rpt/page?name=' + n, { credentials: 'same-origin' }).then(function (r) {
+      if (r.ok) return r.json();
+      return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || ('The report data could not load (HTTP ' + r.status + ').')); });
+    });
+  })).then(function (a) {
+    var D = a[0]; if (a[1]) D.guide = a[1];
+    window.__NSEA_D = D; wait.remove();
+    var s = document.createElement('script'); s.textContent = document.getElementById('rp-app').textContent; document.body.appendChild(s);
+  }).catch(function (e) { wait.remove(); say(e.message + ' Sign in to the admin console with Reports access, then reload.'); });
+})();
+</script></body></html>

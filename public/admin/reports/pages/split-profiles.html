@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!-- Built by scripts/build-report-pages.mjs from reports-src/split_profiles_template.html. Edit the source, then rebuild. No swimmer data in this file. -->
+<meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Split Profiles</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.ctl label,.ctl .lbl{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl select,.ctl button,.ctl input{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl input[type=text]{width:90px}
+.chks{display:flex;flex-wrap:wrap;gap:4px 10px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+.chks label{flex-direction:row!important;align-items:center;gap:4px;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)!important}
+.sw{display:inline-block;width:14px;height:4px;border-radius:2px}
+#pr{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+.seg{display:inline-flex;border:1px solid #c5cfd1;border-radius:6px;overflow:hidden}.seg button{border:0!important;border-radius:0!important;cursor:pointer}.seg button.on{background:var(--teal)!important;color:#fff!important;font-weight:600}
+.sheet{max-width:1240px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+.hd{display:flex;gap:16px;align-items:flex-start;border-bottom:3px solid var(--teal);padding-bottom:10px;margin-bottom:12px}
+.hd h2{margin:0;font:600 26px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}.hd .meta{color:var(--gray);margin-top:4px}.hd .logo{margin-left:auto;height:40px}
+h3{font:600 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--tealD);margin:20px 0 6px}
+.note{color:var(--gray);font-size:12.5px;margin:4px 0}
+.key{background:#e6f3f1;border-left:4px solid var(--teal);padding:8px 12px;border-radius:4px;margin:8px 0;font-size:13.5px}
+.key b{color:var(--tealD)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--gray);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.base td{background:#f4f7f7;font-weight:600}
+.d{font-size:10.5px;display:block}.pos{color:#b23a26}.neg{color:#00695c}
+.small{color:#a06a00;font-size:10.5px}
+svg text{font-family:Inter,system-ui,sans-serif}
+.empty{padding:30px;text-align:center;color:var(--gray)}
+.plan input{width:90px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{min-width:0}.panel table{font-size:12px}.panel h4{margin:6px 0 2px;font:600 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--ink);border-bottom:2px solid var(--line);padding-bottom:3px}@media(max-width:900px){.panels{grid-template-columns:1fr}}
+.hide{display:none!important}
+@media print{.ctl,.mast small{display:none}body{background:#fff}.sheet{border:0;margin:0;max-width:none;padding:0}}
+@media(max-width:600px){.sheet{padding:12px;margin:8px}.hd h2{font-size:20px}.ctl{padding:8px 10px}}
+</style></head><body>
+<div class="mast"><img id="lg" alt=""><h1>Split Profiles</h1><small id="asof"></small></div>
+<div class="ctl">
+ <label>Course<select id="course"><option value="Y">SCY</option><option value="L">LCM</option></select></label>
+ <label>Event<select id="ev"></select></label>
+ <label>Sex<select id="sex"><option value="F">Women</option><option value="M">Men</option></select></label>
+ <label id="serL">Meets<select id="ser"></select></label>
+ <label>Round<select id="rnd"><option value="F">Finals</option><option value="P">Prelims</option><option value="B">Prelims vs finals (side by side)</option></select></label>
+ <div class="lbl">Compare<div class="seg" id="by"><button type="button" data-b="grp" class="on">Place groups</button><button type="button" data-b="age">Age groups</button><button type="button" data-b="ser">Meets</button></div></div>
+ <div class="lbl" id="sersBox">Meets<div class="chks" id="sers"></div></div>
+ <label id="ageL">Age group<select id="age"></select></label>
+ <div class="lbl" id="agesBox">Age groups<div class="chks" id="ages"></div></div>
+ <div class="lbl" id="grpBox">Groups<div class="chks" id="grps"></div></div>
+ <label id="oneL">Group<select id="one"></select></label>
+ <label>Compare to<select id="base"></select></label>
+ <div class="lbl">Show<div class="seg" id="mode"><button type="button" data-m="pct" class="on">% of race</button><button type="button" data-m="idx">vs even pace</button></div></div>
+ <label>NSEA swimmer<select id="who"><option value="">—</option></select></label>
+ <label>Swim<select id="swim"></select></label>
+ <button id="pr" type="button" onclick="print()">Print</button>
+</div>
+<div class="sheet" id="out"></div>
+<script type="text/x-report-app" id="rp-app">
+const D=window.__NSEA_D;
+const $=id=>document.getElementById(id);
+const ST={1:'Free',2:'Back',3:'Breast',4:'Fly',5:'IM'};
+const G=[['champ','Champion','#ee492f'],['top3','Top 3','#f2a33a'],['top8','Top 8','#008675'],['top16','Top 16','#3a8fc7'],['top24','Top 24','#8a6fc0'],['all','Everyone','#676d70']];
+const GL=Object.fromEntries(G.map(g=>[g[0],g[1]])),GC=Object.fromEntries(G.map(g=>[g[0],g[2]]));
+const SER={ALL:'All championships',NC_SC_AG:'NC Age Group (SC)',NC_LC_AG:'NC Age Group (LC)',NC_SC_SR:'NC Senior (SC)',NC_LC_SR:'NC Senior (LC)',ESSZ_SC_AG:'ESSZ Age Group Sectionals',ESSZ_SC_SR:'ESSZ Senior Sectionals (SC)',ESSZ_LC_SR:'ESSZ Senior Sectionals (LC)',SOUTHERN_ZONE_AG:'Southern Zone Age Group',SOUTHERN_ZONE_SR:'Southern Zone Senior',FUTURES:'Futures',WINTER_JRS:'Winter Juniors',JUNIOR_NATS:'Junior Nationals',US_OPEN:'U.S. Open',US_NATIONALS:'Nationals',WINTER_NATS:'Winter Nationals',YMCA_NATS:'YMCA Nationals'};
+const AGEO=['10&U','12&U','11-12','11-14','13-14','15-18','Open','15-16','17-18','19&O'];
+const AC={'10&U':'#ee492f','12&U':'#c06c84','11-12':'#f2a33a','11-14':'#6b8e23','13-14':'#008675','15-18':'#2a9d8f','Open':'#676d70','15-16':'#3a8fc7','17-18':'#8a6fc0','19&O':'#a0522d'};
+const SUB=new Set(['15-16','17-18','19&O']);
+const MINN=5,SMALLN=15;
+let st={mode:'pct',by:'grp',grp:new Set(['champ','top8','all']),ages:null,sers:null,one:'all',base:{grp:'all',age:null,ser:null}};
+const SCOL=['#ee492f','#008675','#3a8fc7','#f2a33a','#8a6fc0','#a0522d','#676d70','#c06c84','#2a9d8f','#6b8e23','#1B2325','#d4a017','#5c6bc0','#ef6c00','#7cb342'];
+let availSers=[];
+$('lg').src=D.logo;$('asof').textContent='Data as of '+D.asOf;
+function fmt(cs){if(cs==null||isNaN(cs))return'—';const neg=cs<0;cs=Math.abs(Math.round(cs));const m=Math.floor(cs/6000),s=(cs%6000)/100;return(neg?'−':'')+(m?m+':'+(s<10?'0':'')+s.toFixed(2):s.toFixed(2))}
+function sgn(cs){return(cs>0?'+':cs<0?'−':'±')+(Math.abs(cs)/100).toFixed(2)}
+function pc(t){t=String(t).trim();if(!t)return null;const p=t.split(':');let s=0;for(const x of p){const v=parseFloat(x);if(isNaN(v))return null;s=s*60+v}return Math.round(s*100)}
+function ord(n){return n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th')}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const m=x/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p}
+const keys=Object.keys(D.prof).map(k=>{const[s,c,d,stk,sx,a,r]=k.split('|');return{k,s,c,d:+d,stk:+stk,sx,a,r}});
+function opts(sel,list,keep){const v=keep??sel.value;sel.innerHTML=list.map(([val,lab])=>`<option value="${val}">${lab}</option>`).join('');if(list.some(x=>String(x[0])===String(v)))sel.value=v}
+const EV=()=>({d:Math.floor(+$('ev').value/10),stk:+$('ev').value%10});
+function prof(age,r,ser){const{d,stk}=EV();return D.prof[[ser||$('ser').value,$('course').value,d,stk,$('sex').value,age,r].join('|')]}
+function chgOf(age,ser){const{d,stk}=EV();return D.chg[[ser||$('ser').value,$('course').value,d,stk,$('sex').value,age].join('|')]}
+let availAges=[];
+function refresh(){
+ const c=$('course').value;
+ const evs=[...new Set(keys.filter(x=>x.c===c).map(x=>x.d*10+x.stk))].sort((a,b)=>(a%10)-(b%10)||a-b);
+ opts($('ev'),evs.map(e=>[e,Math.floor(e/10)+' '+(e%10===5?'IM':ST[e%10])]),$('ev').value||'2001');
+ const{d,stk}=EV(),sx=$('sex').value;
+ const ks=keys.filter(x=>x.c===c&&x.d===d&&x.stk===stk&&x.sx===sx);
+ const ser=[...new Set(ks.map(x=>x.s))].sort((a,b)=>(a==='ALL'?-1:b==='ALL'?1:(SER[a]||a).localeCompare(SER[b]||b)));
+ opts($('ser'),ser.map(s=>[s,SER[s]||s]));
+ availSers=ser.filter(s=>s!=='ALL');
+ if(!st.sers){const pref=['NC_SC_SR','ESSZ_SC_SR','WINTER_JRS','NC_LC_SR','ESSZ_LC_SR','FUTURES'];st.sers=new Set(pref.filter(s=>availSers.includes(s)).slice(0,3));if(!st.sers.size)availSers.slice(0,3).forEach(s=>st.sers.add(s))}
+ $('sers').innerHTML=availSers.map((s,i)=>`<label><input type="checkbox" value="${s}" ${st.sers.has(s)?'checked':''}><span class="sw" style="background:${SCOL[i%SCOL.length]}"></span>${SER[s]||s}</label>`).join('');
+ $('sers').querySelectorAll('input').forEach(b=>b.onchange=()=>{b.checked?st.sers.add(b.value):st.sers.delete(b.value);refresh()});
+ availAges=[...new Set(ks.filter(x=>st.by==='ser'?st.sers.has(x.s):x.s===$('ser').value).map(x=>x.a))].sort((a,b)=>AGEO.indexOf(a)-AGEO.indexOf(b));
+ opts($('age'),availAges.map(a=>[a,a+(SUB.has(a)?' (in Open events)':'')]));
+ if(!st.ages)st.ages=new Set(availAges.filter(a=>!SUB.has(a)));
+ $('ages').innerHTML=availAges.map(a=>`<label><input type="checkbox" value="${a}" ${st.ages.has(a)?'checked':''}><span class="sw" style="background:${AC[a]||'#999'}"></span>${a}</label>`).join('');
+ $('ages').querySelectorAll('input').forEach(b=>b.onchange=()=>{b.checked?st.ages.add(b.value):st.ages.delete(b.value);render()});
+ const who=[...new Set(D.nsea.filter(s=>s[4]===c&&s[2]===d&&s[3]===stk&&s[1]===sx).map(s=>s[0]))].sort();
+ opts($('who'),[['','—']].concat(who.map(n=>[n,n])));
+ const sws=D.nsea.map((s,i)=>[s,i]).filter(([s])=>s[0]===$('who').value&&s[4]===c&&s[2]===d&&s[3]===stk).sort((a,b)=>a[0][8]-b[0][8]);
+ opts($('swim'),sws.map(([s,i])=>[i,fmt(s[8])+' · '+s[5]+' · '+s[6].slice(0,34)+(s[7]==='P'?' (prelim)':'')]));
+ $('swim').disabled=!sws.length;
+ render();
+}
+function ages(){return availAges.filter(a=>st.ages.has(a))}
+function sers(){return availSers.filter(s=>st.sers.has(s))}
+const scol=s=>SCOL[Math.max(0,availSers.indexOf(s))%SCOL.length];
+function linesFor(r){
+ const L=[];
+ if(st.by==='grp'){const p=prof($('age').value,r);const base=st.base.grp;for(const[g]of G){if(!st.grp.has(g)&&g!==base)continue;const v=p?.g[g];if(v&&v[0]>=MINN)L.push({id:g,lab:GL[g],col:GC[g],v,p})}}
+ else if(st.by==='ser'){for(const s of sers()){const p=prof($('age').value,r,s),v=p?.g[st.one];if(v&&v[0]>=MINN)L.push({id:s,lab:SER[s]||s,col:scol(s),v,p})}}
+ else for(const a of ages()){const p=prof(a,r),v=p?.g[st.one];if(v&&v[0]>=MINN)L.push({id:a,lab:a,col:AC[a]||'#999',v,p})}
+ return L}
+function val(p,k){return st.mode==='pct'?p:p*k}
+function chart(L,y0,y1,k,me,narrow){
+ const sm=innerWidth<600||narrow,W=sm?460:900,H=sm?300:330,Lp=sm?44:54,R=sm?10:16,T=16,B=36;
+ const X=i=>Lp+(k===1?0:(W-Lp-R)*i/(k-1)),Y=v=>T+(H-T-B)*((v-y0)/(y1-y0))   /* faster (a smaller share / below 100) is higher: one direction for every NSEA chart, Dec 2 2026 */;
+ const step=niceStep((y1-y0)/6);let g='';
+ for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step)g+=`<line x1="${Lp}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef1f2"/><text x="${Lp-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#676d70">${v.toFixed(step<.1?2:step<1?1:0)}${st.mode==='pct'?'%':''}</text>`;
+ if(st.mode==='idx'&&y0<100&&y1>100)g+=`<line x1="${Lp}" x2="${W-R}" y1="${Y(100)}" y2="${Y(100)}" stroke="#9aa5a8" stroke-dasharray="3 3"/><text x="${Lp}" dx="4" y="${Y(100)-4}" font-size="10.5" fill="#676d70">even pace</text>`;
+ const ls=k>20?(sm?8:4):k>10?(sm?4:2):(sm&&k>4?2:1);let xl='';for(let i=0;i<k;i++)if(i%ls===0||i===k-1)xl+=`<text x="${X(i)}" y="${H-B+16}" text-anchor="middle" font-size="11" fill="#676d70">${(i+1)*50}</text>`;
+ const path=(a,col,w,dash)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" ${dash?'stroke-dasharray="5 4"':''} points="${a.map((p,i)=>X(i)+','+Y(val(p,k))).join(' ')}"/>`+a.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(val(p,k))}" r="${k>16?1.8:3}" fill="${col}"/>`).join('');
+ const b=L.find(l=>l.isBase);let band='';if(b&&k>1)band=`<polygon fill="${b.col}" opacity=".10" points="${b.v[6].map((p,i)=>X(i)+','+Y(val(p,k))).join(' ')} ${b.v[5].map((p,i)=>X(i)+','+Y(val(p,k))).reverse().join(' ')}"/>`;
+ return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pace curve">${g}${band}${L.map(l=>path(l.v[4],l.col,l.isBase?3:2)).join('')}${me?path(me.pct,'#1B2325',2.5,true):''}${xl}<text x="${(Lp+W-R)/2}" y="${H-2}" text-anchor="middle" font-size="11" fill="#676d70">distance (each 50)</text></svg>`}
+function legend(L,me){return L.map(l=>`<span style="margin-right:12px;white-space:nowrap"><span class="sw" style="background:${l.col}"></span> ${l.lab} <span class="note">(n ${l.v[0]}${st.by==='ser'?`, ${l.p.m} meets ${l.p.y}`:''})</span></span>`).join('')+(me?`<span style="white-space:nowrap"><span class="sw" style="background:repeating-linear-gradient(90deg,#1B2325 0 5px,transparent 5px 8px)"></span> ${me.s[0]} ${fmt(me.s[8])}</span>`:'')}
+function table(L,k,me){
+ const b=L.find(l=>l.isBase);
+ const cell=(p,bp)=>{const dv=bp!=null?p-bp:null;return`<td>${val(p,k).toFixed(st.mode==='pct'?2:1)}${st.mode==='pct'?'%':''}${dv!=null&&Math.abs(dv)>=.005?`<span class="d ${dv>0?'pos':'neg'}">${dv>0?'+':'−'}${Math.abs(st.mode==='pct'?dv:dv*k).toFixed(2)}</span>`:'<span class="d">&nbsp;</span>'}</td>`};
+ let rows=L.map(l=>`<tr class="${l.isBase?'base':''}"><td><span class="sw" style="background:${l.col}"></span> ${l.lab}${l.v[0]<SMALLN?' <span class="small">small sample</span>':''}</td><td>${l.v[0]}</td><td>${fmt(l.v[1])}</td>${l.v[4].map((p,i)=>cell(p,l.isBase||!b?null:b.v[4][i])).join('')}<td>${sgn(l.v[2])} <span class="note">(${l.v[3].toFixed(1)}%)</span></td></tr>`).join('');
+ if(me){const h=k/2|0,fb=me.s[9].slice(h).reduce((a,c)=>a+c,0)-me.s[9].slice(0,h).reduce((a,c)=>a+c,0);rows+=`<tr><td><span class="sw" style="background:#1B2325"></span> ${me.s[0]} <span class="note">${me.s[5]}</span></td><td></td><td>${fmt(me.s[8])}</td>${me.pct.map((p,i)=>cell(p,b?b.v[4][i]:null)).join('')}<td>${sgn(fb)}</td></tr><tr><td class="note">${me.s[0]}: 50 splits</td><td></td><td></td>${me.s[9].map(x=>`<td class="note">${fmt(x)}</td>`).join('')}<td></td></tr>`}
+ rows+=L.map(l=>`<tr><td class="note">${l.lab}: avg 50 splits</td><td></td><td></td>${l.v[7].map(x=>`<td class="note">${fmt(x)}</td>`).join('')}<td></td></tr>`).join('');
+ return`<div class="tw"><table><tr><th>${st.by==='grp'?'Group':st.by==='ser'?'Meet':'Age'}</th><th>n</th><th>Avg time</th>${Array.from({length:k},(_,i)=>`<th>${(i+1)*50}</th>`).join('')}<th>2nd half − 1st</th></tr>${rows}</table></div>`}
+function render(){
+ const by=st.by;
+ $('ageL').classList.toggle('hide',by==='age');$('grpBox').classList.toggle('hide',by!=='grp');$('agesBox').classList.toggle('hide',by!=='age');$('oneL').classList.toggle('hide',by==='grp');
+ $('serL').classList.toggle('hide',by==='ser');$('sersBox').classList.toggle('hide',by!=='ser');
+ if(by==='grp')opts($('base'),G.map(g=>[g[0],g[1]]),st.base.grp);
+ else if(by==='ser'){const S=sers();opts($('base'),S.map(s=>[s,SER[s]||s]),st.base.ser&&S.includes(st.base.ser)?st.base.ser:S[0]);st.base.ser=$('base').value}
+ else{const A=ages();opts($('base'),A.map(a=>[a,a]),st.base.age&&A.includes(st.base.age)?st.base.age:A[A.length-1]);st.base.age=$('base').value}
+ const{d,stk}=EV(),k=d/50,rnd=$('rnd').value;
+ const pAges=by==='age'?ages():[$('age').value];
+ const hasP=by==='ser'?sers().some(s=>prof($('age').value,'P',s)):pAges.some(a=>prof(a,'P'));
+ $('rnd').querySelectorAll('option').forEach(o=>o.disabled=o.value!=='F'&&!hasP);if(!hasP&&rnd!=='F'){$('rnd').value='F';return render()}
+ const rounds=rnd==='B'?['P','F']:[rnd];
+ const baseId=by==='grp'?st.base.grp:by==='ser'?st.base.ser:st.base.age;
+ const panels=rounds.map(r=>{const L=linesFor(r);L.forEach(l=>l.isBase=l.id===baseId);return{r,L}});
+ const out=$('out');
+ if(!panels.some(p=>p.L.length)){out.innerHTML='<div class="empty">No championship swims with full splits for this choice'+(by==='age'&&!ages().length?' (tick at least one age group)':'')+(by==='ser'&&!sers().length?' (tick at least one meet)':'')+'.</div>';return}
+ let me=null;const si=$('swim').value;if($('who').value&&si!==''){const s=D.nsea[+si];if(s&&s[2]===d)me={s,pct:s[9].map(x=>x/s[8]*100)}}
+ const ys=[];panels.forEach(p=>p.L.forEach(l=>l.v[4].forEach(x=>ys.push(val(x,k)))));if(me)me.pct.forEach(x=>ys.push(val(x,k)));
+ let y0=Math.min(...ys),y1=Math.max(...ys);const pad=(y1-y0)*.12||.5;y0-=pad;y1+=pad;
+ const evName=d+' '+(stk===5?'IM':ST[stk]),course=$('course').value==='Y'?'SCY':'LCM';
+ const first=panels.find(p=>p.L.length).L[0].p;
+ const SX=$('sex').value==='F'?'Women':'Men';
+ const title=by==='grp'?`${SX} ${$('age').value} ${evName} · ${course}`:by==='ser'?`${SX} ${$('age').value} ${evName} · ${course} · by meet`:`${SX} ${evName} · ${course} · by age group`;
+ const meta=by==='ser'?`${rounds.map(r=>r==='P'?'Prelims':'Finals').join(' vs ')} · ${GL[st.one]} · each meet's average across its years`:`${SER[$('ser').value]||$('ser').value} · ${rounds.map(r=>r==='P'?'Prelims':'Finals').join(' vs ')}${by==='age'?' · '+GL[st.one]:''} · ${first.m} meets, ${first.y}`;
+ const RN={P:'Prelims',F:'Finals'};
+ const kr=rounds.includes('F')?'F':rounds[0],KP=panels.find(p=>p.r===kr),KB=KP.L.find(l=>l.isBase);let key='';
+ if(by==='grp'){const cv=KP.L.find(l=>l.id==='champ')||(()=>{const v=prof($('age').value,kr)?.g.champ;return v&&v[0]>=MINN?{v}:null})();
+  if(cv&&KB&&baseId!=='champ'&&k>1){const dif=cv.v[4].map((p,i)=>p-KB.v[4][i]);let lo=0,hi=0;dif.forEach((x,i)=>{if(x<dif[lo])lo=i;if(x>dif[hi])hi=i});const ph=i=>`the ${ord(i+1)} 50 (${Math.abs(dif[i]).toFixed(2)} points ${dif[i]<0?'less':'more'} of their race)`;
+   key=`<div class="key"><b>Champions vs ${GL[baseId].toLowerCase()} (${RN[kr].toLowerCase()}):</b> champions differ most on `+(dif[lo]<-0.005?ph(lo):'')+(dif[lo]<-0.005&&dif[hi]>0.005?' and ':'')+(dif[hi]>0.005?ph(hi):'')+(Math.abs(dif[lo])<=0.005&&dif[hi]<=0.005?'no 50 (they pace like the field)':'')+`. 2nd half − 1st half: champions ${sgn(cv.v[2])} (${cv.v[3].toFixed(1)}%), ${GL[baseId].toLowerCase()} ${sgn(KB.v[2])} (${KB.v[3].toFixed(1)}%).${cv.v[0]<SMALLN?' <span class="small">Small sample: '+cv.v[0]+' champions.</span>':''}</div>`}}
+ else if(KP.L.length>1){const h=Math.max(1,k/2|0);key=`<div class="key">${by==='ser'?`<b>${GL[st.one]}, ${RN[kr].toLowerCase()}: average time</b> · `+KP.L.map(l=>`${l.lab} ${fmt(l.v[1])}`).join(' · ')+'<br>':''}<b>${GL[st.one]}, ${RN[kr].toLowerCase()}: share of the race in the first ${h*50}</b> · `+KP.L.map(l=>`${l.lab} ${l.v[4].slice(0,h).reduce((a,c)=>a+c,0).toFixed(2)}%`).join(' · ')+`<br><b>2nd half − 1st half</b> · `+KP.L.map(l=>`${l.lab} ${sgn(l.v[2])} (${l.v[3].toFixed(1)}%)`).join(' · ')+`</div>`}
+ const two=panels.length>1;
+ const pan=panels.map(p=>`<div class="panel">${two?`<h4>${RN[p.r]}</h4>`:''}${p.L.length?`<div>${legend(p.L,me)}</div>${chart(p.L,y0,y1,k,me,two)}`:'<div class="empty">No '+RN[p.r].toLowerCase()+' for this choice.</div>'}</div>`).join('');
+ const tabs=two?`<div class="panels">${panels.map(p=>`<div class="panel"><h4 style="margin-top:12px">${RN[p.r]}</h4>${p.L.length?table(p.L,k,me):'<div class="empty">No '+RN[p.r].toLowerCase()+'.</div>'}</div>`).join('')}</div>`:table(panels[0].L,k,me);
+ let fmp='';
+ if(two){const P=panels[0].L,F=panels[1].L;const rows=F.filter(f=>P.some(x=>x.id===f.id)).map(f=>{const q=P.find(x=>x.id===f.id);return`<tr><td><span class="sw" style="background:${f.col}"></span> ${f.lab}</td><td>${q.v[0]} / ${f.v[0]}</td><td>${sgn(f.v[1]-q.v[1])}</td>${f.v[4].map((x,i)=>{const dv=x-q.v[4][i];return`<td class="${dv>0.005?'pos':dv<-0.005?'neg':''}">${dv>0?'+':dv<0?'−':'±'}${Math.abs(st.mode==='pct'?dv:dv*k).toFixed(2)}</td>`}).join('')}<td>${sgn(f.v[2]-q.v[2])}</td></tr>`}).join('');
+  if(rows)fmp=`<h3>Finals minus prelims, group by group</h3><p class="note">Each group's finals profile minus its prelims profile (${st.mode==='pct'?'points of the race':'pace-index points'}). Red = that 50 takes a bigger share of the race in finals. Avg time compares group averages; the swimmers in each group can differ between rounds.</p><div class="tw"><table><tr><th>${by==='grp'?'Group':by==='ser'?'Meet':'Age'}</th><th>n prelims / finals</th><th>Avg time</th>${Array.from({length:k},(_,i)=>`<th>${(i+1)*50}</th>`).join('')}<th>2nd − 1st half</th></tr>${rows}</table></div>`}
+ function pfRow(col,lab,v){return`<tr><td><span class="sw" style="background:${col}"></span> ${lab}</td><td>${v[0]}</td><td>${sgn(v[1])}</td><td>${v[4]}%</td>${v[2].map((x,i)=>`<td>${sgn(x)}<span class="d ${v[3][i]>0?'pos':'neg'}">${v[3][i]>0?'+':'−'}${Math.abs(v[3][i]).toFixed(2)}%</span></td>`).join('')}</tr>`}
+ let pf='';
+ if(rnd!=='F'){let rows='';
+  if(by==='grp'){const C=chgOf($('age').value);if(C)rows=G.filter(([g])=>C[g]&&C[g][0]>=MINN).map(([g])=>pfRow(GC[g],GL[g]+' <span class="note">(final place)</span>',C[g])).join('')}
+  else if(by==='ser')rows=sers().map(s=>{const C=chgOf($('age').value,s);return C&&C[st.one]&&C[st.one][0]>=MINN?pfRow(scol(s),SER[s]||s,C[st.one]):''}).join('');
+  else rows=ages().map(a=>{const C=chgOf(a);return C&&C[st.one]&&C[st.one][0]>=MINN?pfRow(AC[a],a,C[st.one]):''}).join('');
+  if(rows)pf=`<h3>Prelims → finals: same swimmers</h3><p class="note">Swimmers who swam the event in both rounds${by!=='grp'?' ('+GL[st.one].toLowerCase()+' by final place)':''}. Change = final minus prelim (negative is faster). Under each 50: change in that 50's share of the race.</p><div class="tw"><table><tr><th>${by==='grp'?'Group':by==='ser'?'Meet':'Age'}</th><th>n</th><th>Total change</th><th>Faster in final</th>${Array.from({length:k},(_,i)=>`<th>${(i+1)*50}</th>`).join('')}</tr>${rows}</table></div>`}
+ const planL=[];panels.forEach(p=>p.L.forEach(l=>planL.push({key:p.r+'|'+l.id,lab:l.lab+(two?' · '+RN[p.r].toLowerCase():''),v:l.v})));
+ const defKey=st.pg&&planL.some(x=>x.key===st.pg)?st.pg:(planL.find(x=>x.key===kr+'|champ')||planL.find(x=>x.key.startsWith(kr+'|'))||planL[0]).key;
+ const plan=`<h3>Goal time → target splits</h3><div class="ctl plan" style="padding:0;border:0;background:none"><label>Goal time<input type="text" id="goal" placeholder="e.g. 1:52.00" value="${st.goal||''}"></label><label>Pace like<select id="pg">${planL.map(x=>`<option value="${x.key}" ${x.key===defKey?'selected':''}>${x.lab}</option>`).join('')}</select></label></div><div id="planOut"></div>`;
+ const subNote=pAges.some(a=>SUB.has(a))?' 15-16, 17-18 and 19&O are swimmers of that age in Open events, with places ranked within the age (like age-group awards in an open event).':'';
+ out.innerHTML=`<div class="hd"><div><h2>${title}</h2><div class="meta">${meta}</div></div><img class="logo" src="${D.logo}" alt=""></div>${key}
+ <h3>Pace curve</h3><p class="note">${st.mode==='pct'?'Each 50 as a share of the final time.':'Each 50 compared with the swimmer\'s average 50 (100 = even pace; above 100 = slower than average).'} Higher on the chart = faster. The first 50 includes the start. Places are the place in that round; the champion is the event winner (in prelims, the eventual winner's prelim swim).${subNote}${two?' Both charts use the same scale.':''}</p>
+ <div class="${two?'panels':''}">${pan}</div>
+ <h3>By 50</h3><p class="note">Small numbers under each value: difference from ${by==='grp'?GL[baseId]:by==='ser'?(SER[baseId]||baseId):baseId} in ${st.mode==='pct'?'points of the race':'pace-index points'} (red = a bigger share, green = a smaller share).</p>${tabs}
+ ${fmp}${pf}${plan}
+ <p class="note" style="margin-top:18px">Whole championship field from the results database: ${D.used.toLocaleString()} of ${D.total.toLocaleString()} championship swims 100 and over have every 50 split. Groups under ${MINN} swims are hidden; under ${SMALLN} are marked small sample. Coach-only.</p>`;
+ $('goal').oninput=e=>{st.goal=e.target.value;drawPlan()};$('pg').onchange=e=>{st.pg=e.target.value;drawPlan()};drawPlan();
+ function drawPlan(){const g=pc($('goal').value),x=planL.find(q=>q.key===$('pg').value),o=$('planOut');if(!g||!x){o.innerHTML='<p class="note">Type a goal time to see the 50 splits that match this pacing.</p>';return}
+  const v=x.v,tot=v[4].reduce((a,b)=>a+b,0);let cum=0,acc=0;const seg=v[4].map((p,i)=>{let s=Math.round(g*p/tot);if(i===k-1)s=g-acc;acc+=s;return s});
+  o.innerHTML=`<div class="tw"><table><tr><th></th>${seg.map((_,i)=>`<th>${(i+1)*50}</th>`).join('')}<th>Final</th></tr><tr><td>50 split</td>${seg.map(s=>`<td>${fmt(s)}</td>`).join('')}<td></td></tr><tr><td>Cumulative</td>${seg.map(s=>`<td>${fmt(cum+=s)}</td>`).join('')}<td><b>${fmt(g)}</b></td></tr></table></div><p class="note">Splits follow the average pacing of ${x.lab} (${v[0]} swims). A starting point for a race plan, not a rule.</p>`}
+}
+$('grps').innerHTML=G.map(([g,l,c])=>`<label><input type="checkbox" value="${g}" ${st.grp.has(g)?'checked':''}><span class="sw" style="background:${c}"></span>${l}</label>`).join('');
+$('grps').querySelectorAll('input').forEach(b=>b.onchange=()=>{b.checked?st.grp.add(b.value):st.grp.delete(b.value);render()});
+opts($('one'),G.map(g=>[g[0],g[1]]),'all');
+$('one').onchange=()=>{st.one=$('one').value;render()};
+$('base').onchange=()=>{if(st.by==='grp')st.base.grp=$('base').value;else if(st.by==='ser')st.base.ser=$('base').value;else st.base.age=$('base').value;render()};
+$('mode').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.mode=b.dataset.m;$('mode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));render()});
+$('by').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.by=b.dataset.b;$('by').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));refresh()});
+['course','ev','sex','ser','who'].forEach(id=>$(id).onchange=()=>{if(id==='course'||id==='ev')st.goal='';refresh()});
+['age','rnd','swim'].forEach(id=>$(id).onchange=render);
+$('ev').innerHTML='<option value="2001">200 Free</option>';refresh();
+</script>
+<script src="/js/report-kit.js"></script>
+<script>
+// Load this page's data from the coach-only results database, then start the report.
+(function () {
+  var names = ["split_profiles_data"];
+  function say(t) { var p = document.createElement('p'); p.setAttribute('role', 'alert'); p.style.cssText = 'margin:16px;padding:12px 14px;border:1px solid #ee492f;border-radius:8px;background:#FCE7E3;color:#1B2325;font:15px Arial,sans-serif'; p.textContent = t; document.body.insertBefore(p, document.body.firstChild); }
+  var wait = document.createElement('p'); wait.textContent = 'Loading the report data…'; wait.style.cssText = 'margin:16px;font:15px Arial,sans-serif;color:#676d70'; document.body.insertBefore(wait, document.body.firstChild);
+  Promise.all(names.map(function (n) {
+    return fetch('/api/admin/rpt/page?name=' + n, { credentials: 'same-origin' }).then(function (r) {
+      if (r.ok) return r.json();
+      return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || ('The report data could not load (HTTP ' + r.status + ').')); });
+    });
+  })).then(function (a) {
+    var D = a[0]; if (a[1]) D.guide = a[1];
+    window.__NSEA_D = D; wait.remove();
+    var s = document.createElement('script'); s.textContent = document.getElementById('rp-app').textContent; document.body.appendChild(s);
+  }).catch(function (e) { wait.remove(); say(e.message + ' Sign in to the admin console with Reports access, then reload.'); });
+})();
+</script>
+</body></html>

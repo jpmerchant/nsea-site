@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSEA Improvement Report</title>
+<style>
+:root{--teal:#008675;--tealD:#006A5C;--coral:#ee492f;--gray:#676d70;--ink:#1B2325;--violet:#7C3AED;--sky:#0EA5E9;--cyan:#0891B2;--brown:#B45309;--rec:#A16207;--line:#dfe5e6;--bg:#f4f7f7}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.mast{background:var(--tealD);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px}.mast img{height:44px;background:#fff;border-radius:6px;padding:3px}
+.mast h1{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}.mast small{opacity:.8;margin-left:auto;font-family:'Space Mono',monospace;font-size:11px}
+.tabs{background:#fff;display:flex;padding:0 20px;border-bottom:1px solid var(--line)}
+.tabs button{font:600 13px Oswald,sans-serif;letter-spacing:.07em;text-transform:uppercase;padding:10px 16px;border:0;background:none;color:var(--gray);cursor:pointer;border-bottom:3px solid transparent}.tabs button.on{color:var(--tealD);border-bottom-color:var(--teal)}
+.ctl{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.ctl label{display:flex;flex-direction:column;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gray);gap:2px}
+.ctl select,.ctl button,.ctl input[type=date]{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c5cfd1;border-radius:6px;background:#fff;color:var(--ink)}
+.ctl label.chk{flex-direction:row;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+#pr{cursor:pointer;background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+.sheet{max-width:1080px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px;overflow-x:auto}
+.sheet h2{margin:0;font:600 26px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em}.sub{color:var(--gray);margin:2px 0 10px;padding-bottom:8px;border-bottom:3px solid var(--teal)}
+.sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.card{border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-width:104px}.card b{display:block;font:600 24px Oswald,sans-serif}.card span{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray)}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.s{cursor:pointer}th.s:hover{color:var(--tealD)}td{padding:5px 6px;border-bottom:1px solid #eef2f2;vertical-align:middle}
+.r{text-align:right}.num{font-family:'Space Mono',monospace;font-size:12.5px}.t{font:700 13px 'Space Mono',monospace}.dim{color:var(--gray);font-size:11.5px}.rk{width:34px;color:var(--gray)}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;color:#fff;white-space:nowrap;margin-right:3px}
+.c-violet{background:var(--violet)}.c-sky{background:var(--sky)}.c-cyan{background:var(--cyan)}.c-brown{background:var(--brown)}.c-teal{background:var(--teal)}.c-coral{background:var(--coral)}.c-ink{background:var(--ink)}.c-rec{background:var(--rec)}
+.good{color:var(--tealD);font-weight:700}.z{color:#c3cbcd}.bar{height:8px;background:#e8eeee;border-radius:4px;min-width:70px}.bar i{display:block;height:100%;background:var(--teal);border-radius:4px}
+.empty{padding:20px;text-align:center;color:var(--gray)}.foot{margin-top:14px;font-size:10.5px;color:var(--gray);border-top:1px solid var(--line);padding-top:6px}
+@media print{body{background:#fff;font-size:11px}.mast,.ctl,.tabs{display:none!important}.sheet{border:0;margin:0;padding:0;max-width:none;overflow:visible}tr{page-break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:letter portrait;margin:.45in}}
+</style></head><body>
+<div class="mast"><img id="lg" alt="NSEA"><h1>Improvement Report</h1><small id="asof"></small></div>
+<div class="tabs"><button data-v="sw" class="on">By swimmer</button><button data-v="dr">Biggest drops</button><button data-v="ev">By event</button></div>
+<div class="ctl">
+<label>Period<select id="per"><option value="cur">Current season</option><option value="last">Last season</option><option value="12m">Last 12 months</option><option value="90d">Last 90 days</option><option value="meet">Since last meet start</option><option value="cus">Custom dates…</option></select></label>
+<label>From<input type="date" id="d1"></label><label>To<input type="date" id="d2"></label>
+<label>Compare against<select id="cmp"><option value="all">All earlier swims</option><option value="365">Best in the 12 months before</option></select></label>
+<label>Group<select id="grp"></select></label>
+<label>Sex<select id="sex"><option value="all">All</option><option value="F">Girls</option><option value="M">Boys</option></select></label>
+<label class="chk"><input type="checkbox" id="inact">Include inactive</label>
+<label>Course<select id="crs"><option value="Y">SCY</option><option value="L">LCM</option></select></label>
+<label>Standards reported<div id="cutsBox"></div></label>
+<label>Drop as<select id="dm"><option value="p">Percent</option><option value="s">Seconds</option></select></label>
+<label>&nbsp;<button id="pr">Print</button></label>
+</div>
+<div id="main"></div>
+<script>
+__COMMON__
+let view='sw',sortK='tot',sortD=-1;
+const iso=d=>d.toISOString().slice(0,10);
+function nm(s){return NSEAKit.name(s)}
+function chip(r){const n=r.n.length>16?r.n.slice(0,15)+'…':r.n;return `<span class="chip c-${r.k}" title="${r.n} ${fmt(r.cs)}">${n}</span>`}
+function dtxt(a,b){return $('dm').value==='s'?(a/100).toFixed(2)+'s':(a/b*100).toFixed(1)+'%'}
+function vis(){const g=$('grp').value,x=$('sex').value,ia=$('inact').checked;return D.swimmers.filter(s=>(ia||s.tg.includes('active'))&&(x==='all'||s.sx===x)&&(g==='all'||(g==='none'?!s.pg:s.pg===g)))}
+function setPeriod(){const p=$('per').value,t=new Date(D.asOf+'T12:00:00');let a,b=iso(t);
+ const sy=t.getMonth()>=8?t.getFullYear():t.getFullYear()-1;
+ if(p==='cur')a=sy+'-09-01';else if(p==='last'){a=(sy-1)+'-09-01';b=sy+'-08-31'}
+ else if(p==='12m'){const x=new Date(t);x.setFullYear(x.getFullYear()-1);a=iso(x)}
+ else if(p==='90d'){const x=new Date(t);x.setDate(x.getDate()-90);a=iso(x)}
+ else if(p==='meet'){let mx='0';D.swimmers.forEach(s=>s.sw.forEach(x=>{if(x[2]>mx)mx=x[2]}));a=mx;b=mx;
+  // earliest day of the latest meet
+  const lm=new Set();D.swimmers.forEach(s=>s.sw.forEach(x=>{if(x[2]===mx)lm.add(x[4])}));let mn=mx;D.swimmers.forEach(s=>s.sw.forEach(x=>{if(lm.has(x[4])&&x[2]<mn)mn=x[2]}));a=mn}
+ if(p!=='cus'){$('d1').value=a;$('d2').value=b}}
+function analyze(){
+ const a=$('d1').value,b=$('d2').value,crs=$('crs').value,cmp=$('cmp').value,out=[];
+ let cutoff=null;if(cmp!=='all'){const x=new Date(a+'T12:00:00');x.setDate(x.getDate()-365);cutoff=iso(x)}
+ for(const s of vis()){
+  const evs=new Set(s.sw.filter(x=>x[1]===crs&&x[2]>=a&&x[2]<=b).map(x=>x[0]));
+  for(const ev of evs){
+   const w=s.sw.filter(x=>x[0]===ev&&x[1]===crs&&x[2]>=a&&x[2]<=b);let best=w[0];for(const x of w)if(x[3]<best[3])best=x;
+   const pr=s.sw.filter(x=>x[0]===ev&&x[1]===crs&&x[2]<a&&(!cutoff||x[2]>=cutoff));const base=pr.length?Math.min(...pr.map(x=>x[3])):null;
+   const age=best[5]||ageOf(s,0);let newS=[];
+   if(crs==='Y'&&base!=null){newS=stds(s,age,ev).filter(r=>cutOn(r.n)&&best[3]<=r.cs&&base>r.cs).sort((x,y)=>x.cs-y.cs)}
+   else if(crs==='Y'){newS=stds(s,age,ev).filter(r=>cutOn(r.n)&&best[3]<=r.cs).sort((x,y)=>x.cs-y.cs)}
+   out.push({s,ev,best,base,n:w.length,age,drop:base!=null?base-best[3]:null,pct:base!=null?(base-best[3])/base*100:null,newS,first:base==null})}}
+ return out}
+const EO=e=>EVO.indexOf(e);
+function sortRows(rows,get){rows.sort((x,y)=>{const a=get(x),b=get(y);return (a<b?-1:a>b?1:0)*sortD})}
+function th(k,l,cls){return `<th class="s ${cls||''}" data-k="${k}">${l}${sortK===k?(sortD<0?' ▼':' ▲'):''}</th>`}
+function evn(e){return e.replace(/ (\w+)$/,(m,a)=>' '+EVN[a])}
+function head(A,title,sub){
+ const imp=A.filter(a=>a.drop>0),withB=A.filter(a=>a.base!=null);
+ const ts=imp.reduce((t,a)=>t+a.drop,0),ap=imp.length?imp.reduce((t,a)=>t+a.pct,0)/imp.length:0;
+ const sw=new Set(A.map(a=>a.s.id));
+ return `<h2>${title}</h2><div class="sub">${sub}</div><div class="sum"><div class="card"><b>${sw.size}</b><span>Swimmers raced</span></div><div class="card"><b>${imp.length}</b><span>Events improved</span></div><div class="card"><b>${withB.length?Math.round(imp.length/withB.length*100):0}%</b><span>Hit rate</span></div><div class="card"><b>${ap.toFixed(1)}%</b><span>Avg drop when improved</span></div><div class="card"><b>${(ts/100).toFixed(0)}s</b><span>Total time dropped</span></div><div class="card"><b>${A.filter(a=>a.first).length}</b><span>First-time events</span></div></div>`}
+function periodTxt(){return dfmt($('d1').value)+' – '+dfmt($('d2').value)+' · '+($('crs').value==='Y'?'SCY':'LCM')+' · vs '+($('cmp').value==='all'?'all earlier swims':'best of the prior 12 months')}
+function bySwimmer(A){
+ const m={};A.forEach(a=>{(m[a.s.id]=m[a.s.id]||{s:a.s,age:a.age,evs:[],}).evs.push(a)});
+ const rows=Object.values(m).map(r=>{const wb=r.evs.filter(a=>a.base!=null),im=wb.filter(a=>a.drop>0);const top=im.slice().sort((x,y)=>y.pct-x.pct)[0];
+  return {...r,y:wb.length,x:im.length,hit:wb.length?im.length/wb.length*100:-1,avg:im.length?im.reduce((t,a)=>t+a.pct,0)/im.length:0,sec:im.reduce((t,a)=>t+a.drop,0),top,ns:r.evs.reduce((t,a)=>t+a.newS.length,0),fi:r.evs.filter(a=>a.first).length,tot:im.length}}).filter(r=>r.y||r.fi);
+ const key={n:r=>NSEAKit.nameKey(r.s),age:r=>r.age,y:r=>r.y,tot:r=>r.x,hit:r=>r.hit,avg:r=>r.avg,sec:r=>r.sec,top:r=>r.top?r.top.pct:-1,ns:r=>r.ns,fi:r=>r.fi}[sortK]||(r=>r.x);
+ sortRows(rows,key);
+ return `<section class="sheet">${head(A,'Improvement by swimmer',periodTxt())}<table><thead><tr><th class="rk">#</th>${th('n','Swimmer')}${th('age','Age','r')}${th('y','Events<br>compared','r')}${th('tot','Events<br>improved','r')}${th('hit','Hit rate','r')}${th('avg','Avg drop','r')}${th('sec','Total<br>dropped','r')}${th('top','Biggest single drop','')}${th('ns','New<br>standards','r')}${th('fi','First-time<br>events','r')}</tr></thead><tbody>
+ ${rows.map((r,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(r.s)}</b> <span class="dim">${r.s.pg}</span></td><td class="r num">${r.age}</td><td class="r num">${r.y}</td><td class="r num ${r.x?'good':'z'}">${r.x}</td><td class="r num">${r.hit<0?'—':Math.round(r.hit)+'%'}</td><td class="r num">${r.x?r.avg.toFixed(1)+'%':'—'}</td><td class="r num">${r.x?(r.sec/100).toFixed(1)+'s':'—'}</td><td>${r.top?`<b>${evn(r.top.ev)}</b> <span class="num good">−${dtxt(r.top.drop,r.top.base)}</span> <span class="dim num">${fmt(r.top.base)} → ${fmt(r.top.best[3])}</span>`:'<span class="dim">—</span>'}</td><td class="r num ${r.ns?'good':'z'}">${r.ns||'·'}</td><td class="r num">${r.fi||'·'}</td></tr>`).join('')}</tbody></table>
+ <div class="foot">New standards counts cuts first reached in the period (including cuts met in a first-time event). Events compared = events raced in the period that had an earlier swim. Hit rate = share of those events where the swimmer set a new best. Percent drop is relative to the old best, so it compares fairly across short and long events (it shrinks naturally as swimmers mature, so read it within an age group).</div></section>`}
+function drops(A){
+ const ev=$('evf')?.value||'all',top=+($('topn')?.value||25);
+ let R=A.filter(a=>a.drop>0&&(ev==='all'||a.ev===ev));
+ const key={n:a=>NSEAKit.nameKey(a.s),ev:a=>EO(a.ev),pct:a=>a.pct,drop:a=>a.drop,date:a=>a.best[2],base:a=>a.base,best:a=>a.best[3]}[sortK]||(a=>a.pct);
+ sortRows(R,key);const tot=R.length;R=R.slice(0,top);
+ return `<section class="sheet">${head(A,'Biggest drops',periodTxt())}<table><thead><tr><th class="rk">#</th>${th('n','Swimmer')}${th('ev','Event')}${th('base','Old best','r')}${th('best','New best','r')}${th('drop','Drop','r')}${th('pct','Percent','r')}${th('date','Date')}<th>New standards</th></tr></thead><tbody>
+ ${R.map((a,i)=>`<tr><td class="rk">${i+1}</td><td><b>${nm(a.s)}</b> <span class="dim">${a.age}</span></td><td>${evn(a.ev)}</td><td class="r num dim">${fmt(a.base)}</td><td class="r t">${fmt(a.best[3])}</td><td class="r num good">−${(a.drop/100).toFixed(2)}s</td><td class="r num good">−${(a.pct).toFixed(1)}%</td><td class="dim">${dfmt(a.best[2])}<br>${(D.meets[a.best[4]]||'').slice(0,34)}</td><td>${a.newS.slice(0,3).map(chip).join('')}</td></tr>`).join('')}</tbody></table>
+ <div class="foot">Showing ${R.length} of ${tot} improved events. Sort by any column.</div></section>`}
+function byEvent(A){
+ const m={};A.forEach(a=>{(m[a.ev]=m[a.ev]||[]).push(a)});
+ const rows=Object.entries(m).map(([ev,L])=>{const wb=L.filter(a=>a.base!=null),im=wb.filter(a=>a.drop>0);const top=im.slice().sort((x,y)=>y.pct-x.pct)[0];
+  return {ev,n:L.length,y:wb.length,x:im.length,hit:wb.length?im.length/wb.length*100:-1,avg:im.length?im.reduce((t,a)=>t+a.pct,0)/im.length:0,avgs:im.length?im.reduce((t,a)=>t+a.drop,0)/im.length:0,top,fi:L.filter(a=>a.first).length}});
+ const key={ev:r=>EO(r.ev),n:r=>r.n,y:r=>r.y,x:r=>r.x,hit:r=>r.hit,avg:r=>r.avg,avgs:r=>r.avgs}[sortK]||(r=>EO(r.ev));
+ if(sortK==='tot')sortK='ev',sortD=1;sortRows(rows,key);
+ return `<section class="sheet">${head(A,'Improvement by event',periodTxt())}<table><thead><tr>${th('ev','Event')}${th('n','Swimmers<br>raced','r')}${th('y','Compared','r')}${th('x','Improved','r')}${th('hit','Hit rate','r')}<th>&nbsp;</th>${th('avg','Avg drop','r')}${th('avgs','Avg seconds','r')}<th>Biggest drop</th></tr></thead><tbody>
+ ${rows.map(r=>`<tr><td><b>${evn(r.ev)}</b></td><td class="r num">${r.n}</td><td class="r num">${r.y}</td><td class="r num ${r.x?'good':'z'}">${r.x}</td><td class="r num">${r.hit<0?'—':Math.round(r.hit)+'%'}</td><td style="width:90px"><div class="bar"><i style="width:${Math.max(0,r.hit)}%"></i></div></td><td class="r num">${r.x?r.avg.toFixed(1)+'%':'—'}</td><td class="r num">${r.x?(r.avgs/100).toFixed(2)+'s':'—'}</td><td>${r.top?`${nm(r.top.s)} <span class="num good">−${r.top.pct.toFixed(1)}%</span>`:''}</td></tr>`).join('')}</tbody></table>
+ <div class="foot">Where the team is improving most, and where fewer swimmers are setting new bests.</div></section>`}
+function vc(){$('vc')?.remove();if(view!=='dr')return;const l=document.createElement('span');l.id='vc';l.style.display='contents';l.innerHTML=`<label>Event<select id="evf"><option value="all">All events</option>${EVO.map(e=>`<option>${e}</option>`).join('')}</select></label><label>Show<select id="topn"><option>25</option><option>50</option><option>100</option><option value="999">All</option></select></label>`;$('pr').parentNode.before(l);l.querySelectorAll('select').forEach(e=>e.onchange=render)}
+function render(){st.course=$('crs').value;const A=analyze();$('main').innerHTML=A.length?(view==='sw'?bySwimmer(A):view==='dr'?drops(A):byEvent(A)):'<section class="sheet"><div class="empty">No swims in this period for the selected group.</div></section>';
+ document.querySelectorAll('th.s').forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(sortK===k)sortD*=-1;else{sortK=k;sortD=(k==='n'||k==='ev')?1:-1}render()})}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.className='');b.className='on';view=b.dataset.v;sortK=view==='dr'?'pct':view==='ev'?'ev':'tot';sortD=view==='ev'?1:-1;vc();render()});
+const gs=[...new Set(D.swimmers.map(s=>s.pg))].sort();$('grp').innerHTML='<option value="all">All groups</option>'+gs.filter(x=>x).map(g=>`<option>${g}</option>`).join('')+(gs.includes('')?'<option value="none">No group</option>':'');
+$('per').onchange=()=>{setPeriod();render()};['d1','d2'].forEach(i=>$(i).onchange=()=>{$('per').value='cus';render()});
+['grp','sex','inact','crs','cmp','dm'].forEach(i=>$(i).onchange=render);$('pr').onclick=()=>window.print();
+setPeriod();initCuts(render);render();
+</script></body></html>
