@@ -105,6 +105,38 @@
   // cum: cumulative split times in hundredths (last one = final time). Returns the per-length times.
   function laps(cum) { var out = []; for (var i = 0; i < cum.length; i++) out.push(cum[i] - (i ? cum[i - 1] : 0)); return out; }
 
+  // ---------- DQ codes: the USA Swimming DQ slip (rev. 1/24), JP Dec 2 2026 ----------
+  // Every report describes a DQ code with the slip's wording. Meets also send codes that are not on the slip (older or
+  // Meet Manager-only codes such as 7O, 2U, R, Q); those show as the code alone, never with a guessed description.
+  var DQ_SLIP = {
+    '1A': ['Fly', 'Kick: alternating'], '1B': ['Fly', 'Kick: breaststroke'], '1C': ['Fly', 'Kick: scissors'],
+    '1E': ['Fly', 'Arms: non-simultaneous'], '1F': ['Fly', 'Arms: underwater recovery'],
+    '1J': ['Fly', 'Touch: one hand'], '1K': ['Fly', 'Touch: not separated'], '1L': ['Fly', 'Touch: non-simultaneous'], '1M': ['Fly', 'Touch: no touch'],
+    '1N': ['Fly', 'Not toward the breast off wall'], '1P': ['Fly', 'Head did not break surface by 15 m'], '1R': ['Fly', 'Re-submerged'], '1T': ['Fly', 'Other'],
+    '2A': ['Back', 'No touch at turn'], '2B': ['Back', 'Past vertical at turn: delay initiating arm pull'], '2C': ['Back', 'Past vertical at turn: delay initiating turn'],
+    '2D': ['Back', 'Past vertical at turn: multiple strokes'], '2E': ['Back', 'Toes over lip of gutter after the start'],
+    '2F': ['Back', 'Head did not break surface by 15 m'], '2G': ['Back', 'Re-submerged'], '2H': ['Back', 'Not on back off wall'],
+    '2L': ['Back', 'Shoulders past vertical towards the breast'], '2T': ['Back', 'Other'],
+    '3A': ['Breast', 'Kick: alternating'], '3B': ['Breast', 'Kick: butterfly'], '3C': ['Breast', 'Kick: scissors'],
+    '3D': ['Breast', 'Arms: past hipline'], '3E': ['Breast', 'Arms: non-simultaneous'], '3H': ['Breast', 'Elbows recovered over water'],
+    '3J': ['Breast', 'Touch: one hand'], '3K': ['Breast', 'Touch: not separated'], '3L': ['Breast', 'Touch: non-simultaneous'], '3M': ['Breast', 'Touch: no touch'],
+    '3N': ['Breast', 'Not toward the breast off wall'], '3P': ['Breast', 'Cycle: kick before pull'], '3R': ['Breast', 'Cycle: head not up before hands turn inward'],
+    '3S': ['Breast', 'Cycle: double pulls/kicks'], '3T': ['Breast', 'Other'],
+    '4A': ['Free', 'No touch at turn'], '4B': ['Free', 'Head did not break surface by 15 m'], '4C': ['Free', 'Re-submerged'],
+    '5A': ['IM', 'Stroke infraction(s)'], '5B': ['IM', 'Out of sequence'], '5C': ['IM', 'Fourth distance swum in style of previous stroke'],
+    '6A': ['Relay', 'Stroke infraction: swimmer #1'], '6B': ['Relay', 'Stroke infraction: swimmer #2'], '6C': ['Relay', 'Stroke infraction: swimmer #3'], '6D': ['Relay', 'Stroke infraction: swimmer #4'],
+    '6F': ['Relay', 'Early take-off: swimmer #2'], '6G': ['Relay', 'Early take-off: swimmer #3'], '6H': ['Relay', 'Early take-off: swimmer #4'],
+    '6L': ['Relay', 'Changed order'], '6T': ['Relay', 'Other'],
+    '7A': ['Misc', 'False start'], '7B': ['Misc', 'Declared false start'], '7C': ['Misc', 'Did not finish'], '7D': ['Misc', 'Delay of meet'], '7T': ['Misc', 'Other'],
+  };
+  // { code, stroke, desc } for a slip code (5A1-5A4 / 6L1-6L4 read as 5A / 6L), or null when the code is not on the slip.
+  function dqInfo(code) {
+    var c = String(code || '').trim().toUpperCase(), k = DQ_SLIP[c] ? c : DQ_SLIP[c.slice(0, 2)] && /^(5A|6L)\d$/.test(c) ? c.slice(0, 2) : null;
+    return k ? { code: c, stroke: DQ_SLIP[k][0], desc: DQ_SLIP[k][1] } : null;
+  }
+  // "3C Kick: scissors"; a code that is not on the slip shows as the code alone.
+  function dqText(code) { var d = dqInfo(code); return d ? d.code + ' ' + d.desc : String(code || '').trim(); }
+
   // ---------- charts: faster is always higher ----------
   // A y scale for times (smaller = faster): the fastest value sits at the top of the plot area.
   function yTime(lo, hi, top, bottom) { var span = (hi - lo) || 1; return function (v) { return top + (v - lo) / span * (bottom - top); }; }
@@ -180,6 +212,7 @@
     name: name, shortName: shortName, nameParts: parts, byName: byName, nameKey: nameKey, sortByName: sortByName, compareText: cmpText,
     fmtTime: fmtTime, parseTime: parseTime, fmtChange: fmtChange, fmtPct: fmtPct, fmtDate: fmtDate, seasonOf: seasonOf,
     STROKE: STROKE, COURSE: COURSE, eventName: eventName, byEvent: byEvent, roundName: roundName, ageGroup: ageGroup,
+    DQ_SLIP: DQ_SLIP, dqInfo: dqInfo, dqText: dqText,
     laps: laps, yTime: yTime, ySpeed: ySpeed, lineChart: lineChart, legend: legend, PALETTE: PALETTE, esc: esc,
     csv: csv, download: download, PRINT_CSS: PRINT_CSS,
   };

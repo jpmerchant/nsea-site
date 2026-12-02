@@ -68,3 +68,14 @@ test('kit: safe to inline in a script element (no closing script tag text)', asy
   const src = await readFile(new URL('../public/js/report-kit.js', import.meta.url), 'utf8');
   assert.ok(!/<\/script/i.test(src));
 });
+
+test('kit: DQ codes read as on the USA Swimming DQ slip (rev. 1/24); codes not on the slip stay bare', () => {
+  assert.equal(K.dqText('3C'), '3C Kick: scissors');
+  assert.equal(K.dqText('3b'), '3B Kick: butterfly');
+  assert.equal(K.dqText('2L'), '2L Shoulders past vertical towards the breast');
+  assert.equal(K.dqInfo('5A2').desc, 'Stroke infraction(s)');
+  assert.equal(K.dqInfo('6F').stroke, 'Relay');
+  assert.equal(K.dqText('7O'), '7O', 'not on the slip: code only, no guessed description');
+  assert.equal(K.dqText('R'), 'R');
+  assert.equal(K.dqInfo(null), null);
+});
