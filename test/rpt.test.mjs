@@ -18,7 +18,9 @@ create table rpt_result(id integer primary key, meet_id int, swimmer_id int, tea
 create table rpt_split(result_id int, idx int, cum_cs int, primary key(result_id, idx)) without rowid;
 create table rpt_relay(id integer primary key, meet_id int, team_id int, distance int, stroke int, course text, round text, time_cs int,
   status text, dq_code text, place int, points real, sex text, age_class text, relay_letter text, swim_date text);
-create table rpt_relay_leg(relay_id int, leg int, swimmer_id int, name text, time_cs int, is_leadoff int, primary key(relay_id, leg)) without rowid;`;
+create table rpt_relay_leg(relay_id int, leg int, swimmer_id int, name text, time_cs int, is_leadoff int, primary key(relay_id, leg)) without rowid;
+create table hub_benchmark_set(id integer primary key, code text, label text, family text, level text, course text, edition text, effective_from text, effective_to text, age_scope text, source text, note text, as_of text, series text, is_current int);
+create table hub_benchmark_time(set_id int, sex text, age_group text, age_lo int, age_hi int, distance int, stroke int, is_relay int, course text, time_cs int, time_text text, rank int, holder text, holder_team text, swim_date text, meet text, note text);`;
 
 function hub({ noRpt = false } = {}) {
   const db = new DatabaseSync(':memory:');
@@ -43,6 +45,11 @@ function hub({ noRpt = false } = {}) {
       (107,2,4,1,null,'I',50,1,'Y','F',2600,'OK',null,1,null,18,'2026-10-30','17','OPEN','F','nsea'),
       (108,2,2,1,null,'I',100,2,'Y','F',null,'NS',null,null,null,15,'2026-10-31','11','15OV','M','nsea');
     insert into rpt_split values(103,1,3856),(103,2,8142),(103,3,12691),(103,4,17210);
+    insert into hub_benchmark_set values(1,'MOT_A','A','standard','motivational','Y','2024-2028 Motivational','2024-09-01','2028-08-31','by_age',null,null,null,'MOT_A',1),
+      (2,'NSEA_REC','NSEA Team Record','record','team','Y','built from results database',null,null,'by_age',null,null,null,'NSEA_REC',1),
+      (3,'CUT_X','cutoffs','cutoff','lsc','Y','x',null,null,'by_age',null,null,null,'CUT_X',1),(4,'MOT_A','A','standard','motivational','L','x',null,null,'by_age',null,null,null,'MOT_A',1);
+    insert into hub_benchmark_time values(1,'F','13-14',13,14,100,1,0,'Y',6000,'1:00.00',null,null,null,null,null,null),(2,'F','13-14',13,14,100,1,0,'Y',5891,'58.91',null,'Amin, Eliza',null,'2026-10-30',null,null),
+      (3,'F','13-14',13,14,100,1,0,'Y',5000,'50.00',8,null,null,null,null,null),(1,'F','13-14',13,14,200,0,1,'Y',1,'x',null,null,null,null,null,null);
     insert into rpt_relay values(201,2,1,200,1,'Y','F',11000,'OK',null,2,null,'M','15OV','A','2026-10-30');
     insert into rpt_relay_leg values(201,1,2,null,2816,1),(201,2,null,'Guest, Gus',2700,0);`);
   let maxBinds = 0;
@@ -86,8 +93,8 @@ test('rpt: results are active members by default, DQs and no-shows included, col
   assert.deepEqual(r.map((x) => x.id), [102, 103, 105, 104, 108], 'Amin, then Blair Abigail before Blair Bryan (last, then first); the alumna is left out');
   const dq = r.find((x) => x.id === 103);
   assert.equal(dq.status, 'DQ'); assert.equal(dq.dq_code, '3C');
-  assert.deepEqual(dq.splits, [3856, 8142, 12691, 17210], 'splits the public copy leaves out come from rpt_split');
-  assert.deepEqual(r.find((x) => x.id === 102).splits, [2783, 5891], 'public splits come from hub_split');
+  assert.deepEqual(dq.splits, [[1, 3856], [2, 8142], [3, 12691], [4, 17210]], 'splits the public copy leaves out come from rpt_split');
+  assert.deepEqual(r.find((x) => x.id === 102).splits, [[1, 2783], [2, 5891]], 'public splits come from hub_split');
   assert.equal(r.find((x) => x.id === 102).prior_best, 6373, 'improvement is measured against the best earlier swim');
   assert.equal(dq.prior_best, null, 'first time in the event');
   assert.ok(binds() < 100, 'D1 allows at most 100 bound values');
@@ -128,4 +135,33 @@ test('rpt: meets attended and splashes', { skip: !DatabaseSync }, async () => {
   assert.equal(bryan.no_shows, 1);
   assert.equal(bryan.relay_legs, 1);
   assert.deepEqual(log[0], ['reports', 'run report', 'Meets Attended']);
+});
+
+test('rpt: benchmarks for a course: standards (with dates) and records, no cutoffs, no relays', { skip: !DatabaseSync }, async () => {
+  const { env } = hub();
+  assert.equal((await get(env, '/rpt/benchmarks')).status, 400);
+  const b = (await get(env, '/rpt/benchmarks?course=Y')).json;
+  assert.deepEqual(b.sets.map((x) => x.code).sort(), ['MOT_A', 'NSEA_REC']);
+  assert.equal(b.times.length, 2);
+  assert.equal(b.sets.find((x) => x.code === 'MOT_A').effective_from, '2024-09-01');
+  const only = (await get(env, '/rpt/benchmarks?course=Y&series=MOT_B')).json;
+  assert.deepEqual(only.sets.map((x) => x.code), ['NSEA_REC'], 'records always come along');
+});
+
+test('rpt: top times rank performers per event and sex', { skip: !DatabaseSync }, async () => {
+  const { env } = hub();
+  assert.equal((await get(env, '/rpt/top')).status, 400);
+  const t = (await get(env, '/rpt/top?course=Y&status=all&distance=100&stroke=1')).json.results;
+  assert.deepEqual(t.map((x) => [x.last, x.time_cs, x.rk]), [['Amin', 5891, 1]], 'one row per swimmer: her best; the college swim stays out');
+  const perf = (await get(env, '/rpt/top?course=Y&status=all&distance=100&stroke=1&mode=performances')).json.results;
+  assert.deepEqual(perf.map((x) => x.time_cs), [5891, 6373]);
+});
+
+test('rpt: Top 10 board standing for chosen swims', { skip: !DatabaseSync }, async () => {
+  const { env } = hub();
+  assert.equal((await get(env, '/rpt/ranks')).status, 400);
+  const r = (await get(env, '/rpt/ranks?meets=2')).json.ranks;
+  const free = r.filter((x) => x.id === 102);
+  assert.deepEqual(free.map((x) => x.grp).sort(), ['13-14', 'Open']);
+  assert.ok(free.every((x) => x.faster_swims === 0 && x.faster_swimmers === 0 && x.own_best === 5891));
 });
