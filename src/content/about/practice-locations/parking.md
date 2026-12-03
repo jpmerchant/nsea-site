@@ -1,6 +1,6 @@
 ## Where to Park on Meet & Practice Days
 
-Street parking around Earl Jackson Pool fills up quickly. Please use the marked areas below, never park in front of a home, and keep the curve at 7th & Howard clear for quick drop-off and pick-up.
+Street parking around Earl Jackson Pool fills up quickly. Please use the marked areas below, never park in front of a home on any street, and keep the curve at 7th & Howard clear for quick drop-off and pick-up.
 
 <ul class="legend">
 <li><span class="sw park"></span> Parking OK</li>
@@ -9,7 +9,7 @@ Street parking around Earl Jackson Pool fills up quickly. Please use the marked 
 <li><span class="sw entrance" style="border-radius:50%"></span> Pool entrance</li>
 </ul>
 
-![Map of parking and pool entrances around Earl Jackson Pool: parking on both sides of Bess, McRae and N 6th Streets; park and pool side only on Howard and N 7th Streets; no parking on the home side or in the police lot](/assets/ejp-parking-map.svg)
+![Map of parking and pool entrances around Earl Jackson Pool: no parking in front of homes on any street; Bess St either side; McRae St except in front of homes; N 6th St only north of Howard along the park; Howard and N 7th only on the park and pool side; no parking in the police lot](/assets/ejp-parking-map.svg)
 
 *Map data © OpenStreetMap contributors · Earl Jackson Pool, 750 Bess St, Wilmington, NC 28401*
 
@@ -18,9 +18,12 @@ Street parking around Earl Jackson Pool fills up quickly. Please use the marked 
 
 ### Where to park
 
-- **Bess St, McRae St and N 6th St:** either side
-- **N 7th St and Howard St:** only on the Park / Pool side. The home side is off limits.
-- Never park in front of a home or in the police lot
+- **Never park in front of a home, on any street.**
+- **Bess St:** either side
+- **McRae St:** either side, except in front of homes
+- **N 6th St:** north of Howard only, along the park. South of Howard is homes and apartments on both sides.
+- **N 7th St and Howard St:** only on the Park / Pool side
+- No parking in the police lot
 - The curve at 7th & Howard is for quick drop-off and pick-up only
 
 </div>
