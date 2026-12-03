@@ -1,34 +1,40 @@
 ## Where to Park on Meet & Practice Days
 
-Street parking around Northside Swimming Pool & Splash Pad fills up quickly. Please follow the map below: park only in the marked green areas along Bess St and part of Howard St, and avoid the red no-parking zones near the pool entrance so we can keep the drive clear for drop-off and emergency access.
+Street parking around Earl Jackson Pool fills up quickly. Please use the marked areas below, never park in front of a home on any street, and keep the curve at 7th & Howard clear for quick drop-off and pick-up.
 
 <ul class="legend">
-<li><span class="sw park"></span> Parking permitted</li>
+<li><span class="sw park"></span> Parking OK</li>
 <li><span class="sw nopark"></span> No parking</li>
-<li><span class="sw entrance"></span> Pool entrance</li>
+<li><span class="sw" style="background:#CA8A04"></span> Drop-off / pick-up only</li>
+<li><span class="sw entrance" style="border-radius:50%"></span> Pool entrance</li>
 </ul>
 
-![Map of parking options for parents and swimmers at Northside Swimming Pool and Splash Pad](/assets/ejp-parking-map.png)
+![Map of parking and pool entrances around Earl Jackson Pool: no parking in front of homes on any street or in the police lot; Bess St either side including the curve onto N 6th; N 6th only north of Howard along the park; Howard and N 7th only on the park and pool side; McRae is school frontage with no parking on school days](/assets/ejp-parking-map.svg)
 
-*Map data © Google Maps · Northside Swimming Pool and Splash Pad, 750 Bess St, Wilmington, NC*
+*Map data © OpenStreetMap contributors · Earl Jackson Pool, 750 Bess St, Wilmington, NC 28401*
 
 <div class="two-col">
 <div>
 
-### Approved parking
+### Where to park
 
-- Both sides of Bess St (along the top of the lot)
-- The paved path/lot connecting Bess St down to the pool
-- Howard St, west end (before the curve toward N 7th St)
+- **Never park in front of a home (on any street) or in the police lot.**
+- **Bess St:** either side, including the curve onto N 6th St
+- **N 6th St:** north of Howard only, along the park. South of Howard is homes and apartments on both sides.
+- **N 7th St and Howard St:** only on the Park / Pool side
+- **McRae St:** D.C. Virgo school frontage from Bess to Nixon. No parking there on school days.
+- The curve at 7th & Howard is for quick drop-off and pick-up only
 
 </div>
 <div>
 
-### No parking zones
+### Pool entrance
 
-- Howard St curve directly in front of the pool entrance
-- N 7th St alongside the pool fence
-- Keep this stretch clear for drop-off & emergency vehicle access
+- **Swim meets:** Bess St gate
+- **Assessments before 4:00 pm:** Bess St gate
+- **Assessments after 4:00 pm:** 7th & Howard gate
 
 </div>
 </div>
+
+Please pass this along to anyone driving to, watching, dropping off or picking up from practice or meets. Our neighbors shouldn't have to put things out to keep people from parking in front of their homes.
