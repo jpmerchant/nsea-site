@@ -9,7 +9,7 @@ Street parking around Earl Jackson Pool fills up quickly. Please use the marked 
 <li><span class="sw entrance" style="border-radius:50%"></span> Pool entrance</li>
 </ul>
 
-![Map of parking and pool entrances around Earl Jackson Pool: no parking in front of homes on any street; Bess St either side; McRae St except in front of homes; N 6th St only north of Howard along the park; Howard and N 7th only on the park and pool side; no parking in the police lot](/assets/ejp-parking-map.svg)
+![Map of parking and pool entrances around Earl Jackson Pool: no parking in front of homes on any street or in the police lot; Bess St either side including the curve onto N 6th; N 6th only north of Howard along the park; Howard and N 7th only on the park and pool side; McRae is school frontage with no parking on school days](/assets/ejp-parking-map.svg)
 
 *Map data © OpenStreetMap contributors · Earl Jackson Pool, 750 Bess St, Wilmington, NC 28401*
 
@@ -18,12 +18,11 @@ Street parking around Earl Jackson Pool fills up quickly. Please use the marked 
 
 ### Where to park
 
-- **Never park in front of a home, on any street.**
-- **Bess St:** either side
-- **McRae St:** either side, except in front of homes
+- **Never park in front of a home (on any street) or in the police lot.**
+- **Bess St:** either side, including the curve onto N 6th St
 - **N 6th St:** north of Howard only, along the park. South of Howard is homes and apartments on both sides.
 - **N 7th St and Howard St:** only on the Park / Pool side
-- No parking in the police lot
+- **McRae St:** D.C. Virgo school frontage from Bess to Nixon. No parking there on school days.
 - The curve at 7th & Howard is for quick drop-off and pick-up only
 
 </div>
