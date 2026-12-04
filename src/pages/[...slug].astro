@@ -14,6 +14,7 @@ import Spotlights from '../components/Spotlights.astro';
 import Recognition from '../components/Recognition.astro';
 import PracticeSchedule from '../components/PracticeSchedule.astro';
 import AssessmentRequest from '../components/AssessmentRequest.astro';
+import RoadClosures from '../components/RoadClosures.astro';
 import { pages, children, crossLinks, statusLabel } from '../lib/nav.mjs';
 import { moved } from '../data/site.mjs';
 import Moved from '../components/Moved.astro';
@@ -46,6 +47,7 @@ const hasEmbed = p.embed || p.variants;
   {p.fees && <FeesTable />}
   {p.schedule && <PracticeSchedule />}
   {p.offering && <OfferingStatus slug={p.offering} />}
+  {p.roads && <RoadClosures />}
 
   {Content && <div class="prose"><Content /></div>}
 

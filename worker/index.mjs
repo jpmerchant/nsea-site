@@ -10,6 +10,7 @@ import { handleMeetdayFamily, runFamilyAlerts } from './meetday-family.mjs';
 import { handleHub } from './hub.mjs';
 import { runCheck } from './schedule.mjs';
 import { handleThanksPublic } from './thanks.mjs';
+import { handleRoads } from './roads.mjs';
 import { runDaily as coachDaily, runChatTick } from './coachsched.mjs';
 
 export default {
@@ -23,6 +24,7 @@ export default {
     if (url.pathname.startsWith('/api/meetday/family/')) return handleMeetdayFamily(req, env, url);
     if (url.pathname.startsWith('/api/admin/')) return handleAdmin(req, env, url);
     if (url.pathname.startsWith('/api/hub/')) return handleHub(req, env, url);
+    if (url.pathname.startsWith('/api/roads/')) return handleRoads(req, env, url);
     return fail(404, 'Not found');
   },
   // Crons (see wrangler.jsonc): daily alumni roster refresh; Wednesday night practice schedule check
