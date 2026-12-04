@@ -45,6 +45,16 @@ Cloudflare now creates new projects as **Workers with static assets** (the old P
 - In the project's **Settings > Build**: build command `npm run build`, deploy command `npx wrangler deploy` (the default). Leave root directory blank.
 - Every push to `main` builds and deploys.
 
+## Road closures widget
+
+"Getting to the pool" (home page, Practice Locations, Parking) lists road closures, lane closures, roadwork, crashes and flooding within about 2 miles of Earl Jackson Pool, happening now or in the next 7 days. The Worker route `/api/roads/near-pool` asks TomTom Traffic and caches the answer for 10 minutes (about 150 requests a day at most, well inside TomTom's free tier). It needs one secret:
+
+```
+npx wrangler secret put TOMTOM_API_KEY
+```
+
+Get a free key at developer.tomtom.com (My Dashboard > Keys). Without the key, or if TomTom is down, the box stays hidden rather than claiming the roads are clear. On the home page it also hides when nothing is reported.
+
 ## Staying live while this is built (parallel run)
 
 **Do not recreate the existing repos.** `nsea-swim-boards` and `nsea-events` keep serving exactly what BUILD embeds today, and this site embeds the same URLs, so there is one copy of the data and one update workflow. Don't rename or move files in those repos, or change their Pages settings, until after go-live.

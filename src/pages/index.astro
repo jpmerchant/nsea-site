@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import CoachCorner from '../components/CoachCorner.astro';
 import HubGrid from '../components/HubGrid.astro';
+import RoadClosures from '../components/RoadClosures.astro';
 import { SITE, pages } from '../data/site.mjs';
 import { topLevel, getPage } from '../lib/nav.mjs';
 const quick = ['/programs/practice-groups/', '/about/coaching-staff/', '/meets/calendar/', '/programs/join/'].map(getPage);
@@ -15,6 +16,8 @@ const featured = ['/times/data-hub/', '/meets/calendar/', '/times/top-times/swim
       <a class="btn solid" href="/programs/">Find your group</a> &nbsp; <a class="btn" href="/about/">Learn more</a>
     </div>
   </section>
+
+  <RoadClosures quiet />
 
   <div class="two">
     <div>
