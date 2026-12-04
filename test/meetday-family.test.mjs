@@ -7,6 +7,7 @@ import { derive } from '../public/admin/meet/lib/model.mjs';
 import { familyView, findSwimmers, parseInfoText, infoText, targetsFor } from '../worker/meetday-family-view.mjs';
 import { handleMeetdayFamily, handleFamilyAdmin, alertsFor, runFamilyAlerts, _clearFamilyCache } from '../worker/meetday-family.mjs';
 import { handleMeetdayAdmin } from '../worker/meetday.mjs';
+import { handleThanksAdmin, handleThanksPublic } from '../worker/thanks.mjs';
 
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node */ }
@@ -110,7 +111,7 @@ function d1() {
   const prep = (sql) => ({ bind: (...b) => ({
     first: async () => db.prepare(sql).get(...b) ?? null,
     all: async () => ({ results: db.prepare(sql).all(...b) }),
-    run: async () => { db.prepare(sql).run(...b); return {}; },
+    run: async () => { const r = db.prepare(sql).run(...b); return { meta: { last_row_id: Number(r.lastInsertRowid), changes: r.changes } }; },
     _run: () => db.prepare(sql).run(...b) }) });
   return { db, DB: { prepare: (sql) => { const p = prep(sql); return { ...p, ...p.bind(), bind: p.bind }; }, batch: async (list) => list.map((s) => s._run()) } };
 }
@@ -150,6 +151,27 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   assert.deepEqual(v.json.swims.map((s) => s.result.time), [6540]);
   assert.ok(!JSON.stringify(v.json).includes('5990'));
   assert.deepEqual((await fam('GET', '/meet', { qs: `?id=fam-meet&v=${encodeURIComponent(v.json.v)}` })).json.same, true);
+
+  // Family wall linked to the meet: team notes to every family, a note to one swimmer only to that swimmer's family.
+  assert.equal(v.json.wall, null, 'no wall linked yet');
+  env.TODAY = P.start;
+  const content = async (method, path, body = {}) => { const u = new URL('https://x.test' + path); const r = await handleThanksAdmin(env, { email: 'jp@x.org' }, method, u.pathname, body, audit, 'https://x.test', undefined, u.searchParams); return r.json(); };
+  const wl = await content('POST', '/content/thanks/walls', { title: 'Good luck at Test!', theme: 'luck', meet: 'fam-meet', recipients: true, groups: ['Senior group'], opensOn: P.start });
+  const sendNote = async (note, to) => { const r = await handleThanksPublic(new Request('https://x.test/api/thanks/submit', { method: 'POST', headers: { origin: 'https://x.test', 'content-type': 'application/json' }, body: JSON.stringify({ wall: wl.slug, note, signed: 'A parent', to }) }), env, new URL('https://x.test/api/thanks/submit'), async () => ({ ok: true })); return r.status; };
+  assert.equal(await sendNote('Go NSEA!', { kind: 'team' }), 200);
+  assert.equal(await sendNote('Go Coral!', { kind: 'swimmer', key: 'AAAAAAAAAAAAA1' }), 200);
+  assert.equal(await sendNote('Go Penny!', { kind: 'swimmer', key: 'AAAAAAAAAAAAA2' }), 200);
+  assert.equal(await sendNote('Go Rocco!', { kind: 'swimmer', key: 'm:3' }), 200);
+  assert.equal(await sendNote('Go seniors!', { kind: 'group', key: 'Senior group' }), 200);
+  assert.equal(await sendNote('Nope', { kind: 'swimmer', key: 'NOT-IN-MEET' }), 400);
+  const queue = await content('GET', '/content/thanks?wall=' + wl.id);
+  assert.deepEqual((await fam('GET', '/meet', { qs: '?id=fam-meet' })).json.wall.notes, [], 'nothing shows before approval');
+  for (const n of queue.notes) await content('POST', `/content/thanks/${n.id}/approve`);
+  const wv = await fam('GET', '/meet', { qs: `?id=fam-meet&v=${encodeURIComponent(v.json.v)}` });
+  assert.ok(!wv.json.same, 'approved notes change the view');
+  assert.deepEqual(wv.json.wall.notes.map((n) => [n.body, n.to, n.forMine]).sort(), [['Go Coral!', 'Coral', true], ['Go NSEA!', 'the whole team', false], ['Go seniors!', 'Senior group', false]]);
+  assert.deepEqual(wv.json.wall.walls.map((w) => [w.slug, w.open]), [[wl.slug, true]]);
+  delete env.TODAY;
 
   // What to follow: options for Coral's group, save, the view changes (and its version), reset
   const fo = await fam('GET', '/follow');

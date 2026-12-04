@@ -195,11 +195,29 @@ function renderToday(V, dayArg) {
     <p class="small muted" style="margin:2px 0 0">${esc(V.swimmers.map((s) => s.name).join(' · '))} · ${followLine(V)}</p></div>
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
+    ${wallCard(V)}
     ${D ? D.blocks.filter((b) => list.some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.owu ? owuCard(b, V) : b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
     ${finalsCard(list, V)}
     ${list.length ? list.map((s) => swimCard(s, V, { soon: s === next })).join('') : '<div class="card"><p class="muted">No swims this day.</p></div>'}
     ${recap(V, day)}
     <p class="small muted">Times are unofficial until the meet makes them official. Heat start times marked “estimated” are our best guess from the meet timeline; listen for the call to the blocks.</p>`;
+}
+
+// Notes from family walls linked to this meet (good-luck notes), approved by the staff. Notes to this family's own
+// swimmers first; team and group notes after. The server only sends notes this family may see.
+function wallCard(V) {
+  const W = V.wall;
+  if (!W || !W.walls.length) return '';
+  const open = W.walls.find((w) => w.open);
+  const send = open ? `<div class="btns" style="margin-top:8px"><a class="btn sm" href="/embeds/wall-form.html?wall=${encodeURIComponent(open.slug)}" target="_blank" rel="noopener">Send a note</a></div>` : '';
+  if (!W.notes.length) return open ? `<div class="card wallnotes"><h3>${esc(open.title)}</h3><p class="small muted">No notes yet. Send one to the team or a swimmer.</p>${send}</div>` : '';
+  const list = [...W.notes].sort((a, b) => (b.forMine - a.forMine) || (b.featured - a.featured));
+  const one = (n) => `<li class="${n.forMine ? 'mine' : ''}">${n.to ? `<span class="to">To ${esc(n.to)}</span>` : ''}<p>${esc(n.body)}</p><span class="by">— ${esc(n.signed)}</span></li>`;
+  const mineN = list.filter((n) => n.forMine).length;
+  return `<div class="card wallnotes"><h3>${esc(W.walls[0].title)}</h3>
+    <p class="small muted">${list.length} note${list.length === 1 ? '' : 's'} from NSEA families${mineN ? ` · ${mineN} for ${many(V) ? 'your swimmers' : esc(V.swimmers[0] ? V.swimmers[0].name.split(' ')[0] : 'your swimmer')}` : ''}</p>
+    <ul>${list.slice(0, 3).map(one).join('')}</ul>
+    ${list.length > 3 ? `<details><summary class="small">Show all ${list.length}</summary><ul>${list.slice(3).map(one).join('')}</ul></details>` : ''}${send}</div>`;
 }
 
 function recap(V, day) {

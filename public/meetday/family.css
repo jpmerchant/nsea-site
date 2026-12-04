@@ -113,3 +113,15 @@ table.team tr.me td{background:var(--teal-tint);font-weight:600}
 .finals{margin-top:6px;color:var(--ink)}
 .finals .muted{font-weight:700;margin-right:4px}
 .fincard{border-left:4px solid var(--teal)}
+
+/* Family wall notes (good-luck notes) on the Today page */
+.card.wallnotes{border-left:4px solid var(--coral, #ee492f)}
+.card.wallnotes h3{margin:0 0 2px}
+.wallnotes ul{list-style:none;margin:8px 0 0;padding:0}
+.wallnotes li{border-top:1px solid var(--line);padding:8px 0}
+.wallnotes li:first-child{border-top:0}
+.wallnotes li.mine{background:#FFF7EC;border-radius:8px;padding:8px 10px;border-top:0;margin:0 0 6px}
+.wallnotes li p{margin:2px 0;white-space:pre-line}
+.wallnotes .to{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--teal-dark, #006A5C)}
+.wallnotes .by{font-size:13px;font-weight:600;color:var(--teal-dark, #006A5C)}
+.wallnotes summary{cursor:pointer;margin-top:4px}

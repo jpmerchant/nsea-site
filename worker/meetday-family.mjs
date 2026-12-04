@@ -7,7 +7,8 @@
 //
 // Public (token in the x-family-key header, or ?k= for the service worker):
 //   GET  /api/meetday/family/me            the family's swimmers and the meets they can open
-//   GET  /api/meetday/family/meet?id=&v=   one meet's family view ({ same: true } when v is still current)
+//   GET  /api/meetday/family/meet?id=&v=   one meet's family view ({ same: true } when v is still current), with the
+//                                          approved notes from family walls linked to the meet (worker/thanks.mjs)
 //   POST /api/meetday/family/feedback      { meet, page, text }
 //   GET  /api/meetday/family/push-key      Web Push public key
 //   POST /api/meetday/family/push          { sub } subscribe this phone / { sub, off: true } unsubscribe
@@ -18,6 +19,7 @@ import { derive } from '../public/admin/meet/lib/model.mjs';
 import { familyView, findSwimmers, familyViewOn, infoText, familyInfo } from './meetday-family-view.mjs';
 import { cutOrder, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { familySwimmers } from './families.mjs';
+import { meetNotes } from './thanks.mjs';
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 const MEET = /^[a-z0-9][a-z0-9-]{2,60}$/;
@@ -72,6 +74,8 @@ async function followOptions(env, child) {
   }
   return { options: cutOrder(any || []), group: null };
 }
+// Short change check for the wall notes.
+const hashOf = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const lastName = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0];
 
 async function linkOf(env, req, url) {
@@ -128,9 +132,12 @@ export async function handleMeetdayFamily(req, env, url) {
     const mine = findSwimmers(st.pkg, roster);
     if (!mine.size) return fail(404, 'None of your swimmers are in this meet.');
     const fol = followMap(st.pkg, roster, await followRows(env, link.email));
-    const v = `${st.v}|${[...mine].sort().join('.')}|${fol.v}`;
+    // Family wall notes for this meet (good-luck notes): team and group notes, plus notes to this family's swimmers.
+    const keys = new Set(st.pkg.swimmers.filter((s) => mine.has(s.id)).map((s) => (s.usaId ? String(s.usaId) : 'm:' + s.id)));
+    const wall = await meetNotes(env, id, keys).catch(() => null);
+    const v = `${st.v}|${[...mine].sort().join('.')}|${fol.v}|${wall ? hashOf(JSON.stringify(wall)) : '-'}`;
     if (url.searchParams.get('v') === v) return json({ same: true, v });
-    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map) });
+    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map), wall });
   }
   // What to follow for each child: time standards, team records, Top 10. Saved for the season, used at every meet.
   if (req.method === 'GET' && path === '/follow') {
