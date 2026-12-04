@@ -1492,11 +1492,14 @@
         assignBox.appendChild(el('div', { class: 'cp-form' }, el('label', null, 'Coaching schedule', status)));
         assignBox.appendChild(out2);
         assignBox.appendChild(el('div', { class: 'cp-btns' },
-          btn('Save assignments', function () { api('POST', '/coaching/' + id + '/assign', { assign: pick, status: status.value }).then(function () { flash = 'Assignments saved.'; vCoaching(); }).catch(function (e) { out2.replaceChildren(msg('err', e.message)); }); }),
+          btn('Save assignments', function () { api('POST', '/coaching/' + id + '/assign', { assign: pick, status: status.value }).then(function () { flash = 'Assignments saved. Meet Day picks them up on its next sync.'; vCoaching(); }).catch(function (e) { out2.replaceChildren(msg('err', e.message)); }); }),
           btn('coaching.json', function () { api('GET', '/coaching/' + id + '/export').then(function (x) {
             var t = el('textarea', { rows: 10, readonly: true, class: 'mc-json' }); t.value = JSON.stringify(x, null, 2);
-            exp.replaceChildren(el('p', { class: 'cp-small' }, 'Save as coaching.json in the meet folder (or ask Claude to). Saved assignments only.'), t, btn('Copy', function () { t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value); }, 'ghost'));
-          }).catch(function (e) { out2.replaceChildren(msg('err', e.message)); }); }, 'ghost')), exp);
+            var dl = btn('Download', function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t.value], { type: 'application/json' })); a.download = 'coaching.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }, 'ghost');
+            exp.replaceChildren(el('p', { class: 'cp-small' }, 'For the meet folder (billing and the check request; Claude can also read it from here). Meet Day does not need it: it reads these assignments directly. Saved assignments only.'), t, el('div', { class: 'cp-btns' }, dl, btn('Copy', function () { t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value); }, 'ghost')));
+            exp.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }).catch(function (e) { out2.replaceChildren(msg('err', e.message)); }); }, 'ghost')));
+        assignBox.appendChild(exp);
       }
 
       // --- manager: sessions and meet settings ---

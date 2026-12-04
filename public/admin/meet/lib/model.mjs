@@ -55,7 +55,7 @@ export function derive(pkg, ops, settings = {}) {
   const results = new Map(), notes = new Map(), scratch = new Map(), official = new Map(), sources = [];
   const notices = []; let notifyKey = null;
   const meetOut = new Map(), gnotes = [], renames = [], legsOf = new Map(); let tags = null;
-  const dqs = new Map(), stars = new Map(), sessOut = new Map(), assigns = new Map(), sessCuts = new Map(), owus = new Map(); let meetCuts = null;
+  const dqs = new Map(), stars = new Map(), sessOut = new Map(), assigns = new Map(), assignOff = new Set(), sessCuts = new Map(), owus = new Map(); let meetCuts = null;
   // Psych sheet (last upload wins) and finals heats: the meet information's rules unless a coach changed them in the app.
   let psych = null, finalsRules = cleanRules(pkg.finals), finalsHow = finalsRules ? { from: 'meet' } : null;
   const events = { ...pkg.events };
@@ -87,7 +87,7 @@ export function derive(pkg, ops, settings = {}) {
     else if (o.type === 'dq') { if ((d.calls && d.calls.length) || (d.codes && d.codes.length) || d.text) dqs.set(d.entry, { calls: d.calls || null, codes: d.codes || [], text: d.text || '', by: o.by, at: o.at, op: o.id }); else dqs.delete(d.entry); }
     else if (o.type === 'star') { if (d.on) stars.set(d.entry, { by: o.by, at: o.at }); else stars.delete(d.entry); }
     else if (o.type === 'sscratch') for (const n of [].concat(d.sessions ?? d.session)) { const k = `${n}|${d.swimmer}`; if (d.on) sessOut.set(k, { by: o.by, at: o.at, why: d.why || '' }); else sessOut.delete(k); }
-    else if (o.type === 'assign') { const k = `${d.block}|${d.coach}`; if (d.on === false) assigns.delete(k); else if (d.coach) assigns.set(k, { block: d.block, coach: d.coach, pools: d.pools || [], group: d.group || 'all', by: o.by, at: o.at }); }
+    else if (o.type === 'assign') { const k = `${d.block}|${d.coach}`; if (d.on === false) { assigns.delete(k); assignOff.add(k); } else if (d.coach) { assignOff.delete(k); assigns.set(k, { block: d.block, coach: d.coach, pools: d.pools || [], group: d.group || 'all', by: o.by, at: o.at }); } }
     else if (o.type === 'cuts') { const list = Array.isArray(d.list) ? d.list : null; if (d.session == null) meetCuts = list; else for (const n of [].concat(d.session)) if (list) sessCuts.set(n, list); else sessCuts.delete(n); }
     else if (o.type === 'psych') psych = d.events && Object.keys(d.events).length ? { ...d, by: o.by, at: o.at } : null;
     else if (o.type === 'finals') { if (d.reset) { finalsRules = cleanRules(pkg.finals); finalsHow = finalsRules ? { from: 'meet' } : null; } else { finalsRules = cleanRules(d); finalsHow = { from: 'app', by: o.by, at: o.at }; } }
@@ -158,7 +158,7 @@ export function derive(pkg, ops, settings = {}) {
   const cutsInfo = (n) => { cutsOf(n); return cutsMemo.get(n); };
   const finals = finalsModel(psych, finalsRules, rows, sessions, sameSwimmer);
   for (const r of rows) r.finals = finals.byRow.get(r.id) || null;
-  return { psych, finalsRules, finalsHow, finals, rows, swimmers, official, sources, results, sessions, events, legsOf, notices, notifyKey, meetOut, gnotes, tags, sessOut, assigns: [...assigns.values()], meetCuts, cutsOf, cutsInfo };
+  return { psych, finalsRules, finalsHow, finals, rows, swimmers, official, sources, results, sessions, events, legsOf, notices, notifyKey, meetOut, gnotes, tags, sessOut, assigns: [...assigns.values()], assignOff, meetCuts, cutsOf, cutsInfo };
 }
 
 // Open warm-up (finals, championship meets): the pool opens at one time and each swimmer arrives by the time set for
@@ -408,6 +408,41 @@ export function blocksOf(sessions) {
     b.owu = ss.map((x) => x.owu).find(Boolean) || null;
     b.nsea = ss.some((x) => x.nsea !== false);
     b.note = ss.map((x) => x.note).filter(Boolean)[0] || '';
+  }
+  return out;
+}
+// ---------- coaches from Meet Coaching (admin console) ----------
+// JP assigns coaches to Meet Coaching sessions ("Prelims", "Finals"...) by day. Each one is matched to the Meet Day
+// session block it describes: same day, then the words in its name (prelims / finals / timed / 12 & under /
+// distance / morning / evening), then, when a day has as many of each, their order. Returns Map(block n -> names).
+const SCHED_KEYS = { prelim: /prelim/i, final: /final/i, timed: /timed/i, '12u': /12\s*(&|and)?\s*under|\b1[02]u\b|10\s*(&|and)?\s*under/i, distance: /distance|mile/i, am: /morning|\bam\b/i, pm: /evening|night|\bpm\b/i };
+const keysOf = (t) => new Set(Object.keys(SCHED_KEYS).filter((k) => SCHED_KEYS[k].test(t || '')));
+export function schedFor(blocks, sched) {
+  const out = new Map();
+  const add = (b, names) => out.set(b.n, [...new Set([...(out.get(b.n) || []), ...names])]);
+  for (const day of [...new Set((sched || []).map((s) => s.day))]) {
+    const bs = blocks.filter((b) => b.day === day && b.nsea !== false).sort((a, b) => (clockMin(a.start || '') ?? 0) - (clockMin(b.start || '') ?? 0));
+    const ss = sched.filter((s) => s.day === day).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+    if (!bs.length) continue;
+    if (bs.length === 1) { add(bs[0], ss.flatMap((s) => s.coaches || [])); continue; }
+    const bk = bs.map((b) => keysOf([b.name, b.label, ...b.sessions.flatMap((x) => (x.events || []).map((e) => e.round || ''))].join(' ')));
+    ss.forEach((s, i) => {
+      const sk = keysOf(s.label);
+      const scores = bk.map((k) => [...sk].filter((x) => k.has(x)).length), best = Math.max(0, ...scores);
+      const hits = scores.map((v, j) => (v === best ? j : -1)).filter((j) => j >= 0);
+      if (best > 0 && hits.length === 1) add(bs[hits[0]], s.coaches || []);
+      else if (ss.length === bs.length) add(bs[i], s.coaches || []);
+    });
+  }
+  return out;
+}
+// Meet Day's own assignments plus the coaches JP scheduled in Meet Coaching. A coach set (or removed) in Meet Day wins.
+export function withSchedule(assigns, assignOff, blocks, sched) {
+  const out = [...assigns];
+  for (const [n, names] of schedFor(blocks, sched)) for (const coach of names) {
+    const k = `${n}|${coach}`;
+    if (!coach || assignOff.has(k) || out.some((a) => a.block === n && a.coach === coach)) continue;
+    out.push({ block: n, coach, pools: [], group: 'all', from: 'schedule' });
   }
   return out;
 }

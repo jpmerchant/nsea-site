@@ -71,3 +71,42 @@ test('home meets claim no mileage', () => {
   const c = exportCoaching(d).coaches[0];
   assert.equal(c.name, 'JP'); assert.equal(c.mileage, false); assert.equal(c.sessions, 1);
 });
+
+test('Meet Day reads the coach list and the meet’s assignments straight from Meet Coaching', { skip: !DatabaseSync }, async () => {
+  const { meetdayCoaches } = await import('../worker/coaching.mjs');
+  const { schedFor, withSchedule, blocksOf } = await import('../public/admin/meet/lib/model.mjs');
+  const e = env(), rid = idOf(e, 'rachel@nseaswim.com'), jid = idOf(e, 'jp@nseaswim.com');
+  // No Meet Day meet yet: still the full coach list (not just whoever has used the app)
+  const none = await meetdayCoaches(e, '');
+  assert.ok(none.coaches.length > 2); assert.equal(none.meet, null);
+  const add = await call(e, JP, 'POST', '/coaching', { name: '2026 STAR', start_on: '2026-12-11', end_on: '2026-12-13', event_id: 'star-triad-tropic',
+    sessions: [{ day: '2026-12-11', label: 'Distance' }, { day: '2026-12-12', label: 'Prelims' }, { day: '2026-12-12', label: 'Finals' }] });
+  const id = add.json.id, d = (await call(e, JP, 'GET', `/coaching/${id}`)).json, [fri, satP, satF] = d.sessions;
+  await call(e, JP, 'POST', `/coaching/${id}/assign`, { assign: { [fri.id]: [jid], [satP.id]: [rid, jid], [satF.id]: [rid] }, status: 'preliminary' });
+  // Meet Day meet with a different id: matched by dates
+  e.db.prepare(`INSERT INTO meetday_meet (id, name, start_date, end_date, pkg, updated_by) VALUES (?, ?, ?, ?, ?, ?)`).run('star-2026', 'STAR', '2026-12-11', '2026-12-13', '{"id":"star-2026"}', 'jp');
+  e.db.prepare(`UPDATE admin_users SET name = 'Rachel B' WHERE email = 'rachel@nseaswim.com'`).run();
+  e.db.prepare(`INSERT OR IGNORE INTO admin_users (email, name, roles) VALUES ('rachel@nseaswim.com', 'Rachel B', 'coach')`).run();
+  const x = await meetdayCoaches(e, 'star-2026');
+  assert.equal(x.meet.id, id); assert.equal(x.meet.status, 'preliminary');
+  assert.ok(x.coaches.includes('Rachel B'), 'uses the sign-in name so it matches Meet Day');
+  assert.deepEqual(x.sessions.map((s) => s.coaches.length), [1, 2, 1]);
+  // Through the Meet Day API too
+  const { handleMeetdayAdmin } = await import('../worker/meetday.mjs');
+  const r = await handleMeetdayAdmin(e, { email: 'rachel@nseaswim.com', name: 'Rachel B', roles: ['coach'] }, 'GET', '/meetday/coaches', {}, async () => {}, new URL('https://x/api/admin/meetday/coaches?meet=star-2026'));
+  assert.equal((await r.json()).meet.id, id);
+
+  // Matching Meet Coaching sessions to Meet Day session blocks
+  const sessions = [
+    { n: 1, day: '2026-12-11', name: 'Friday Distance', start: '4:00 PM', events: [{ round: 'Finals' }] },
+    { n: 2, day: '2026-12-12', name: 'Saturday Prelims', start: '8:00 AM', events: [{ round: 'Prelims' }] },
+    { n: 3, day: '2026-12-12', name: 'Saturday Finals', start: '5:00 PM', events: [{ round: 'Finals' }] },
+  ];
+  const blocks = blocksOf(sessions), m = schedFor(blocks, x.sessions);
+  assert.deepEqual(m.get(1), ['JP Merchant']); assert.deepEqual(m.get(2).sort(), ['JP Merchant', 'Rachel B']); assert.deepEqual(m.get(3), ['Rachel B']);
+  // Meet Day's own choice wins: a coach removed in Meet Day stays off; one re-assigned keeps their group
+  const merged = withSchedule([{ block: 2, coach: 'Rachel B', pools: [], group: '12U' }], new Set(['3|Rachel B']), blocks, x.sessions);
+  assert.equal(merged.find((a) => a.block === 2 && a.coach === 'Rachel B').group, '12U');
+  assert.ok(!merged.some((a) => a.block === 3));
+  assert.ok(merged.some((a) => a.block === 2 && a.coach === 'JP Merchant' && a.from === 'schedule'));
+});

@@ -7,6 +7,7 @@
 // client-made id, so a retried push never duplicates anything.
 import { json, fail, clean, sha } from './util.mjs';
 import { handleFamilyAdmin } from './meetday-family.mjs';
+import { meetdayCoaches } from './coaching.mjs';
 
 const ID = /^[a-z0-9][a-z0-9-]{2,60}$/;
 const OP_TYPES = new Set(['result', 'note', 'entries', 'official', 'scratch', 'source', 'undo', 'times', 'notifykey', 'mmnotify', 'mscratch', 'gnote', 'tags', 'timeline', 'legs', 'session', 'dq', 'star', 'sscratch', 'assign', 'cuts', 'familyview', 'finfo', 'owu', 'psych', 'finals']);
@@ -79,6 +80,13 @@ export async function handleMeetdayAdmin(env, me, method, path, body, audit, url
     const r = await env.DB.prepare(`SELECT seq, op_id AS id, at, by_email AS byEmail, by_name AS by, type, data FROM meetday_op WHERE meet_id = ? AND seq > ? ORDER BY seq LIMIT 1000`).bind(meet, since).all();
     const ops = r.results.map((o) => ({ ...o, data: JSON.parse(o.data) }));
     return json({ ops, last: ops.length ? ops[ops.length - 1].seq : since, more: ops.length === 1000 });
+  }
+
+  // Coaches (Staff records) and this meet's Meet Coaching assignments, for Setup › Coaches.
+  if (method === 'GET' && path === '/meetday/coaches') {
+    const meet = String(url.searchParams.get('meet') || '');
+    if (meet && !ID.test(meet)) return fail(400, 'Bad meet');
+    return json(await meetdayCoaches(env, meet));
   }
 
   // Fetch a public live-results page for the app (browsers can't read other sites directly).
