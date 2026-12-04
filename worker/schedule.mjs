@@ -340,6 +340,74 @@ export function suggest(cfg, from, to, inputs, today = from) {
 }
 
 // ---------- applying approved changes ----------
+// Each practice (date + group + session) has two parts that can change on their own (JP's rules, 2026-12-04):
+//  - the pool practice (part 'pool', every change before this existed). Its time is the whole practice families see,
+//    dryland included. Cancelling it cancels its dryland too; moving it carries the dryland along (dryland keeps its
+//    place at the start or end of the practice).
+//  - its dryland (part 'dryland': cancel or time only). Dryland blocks are set in the Coaching Schedule grid. Cancelling
+//    only the dryland keeps the pool practice and shows on the weekly schedule as a time change (the practice ends
+//    when the pool part ends); moving the dryland stretches or shrinks the practice to fit it.
+export const PARTS = ['pool', 'dryland'];
+const toM = (hhmm) => +hhmm.slice(0, 2) * 60 + +hhmm.slice(2);
+const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const clock = (m) => (Math.floor(m / 60) % 12 || 12) + ':' + String(m % 60).padStart(2, '0');
+const rangeM = (text, session) => { const r = parseRange(text, session); return r ? [toM(r.start), toM(r.end)] : null; };
+const hmM = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? +v.slice(0, 2) * 60 + +v.slice(3) : null);
+// The dryland block for a group's practice on a date (from the Coaching Schedule grid), or null.
+export function drylandFor(sched, dryland, d, group, session) {
+  if (session !== 'PM') return null;
+  const season = seasonFor(sched, d), wd = dow(d);
+  if (!season || wd > 5) return null;
+  const b = (dryland || []).find((x) => x.season === season.id && (x.days || []).includes(wd) && (x.groups || []).includes(group));
+  if (!b) return null;
+  const s = hmM(b.start), e = hmM(b.end);
+  return s != null && e != null && e > s ? { id: b.id, label: b.label, start: s, end: e } : null;
+}
+// One practice with its approved changes applied. text is what families see ('Off' when cancelled); dry is the
+// dryland (null when the practice has none): { start, end, cancelled, changed } in 'HH:MM'.
+export function practiceOn(sched, dryland, d, group, session, changes) {
+  const base = baseTime(sched, d, group, session);
+  const mine = (changes || []).filter((x) => x.date === d && x.session === session && (x.group_name === group || x.group_name === 'All') && x.kind !== 'info');
+  let text = base || 'Off', changed = false, cancelled = false, note = '', moved = false, dryX = null;
+  for (const x of mine) {
+    if (x.part === 'dryland') { dryX = x; continue; }
+    changed = true; if (x.note) note = x.note;
+    if (x.kind === 'cancel') { cancelled = true; }
+    else { text = x.value || text; cancelled = false; moved = moved || (x.kind === 'time' && !!x.value); }
+  }
+  const out = { base, text: cancelled ? 'Off' : text, changed, cancelled, note, dry: null };
+  const block = drylandFor(sched, dryland, d, group, session);
+  if (!block || !practices(base) && !changed) return out;
+  const baseR = rangeM(base, session), cur = cancelled ? null : rangeM(text, session);
+  const len = block.end - block.start;
+  const atEnd = baseR && block.end === baseR[1], atStart = !atEnd && baseR && block.start === baseR[0];
+  if (!cur) { // cancelled, or replaced by something that isn't a practice time (e.g. Rock Gym): no dryland
+    out.dry = { start: hm(block.start), end: hm(block.end), cancelled: true, changed: changed || !!dryX };
+    if (dryX && !changed) { out.changed = true; if (dryX.note) out.note = dryX.note; }
+    return out;
+  }
+  // Where the dryland sits now: it follows a moved practice.
+  let dr = [block.start, block.end];
+  if (moved && atEnd) dr = [cur[1] - len, cur[1]];
+  else if (moved && atStart) dr = [cur[0], cur[0] + len];
+  // The pool part alone: the practice minus a dryland at its start or end.
+  let pool = cur;
+  if (dr[1] === cur[1] && dr[0] > cur[0]) pool = [cur[0], dr[0]];
+  else if (dr[0] === cur[0] && dr[1] < cur[1]) pool = [dr[1], cur[1]];
+  let dryCancelled = false, dryChanged = false;
+  if (dryX) {
+    dryChanged = true; out.changed = true;
+    if (dryX.note) out.note = dryX.note;
+    if (dryX.kind === 'cancel') dryCancelled = true;
+    else { const r = rangeM(dryX.value, 'PM'); if (r) dr = r; }
+    const win = dryCancelled ? pool : [Math.min(pool[0], dr[0]), Math.max(pool[1], dr[1])];
+    if (win[0] !== cur[0] || win[1] !== cur[1]) out.text = clock(win[0]) + ' - ' + clock(win[1]);
+    if (!out.note && dryCancelled) out.note = 'No dryland';
+  }
+  out.dry = { start: hm(dr[0]), end: hm(dr[1]), cancelled: dryCancelled, changed: changed || dryChanged };
+  return out;
+}
+
 // Returns one week (Mon..Sun) as rows of cells. Approved changes only.
 export function weekView(cfg, monday, changes) {
   const days = datesBetween(monday, addDays(monday, 6));
@@ -352,16 +420,8 @@ export function weekView(cfg, monday, changes) {
     for (const s of SESSIONS) {
       if (!ss.has(s)) continue;
       rows.push({ group: g, session: s, cells: days.map((d) => {
-        let text = baseTime(cfg, d, g, s) || 'Off', changed = false, note = '';
-        for (const x of approved) {
-          if (x.date !== d || x.session !== s || !(x.group_name === g || x.group_name === 'All')) continue;
-          changed = true;
-          if (x.kind === 'cancel') text = 'Off';
-          else if (x.kind === 'time') text = x.value || text;
-          else if (x.kind === 'replace' || x.kind === 'add') text = x.value || text;
-          if (x.note) note = x.note;
-        }
-        return { text, changed, note };
+        const p = practiceOn(cfg, cfg.dryland, d, g, s, approved);
+        return { text: p.text, changed: p.changed, note: p.note };
       }) });
     }
   }
@@ -370,11 +430,17 @@ export function weekView(cfg, monday, changes) {
 }
 
 // ---------- storage ----------
+// cfg.dryland: the dryland blocks from the Coaching Schedule grid (read-only here; edited under Coaching › Coaching grid).
 export async function loadConfig(env) {
-  const r = await env.DB.prepare(`SELECT json FROM site_data WHERE key = 'schedule'`).first();
-  const d = scheduleDefaults();
+  const [r, c] = await Promise.all([
+    env.DB.prepare(`SELECT json FROM site_data WHERE key = 'schedule'`).first(),
+    env.DB.prepare(`SELECT json FROM site_data WHERE key = 'coaching-schedule'`).first(),
+  ]);
+  let dryland = [];
+  try { const j = c ? JSON.parse(c.json) : {}; if (Array.isArray(j.dryland)) dryland = j.dryland; } catch { /* no grid yet */ }
+  const d = { ...scheduleDefaults(), dryland };
   if (!r) return d;
-  try { const s = JSON.parse(r.json); return { seasons: s.seasons || d.seasons, check: { ...d.check, ...(s.check || {}) } }; } catch { return d; }
+  try { const s = JSON.parse(r.json); return { seasons: s.seasons || d.seasons, check: { ...d.check, ...(s.check || {}) }, dryland }; } catch { return d; }
 }
 const publicSeasons = (cfg) => cfg.seasons.map((s) => ({ id: s.id, label: s.label, start: s.start, end: s.end, base: s.base, note: s.note || '' }));
 
@@ -385,7 +451,7 @@ export async function publicSchedule(env, url) {
   const start = DATE.test(url.searchParams.get('start') || '') ? mondayOf(url.searchParams.get('start')) : mondayOf(today);
   const n = Math.max(1, Math.min(4, parseInt(url.searchParams.get('weeks'), 10) || 2));
   const end = addDays(start, n * 7 - 1);
-  const { results } = await env.DB.prepare(`SELECT date, group_name, session, kind, value, note, status FROM sched_changes WHERE status = 'approved' AND date >= ? AND date <= ?`).bind(start, end).all();
+  const { results } = await env.DB.prepare(`SELECT date, group_name, session, part, kind, value, note, status FROM sched_changes WHERE status = 'approved' AND date >= ? AND date <= ?`).bind(start, end).all();
   const weeks = [];
   for (let i = 0; i < n; i++) weeks.push(weekView(cfg, addDays(start, i * 7), results));
   return json({ today, weeks, seasons: publicSeasons(cfg) }, 200, { 'cache-control': 'public, max-age=60' });
@@ -480,7 +546,7 @@ export async function publicScheduleICS(env, url) {
   const cfg = await loadConfig(env);
   const start = mondayOf(etToday());
   const end = addDays(start, FEED_WEEKS * 7 - 1);
-  const { results } = await env.DB.prepare(`SELECT date, group_name, session, kind, value, note, status FROM sched_changes WHERE status = 'approved' AND date >= ? AND date <= ?`).bind(start, end).all();
+  const { results } = await env.DB.prepare(`SELECT date, group_name, session, part, kind, value, note, status FROM sched_changes WHERE status = 'approved' AND date >= ? AND date <= ?`).bind(start, end).all();
   const weeks = [];
   for (let i = 0; i < FEED_WEEKS; i++) weeks.push(weekView(cfg, addDays(start, i * 7), results));
   const file = group === 'All' ? 'nsea-practices' : `nsea-${group.toLowerCase()}-practices`;
@@ -530,11 +596,12 @@ export async function saveSuggestions(env, list) {
       }
       continue;
     }
-    const dup = await env.DB.prepare(`SELECT 1 x FROM sched_changes WHERE status != 'suggested' AND date = ? AND group_name = ? AND session = ? AND kind = ? AND value = ?`)
-      .bind(s.date, s.group_name, s.session, s.kind, s.value).first();
+    const part = s.part === 'dryland' ? 'dryland' : 'pool';
+    const dup = await env.DB.prepare(`SELECT 1 x FROM sched_changes WHERE status != 'suggested' AND date = ? AND group_name = ? AND session = ? AND part = ? AND kind = ? AND value = ?`)
+      .bind(s.date, s.group_name, s.session, part, s.kind, s.value).first();
     if (dup) { same++; continue; }
-    await env.DB.prepare(`INSERT INTO sched_changes (source_ref, date, group_name, session, kind, value, note, reason, source, confidence, status, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'suggested', 'weekly check')`).bind(s.source_ref, s.date, s.group_name, s.session, s.kind, s.value, s.note || '', s.reason, s.source, s.confidence).run();
+    await env.DB.prepare(`INSERT INTO sched_changes (source_ref, date, group_name, session, part, kind, value, note, reason, source, confidence, status, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'suggested', 'weekly check')`).bind(s.source_ref, s.date, s.group_name, s.session, part, s.kind, s.value, s.note || '', s.reason, s.source, s.confidence).run();
     added++;
   }
   return { added, updated, same };
@@ -575,14 +642,17 @@ function parseChange(b) {
   if (!DATE.test(date)) return { error: 'Please choose a date.' };
   const group_name = b.group_name === 'All' || SCHED_GROUPS.includes(b.group_name) ? b.group_name : '';
   if (!group_name) return { error: 'Please choose a group (or All).' };
-  const session = SESSIONS.includes(b.session) ? b.session : 'PM';
+  const part = b.part === 'dryland' ? 'dryland' : 'pool';
+  const session = part === 'dryland' ? 'PM' : SESSIONS.includes(b.session) ? b.session : 'PM';
   const kind = KINDS.includes(b.kind) ? b.kind : '';
   if (!kind) return { error: 'Please choose what changes.' };
+  if (part === 'dryland' && !['cancel', 'time'].includes(kind)) return { error: 'Dryland can be cancelled or moved. To replace the whole practice, change the practice instead.' };
   const value = clean(b.value, 60);
+  if (part === 'dryland' && kind === 'time' && !parseRange(value, 'PM')) return { error: 'Enter the new dryland time, for example 5:30 - 6:00.' };
   if (kind === 'time' && !value) return { error: 'Please enter the new time (for example 4:30 - 6:00).' };
   if (kind === 'time' && !TIME_OK.test(value)) return { error: 'Times look like 4:30 - 6:00.' };
   if ((kind === 'replace' || kind === 'add') && !value) return { error: 'Please say what replaces practice (for example Rock Gym).' };
-  return { date, group_name, session, kind, value, note: clean(b.note, 140), reason: clean(b.reason, 300) };
+  return { date, group_name, session, part, kind, value: kind === 'cancel' ? '' : value, note: clean(b.note, 140), reason: clean(b.reason, 300) };
 }
 function parseSettings(b, cur) {
   const seasons = (Array.isArray(b.seasons) ? b.seasons : []).slice(0, 6).map((s, i) => {
@@ -616,10 +686,18 @@ function parseSettings(b, cur) {
   return { data: { seasons, check } };
 }
 
-// One practice (date + group + session) has one approved change: approving a new one retires the older one.
+// One practice (date + group + session) has one approved change to the pool practice and one to its dryland:
+// approving a new one retires the older one of the same part.
 async function replaceOlder(env, id, c) {
-  await env.DB.prepare(`UPDATE sched_changes SET status = 'rejected', reason = reason || ' (replaced by a newer change)' WHERE id != ? AND status = 'approved' AND kind != 'info' AND date = ? AND group_name = ? AND session = ?`)
-    .bind(id, c.date, c.group_name, c.session).run();
+  await env.DB.prepare(`UPDATE sched_changes SET status = 'rejected', reason = reason || ' (replaced by a newer change)' WHERE id != ? AND status = 'approved' AND kind != 'info' AND date = ? AND group_name = ? AND session = ? AND part = ?`)
+    .bind(id, c.date, c.group_name, c.session, c.part || 'pool').run();
+}
+// A dryland change needs a dryland block for that group (or, for All, any group) on that date.
+function noDryland(cfg, c) {
+  if (c.part !== 'dryland') return '';
+  const groups = c.group_name === 'All' ? SCHED_GROUPS : [c.group_name];
+  if (groups.some((g) => drylandFor(cfg, cfg.dryland, c.date, g, 'PM'))) return '';
+  return `${c.group_name === 'All' ? 'No group' : c.group_name} has dryland on ${short(c.date)}. Dryland blocks are set in Coaching › Coaching grid.`;
 }
 
 // Returns a Response, or null if the path is not a schedule path.
@@ -673,11 +751,13 @@ export async function handleScheduleAdmin(env, me, method, path, body, audit, fe
   if (method === 'POST' && path === '/schedule/changes') {
     const c = parseChange(body);
     if (c.error) return fail(400, c.error);
-    const r = await env.DB.prepare(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, reason, source, confidence, status, created_by, decided_by, decided_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 'likely', 'approved', ?, ?, datetime('now'))`)
-      .bind(c.date, c.group_name, c.session, c.kind, c.value, c.note, c.reason, me.email, me.email).run();
+    const none = noDryland(await loadConfig(env), c);
+    if (none) return fail(400, none);
+    const r = await env.DB.prepare(`INSERT INTO sched_changes (date, group_name, session, part, kind, value, note, reason, source, confidence, status, created_by, decided_by, decided_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', 'likely', 'approved', ?, ?, datetime('now'))`)
+      .bind(c.date, c.group_name, c.session, c.part, c.kind, c.value, c.note, c.reason, me.email, me.email).run();
     await replaceOlder(env, r.meta.last_row_id, c);
-    await audit('schedule', 'add change', `${c.date} ${c.group_name} ${c.session} ${c.kind} ${c.value}`);
+    await audit('schedule', 'add change', `${c.date} ${c.group_name} ${c.session}${c.part === 'dryland' ? ' dryland' : ''} ${c.kind} ${c.value}`);
     return json({ ok: true, id: r.meta.last_row_id });
   }
   if (method === 'POST' && path === '/schedule/approve-likely') {
@@ -696,8 +776,8 @@ export async function handleScheduleAdmin(env, me, method, path, body, audit, fe
       const c = parseChange({ ...cur, ...body });
       if (c.error && !(act === 'approve' && cur.kind === 'info')) return fail(400, c.error);
       const v = c.error ? cur : c;
-      await env.DB.prepare(`UPDATE sched_changes SET date = ?, group_name = ?, session = ?, kind = ?, value = ?, note = ?, status = ?, decided_by = ?, decided_at = datetime('now') WHERE id = ?`)
-        .bind(v.date, v.group_name, v.session, v.kind, v.value, v.note || '', act === 'approve' ? 'approved' : (cur.status === 'suggested' ? 'suggested' : cur.status), me.email, id).run();
+      await env.DB.prepare(`UPDATE sched_changes SET date = ?, group_name = ?, session = ?, part = ?, kind = ?, value = ?, note = ?, status = ?, decided_by = ?, decided_at = datetime('now') WHERE id = ?`)
+        .bind(v.date, v.group_name, v.session, v.part || 'pool', v.kind, v.value, v.note || '', act === 'approve' ? 'approved' : (cur.status === 'suggested' ? 'suggested' : cur.status), me.email, id).run();
       if (act === 'approve' && v.kind !== 'info') await replaceOlder(env, id, v);
       await audit('schedule', act === 'approve' ? 'approve change' : 'edit change', label);
       return json({ ok: true });

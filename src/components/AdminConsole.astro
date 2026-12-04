@@ -210,6 +210,10 @@
   // ---------- practice schedule ----------
   var stab = 'queue';
   var KIND_LABEL = { cancel: 'No practice', time: 'Time change', replace: 'Replaced by', add: 'Added', info: 'FYI' };
+  var DRY_LABEL = { cancel: 'No dryland', time: 'Dryland moved to' };
+  function kindLabel(q) { return q.part === 'dryland' ? DRY_LABEL[q.kind] || KIND_LABEL[q.kind] : KIND_LABEL[q.kind]; }
+  function kindsFor(part) { return part === 'dryland' ? ['cancel', 'time'] : ['cancel', 'time', 'replace', 'add']; }
+  function kindOptions(part, cur) { return kindsFor(part).map(function (k) { return el('option', { value: k, selected: k === cur }, part === 'dryland' ? DRY_LABEL[k] : KIND_LABEL[k]); }); }
   var SRC_LABEL = { meet: 'Meet', 'team-event': 'Team event', holiday: 'Holiday plan', sheet: 'Holiday sheet', school: 'School day', hs: 'HS meets', wsl: 'WSL', reminder: 'Reminder', manual: 'Added by hand' };
   var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function sday(d) { var t = new Date(d + 'T12:00:00Z'); return DOW[t.getUTCDay()] + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); }
@@ -229,20 +233,31 @@
   }
   function addForm(o) {
     var out = el('div');
+    var kindSel = el('select', { name: 'kind' }, kindOptions('pool'));
+    var sessSel = el('select', { name: 'session' }, el('option', { value: 'AM' }, 'AM'), el('option', { value: 'PM', selected: true }, 'PM'));
+    var partSel = el('select', { name: 'part', onchange: function () {
+      kindSel.replaceChildren.apply(kindSel, kindOptions(partSel.value));
+      if (partSel.value === 'dryland') sessSel.value = 'PM';
+      sessSel.disabled = partSel.value === 'dryland';
+    } }, el('option', { value: 'pool' }, 'Practice (its dryland follows)'), el('option', { value: 'dryland' }, 'Dryland only'));
     var f = el('form', { class: 'cp-inline', onsubmit: function (e) {
       e.preventDefault();
       var b = {}; Array.prototype.forEach.call(f.elements, function (x) { if (x.name) b[x.name] = x.value; });
+      if (b.part === 'dryland') b.session = 'PM';
       api('POST', '/schedule/changes', b).then(function () { flash = 'Change added and approved. Remember to post it in Captyn.'; vSchedule(); }).catch(function (err) { out.replaceChildren(msg('err', err.message)); });
     } },
       el('label', null, 'Date', el('input', { type: 'date', name: 'date', required: true, min: o.today })),
       el('label', null, 'Group', groupSelect(o.groups, 'All', true)),
-      el('label', null, 'Session', el('select', { name: 'session' }, el('option', { value: 'AM' }, 'AM'), el('option', { value: 'PM', selected: true }, 'PM'))),
-      el('label', null, 'Change', el('select', { name: 'kind' }, ['cancel', 'time', 'replace', 'add'].map(function (k) { return el('option', { value: k }, KIND_LABEL[k]); }))),
+      el('label', null, 'Session', sessSel),
+      el('label', null, 'What', partSel),
+      el('label', null, 'Change', kindSel),
       el('label', null, 'New time or label', el('input', { name: 'value', maxlength: 60, placeholder: '4:30 - 6:00  or  Rock Gym' })),
       el('label', null, 'Note for families (optional)', el('input', { name: 'note', maxlength: 140, placeholder: 'Taper week' })),
       el('label', null, 'Why (coaches only)', el('input', { name: 'reason', maxlength: 300, placeholder: 'Coach out, taper, pool closed…' })),
       el('button', { class: 'btn small', type: 'submit' }, 'Add change'));
-    return el('div', null, f, out);
+    return el('div', null, f,
+      el('p', { class: 'cp-small' }, 'Cancelling a practice cancels its dryland too, and moving it moves the dryland with it. “Dryland only” keeps the pool practice: no dryland shows on the weekly schedule as a shorter practice, and a new dryland time stretches the practice to fit. Dryland times and days come from Coaching › Coaching grid.'),
+      out);
   }
   function chip(c) { return el('span', { class: 'chip ' + (c === 'likely' ? 'new' : c === 'maybe' ? 'pull' : '') }, c); }
   function sQueue(box, o) {
@@ -255,10 +270,10 @@
       return el('div', { class: 'cp-panel' }, el('h3', null, sday(d)), byDate[d].map(function (q) {
         var val = el('input', { value: q.value || '', maxlength: 60, 'aria-label': 'New time or label', placeholder: q.kind === 'time' ? 'New time, e.g. 4:30 - 6:00' : 'Label' });
         var note = el('input', { value: q.note || '', maxlength: 140, 'aria-label': 'Note for families', placeholder: 'Note for families (optional)' });
-        var kind = el('select', { 'aria-label': 'Change', onchange: function () { val.hidden = kind.value === 'cancel'; } }, ['cancel', 'time', 'replace', 'add'].map(function (k) { return el('option', { value: k, selected: k === q.kind }, KIND_LABEL[k]); }));
+        var kind = el('select', { 'aria-label': 'Change', onchange: function () { val.hidden = kind.value === 'cancel'; } }, kindOptions(q.part, q.kind));
         val.hidden = q.kind === 'cancel';
         return el('div', { class: 'cp-row' },
-          el('div', null, el('strong', null, (q.group_name === 'All' ? 'All groups' : q.group_name) + (q.kind === 'info' ? '' : ' ' + q.session) + ' · ' + KIND_LABEL[q.kind] + (q.value && q.kind !== 'time' ? ' ' + q.value : '')), ' ', chip(q.confidence),
+          el('div', null, el('strong', null, (q.group_name === 'All' ? 'All groups' : q.group_name) + (q.kind === 'info' ? '' : ' ' + q.session) + ' · ' + kindLabel(q) + (q.value && q.kind !== 'time' ? ' ' + q.value : '')), ' ', chip(q.confidence),
             el('p', { class: 'cp-small' }, (q.reason.indexOf(SRC_LABEL[q.source]) === 0 ? '' : (SRC_LABEL[q.source] || q.source) + ': ') + q.reason),
             q.kind === 'info' ? null : el('div', { class: 'cp-inline' }, kind, val, note)),
           el('div', { class: 'cp-btns' },
@@ -287,7 +302,7 @@
         el('p', { class: 'cp-small' }, 'Captyn is where families look first. Tick each change once it is posted there.'),
         upcoming.length ? upcoming.map(function (q) {
           return el('div', { class: 'cp-row' },
-            el('div', null, el('strong', null, sday(q.date) + ' · ' + (q.group_name === 'All' ? 'All groups' : q.group_name) + ' ' + q.session + ' · ' + KIND_LABEL[q.kind] + (q.value ? ' ' + q.value : '')),
+            el('div', null, el('strong', null, sday(q.date) + ' · ' + (q.group_name === 'All' ? 'All groups' : q.group_name) + ' ' + q.session + ' · ' + kindLabel(q) + (q.value ? ' ' + q.value : '')),
               el('p', { class: 'cp-small' }, (SRC_LABEL[q.source] || q.source) + (q.reason ? ': ' + q.reason : '') + (q.note ? ' · Note: ' + q.note : '') + (q.decided_by ? ' · ' + q.decided_by : ''))),
             el('div', { class: 'cp-btns' },
               el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: !!q.captyn, onchange: function (e) { api('POST', '/schedule/changes/' + q.id + '/captyn', { on: e.target.checked }).catch(function (er) { alert(er.message); }); } }), ' Posted in Captyn'),
@@ -1882,7 +1897,7 @@
         el('label', null, 'Season ', el('select', { onchange: function (e) { csGridSeason = e.target.value; csGrid(box); } }, seasons.map(function (s) { return el('option', { value: s.id, selected: s.id === sid }, s.label); }))),
         el('p', { class: 'cp-small' }, mgr ? 'Tick who coaches each practice on a normal week. “Alternating” means the ticked coaches take turns and you pick whose turn it is for each date on the Schedule tab (not time off). Times come from Practice Schedule › Base schedule; holiday changes and cancellations are applied automatically.' : 'Who coaches each practice on a normal week. Ask JP to change it.'),
         el('div', { class: 'cs-scroll' }, el('table', { class: 'mc-grid cs-grid' }, el('thead', null, el('tr', null, el('th', null, ''), D6.map(function (d) { return el('th', { scope: 'col' }, d); }))), el('tbody', null, rows))),
-        el('h3', null, 'Dryland (coverage only, not on the public schedule)'), dryBox, out,
+        el('h3', null, 'Dryland (part of its groups’ practice time; cancel or move it under Practice Schedule)'), dryBox, out,
         mgr ? el('div', { class: 'cp-btns' }, btn('Save the grid', function () {
           api('POST', '/coachsched/grid', { season: sid, grid: grid, alt: alt, dryland: dry }).then(function () { flash = 'Coaching grid saved.'; vCoachSched(); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
         })) : null);

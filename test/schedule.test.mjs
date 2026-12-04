@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { suggest, parseICS, weekView, baseTime, schoolDayKind, hsSchools, mondayOf, dow, etToday, runCheck, handleScheduleAdmin, publicSchedule } from '../worker/schedule.mjs';
+import { suggest, parseICS, weekView, practiceOn, baseTime, schoolDayKind, hsSchools, mondayOf, dow, etToday, runCheck, handleScheduleAdmin, publicSchedule } from '../worker/schedule.mjs';
 import { scheduleDefaults } from '../src/data/schedule-defaults.mjs';
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node: skip DB tests */ }
@@ -312,4 +312,78 @@ test('feed: public endpoint serves this week + 4 from approved changes', { skip:
   assert.ok(dates.every((d) => d >= mon));
   assert.equal(FEED_WEEKS, 5);
   assert.equal((await publicScheduleICS(env, new URL('https://x.test/api/content/schedule.ics?group=nope'))).status, 404);
+});
+
+// ---------- pool practice and its dryland (JP's rules, 2026-12-04) ----------
+// Tue/Thu dryland as in the Coaching Schedule grid: Tidepool 5:30-6:00 (end of 4:30-6:00), Riptide & Breakers 6:15-6:45.
+const DRY = [
+  { id: 'tidepool', label: 'Tidepool dryland', season: 'school-2026-27', groups: ['Tidepool'], days: [1, 3], start: '17:30', end: '18:00' },
+  { id: 'riptide-breakers', label: 'Riptide & Breakers dryland', season: 'school-2026-27', groups: ['Riptide', 'Breakers'], days: [1, 3], start: '18:15', end: '18:45' },
+];
+const dcfg = { ...scheduleDefaults(), dryland: DRY };
+const TUE = '2026-12-08';
+const ch = (o) => ({ date: TUE, session: 'PM', part: 'pool', status: 'approved', value: '', note: '', ...o });
+
+test('dryland: follows the pool practice unless changed on its own', () => {
+  // no changes: the usual time, dryland at the end
+  let p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', []);
+  assert.deepEqual([p.text, p.changed, p.dry], ['4:30 - 6:00', false, { start: '17:30', end: '18:00', cancelled: false, changed: false }]);
+  // no dryland on Monday or for Splash
+  assert.equal(practiceOn(dcfg, DRY, '2026-12-07', 'Tidepool', 'PM', []).dry, null);
+  assert.equal(practiceOn(dcfg, DRY, TUE, 'Splash', 'PM', []).dry, null);
+  // 1. pool practice cancelled -> dryland cancelled too
+  p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', kind: 'cancel' })]);
+  assert.deepEqual([p.text, p.cancelled, p.dry.cancelled], ['Off', true, true]);
+  // ... also when All groups are cancelled, or the practice is replaced by something else
+  assert.equal(practiceOn(dcfg, DRY, TUE, 'Riptide', 'PM', [ch({ group_name: 'All', kind: 'cancel' })]).dry.cancelled, true);
+  assert.equal(practiceOn(dcfg, DRY, TUE, 'Riptide', 'PM', [ch({ group_name: 'Riptide', kind: 'replace', value: 'Rock Gym' })]).dry.cancelled, true);
+  // 2. only the dryland cancelled -> pool practice stays, shown as a time change ending when the pool part ends
+  p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })]);
+  assert.deepEqual([p.text, p.changed, p.cancelled, p.note, p.dry.cancelled], ['4:30 - 5:30', true, false, 'No dryland', true]);
+  p = practiceOn(dcfg, DRY, TUE, 'Riptide', 'PM', [ch({ group_name: 'Riptide', part: 'dryland', kind: 'cancel', note: 'Coach out' })]);
+  assert.deepEqual([p.text, p.note], ['5:15 - 6:15', 'Coach out']);
+  // 3a. pool practice moved -> dryland moves with it (still at the end)
+  p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', kind: 'time', value: '3:30 - 5:00' })]);
+  assert.deepEqual([p.text, p.dry.start, p.dry.end, p.dry.cancelled], ['3:30 - 5:00', '16:30', '17:00', false]);
+  // 3b. dryland moved -> the practice stretches to fit it (dryland before the pool part)
+  p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', part: 'dryland', kind: 'time', value: '4:00 - 4:30' })]);
+  assert.deepEqual([p.text, p.changed, p.dry.start, p.dry.end], ['4:00 - 5:30', true, '16:00', '16:30']);
+  // ... or a later dryland
+  p = practiceOn(dcfg, DRY, TUE, 'Riptide', 'PM', [ch({ group_name: 'Riptide', part: 'dryland', kind: 'time', value: '6:45 - 7:15' })]);
+  assert.equal(p.text, '5:15 - 7:15');
+  // 3c. both moved
+  p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', kind: 'time', value: '3:30 - 5:00' }), ch({ group_name: 'Tidepool', part: 'dryland', kind: 'time', value: '5:00 - 5:30' })]);
+  assert.deepEqual([p.text, p.dry.start], ['3:30 - 5:30', '17:00']);
+  // pool moved and dryland cancelled -> the moved pool part only
+  p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', kind: 'time', value: '3:30 - 5:00' }), ch({ group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })]);
+  assert.equal(p.text, '3:30 - 4:30');
+  // the public week shows it as a shaded time change
+  const w = weekView(dcfg, '2026-12-07', [ch({ group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })]);
+  const cell = w.rows.find((r) => r.group === 'Tidepool').cells[1];
+  assert.deepEqual(cell, { text: '4:30 - 5:30', changed: true, note: 'No dryland' });
+});
+
+test('dryland changes through the console: added, checked, and kept apart from pool changes', { skip: !DatabaseSync }, async () => {
+  const env = d1();
+  await env.DB.prepare(`INSERT INTO site_data (key, json, updated_by) VALUES ('coaching-schedule', ?, 'test')`).bind(JSON.stringify({ grid: {}, dryland: DRY })).run();
+  // Monday has no dryland; Splash never does; dryland can't be "replaced"
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: '2026-12-07', group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })).status, 400);
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Splash', part: 'dryland', kind: 'cancel' })).status, 400);
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Tidepool', part: 'dryland', kind: 'replace', value: 'Yoga' })).status, 400);
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Tidepool', part: 'dryland', kind: 'time', value: 'soon' })).status, 400);
+  // cancel Tidepool dryland, move Riptide's pool practice, move Breakers' dryland
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })).status, 200);
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Riptide', kind: 'time', value: '5:00 - 6:30' })).status, 200);
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Breakers', part: 'dryland', kind: 'time', value: '6:45 - 7:15' })).status, 200);
+  // a pool change on Tidepool doesn't retire its dryland change (and vice versa); a second dryland change does
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Tidepool', kind: 'time', value: '4:00 - 5:30' })).status, 200);
+  let live = (await env.DB.prepare(`SELECT part, kind, value FROM sched_changes WHERE status = 'approved' AND group_name = 'Tidepool' ORDER BY id`).all()).results;
+  assert.deepEqual(live.map((x) => x.part + ':' + x.kind), ['dryland:cancel', 'pool:time']);
+  const r = await publicSchedule(env, new URL('https://x.test/api/content/schedule?start=2026-12-07&weeks=1'));
+  const rows = (await r.json()).weeks[0].rows;
+  const tue = (g) => rows.find((x) => x.group === g && x.session === 'PM').cells[1].text;
+  assert.deepEqual([tue('Tidepool'), tue('Riptide'), tue('Breakers'), tue('Splash')], ['4:00 - 5:00', '5:00 - 6:30', '5:15 - 7:15', '4:30 - 5:15']);
+  assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Tidepool', part: 'dryland', kind: 'time', value: '5:30 - 6:00' })).status, 200);
+  live = (await env.DB.prepare(`SELECT part, kind FROM sched_changes WHERE status = 'approved' AND group_name = 'Tidepool' ORDER BY id`).all()).results;
+  assert.deepEqual(live.map((x) => x.part + ':' + x.kind), ['pool:time', 'dryland:time']);
 });
