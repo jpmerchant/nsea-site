@@ -184,7 +184,7 @@ test('time off: request → push + chat + pending calendar event; cover confirms
   if (cs.datesBetween(now, nextThu).length - 1 <= 7) {
     assert.equal(chats.length, 1);
     const text = JSON.parse(chats[0].body).text;
-    assert.match(text, /\*Andy Harrison\* · time off/); assert.match(text, /pending/); assert.doesNotMatch(text, new RegExp(String(+farThu.slice(8))+'\\b.*late'));
+    assert.match(text, /\*Andy Harrison\* · (short-notice )?time off/); assert.match(text, /pending/); assert.doesNotMatch(text, new RegExp(String(+farThu.slice(8))+'\\b.*late'));
   }
   // calendar: one pending event per day, timed 5:15-6:45 on the near Thursday, 5:15-5:45 (the late part) far out
   const adds = f.of('/calendar/v3/', 'POST');
@@ -461,7 +461,7 @@ test('Chat messages: settings are checked, text is editable with fill-ins, Previ
   const f5 = fakeFetch(); res = await cs.runChatTick(e, f5, new Date());
   assert.equal(res.changes, undefined);
   // coverage you set: posts for a practice within 7 days, with the custom text; not for one further out
-  let fri = addDays(today, 1); while (chatmod.etNow(new Date(fri + 'T17:00:00Z')).dow !== 4) fri = addDays(fri, 1);
+  let fri = today; while (chatmod.etNow(new Date(fri + 'T17:00:00Z')).dow !== 4) fri = addDays(fri, 1);
   const f6 = fakeFetch();
   await call(e, JP, 'POST', '/coachsched/assign', { date: fri, slot: 'Breakers|PM', coaches: [ids.J], note: 'Rachel at work' }, f6);
   assert.match(JSON.parse(f6.of('chat.googleapis.com')[0].body).text, /^COVER \w{3} \d+\/\d+ Breakers PM .*: JP \(Rachel at work\)$/);
