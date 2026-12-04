@@ -264,7 +264,7 @@ export async function handleAdmin(req, env, url) {
     if (path.startsWith('/content')) {
       if (!can(me, 'content')) return fail(403, 'You do not have access to the Content module.');
       if (path.startsWith('/content/thanks')) {
-        const t = await handleThanksAdmin(env, me, method, path, body, (module, action, detail) => audit(env, me, module, action, detail), url.origin);
+        const t = await handleThanksAdmin(env, me, method, path, body, (module, action, detail) => audit(env, me, module, action, detail), url.origin, undefined, url.searchParams);
         if (t) return t;
       }
       const r = await handleContentAdmin(env, me, method, path, body, (module, action, detail) => audit(env, me, module, action, detail));

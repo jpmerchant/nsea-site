@@ -21,7 +21,7 @@ export async function handleContent(req, env, url) {
   }
   if (path === '/staff') return publicStaff(env);
   { const m = path.match(/^\/staff\/photo\/(\d+)$/); if (m) return publicStaffPhoto(env, Number(m[1])); }
-  if (path === '/thanks') return publicThanks(env);
+  if (path === '/thanks') return publicThanks(env, url);
   if (path === '/alumni') return publicAlumni(env);
   if (path === '/spotlights') return publicSpotlights(env);
   if (path === '/recognition') return publicRecognition(env);

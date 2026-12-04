@@ -172,7 +172,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/families/newsletter/thought-of-the-month/` | Thought of the Month | tool | done | - | The archive is edited in the admin console (Content, Thought of the Month) |
 | `/families/newsletter/athlete-spotlights/` | Athlete Spotlights | page | done | - | Edited in the admin console (Content, Athlete Spotlights) |
 | `/families/newsletter/athlete-recognition/` | Athlete Recognition | page | done | - | Edited in the admin console (Content, Recognition) |
-| `/families/newsletter/family-thanks/` | Family Thanks | tool | new | - | Families write at /embeds/share-thanks.html; notes are approved in the admin console (Content, Family Thanks) |
+| `/families/newsletter/family-thanks/` | Family Wall | tool | new | - | Shows the current family wall. Families write at /embeds/wall-form.html; walls are set up and notes approved in the admin console (Content, Family Walls) |
 | `/families/team-store/` | Team Store | hub | rebuild | - | - |
 | `/families/team-store/apparel/` | Apparel Store | link | ready | - | - |
 | `/families/team-store/caps/` | Cap Order Form | link | ready | - | - |

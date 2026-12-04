@@ -100,7 +100,7 @@
         btn(o.timeoff ? 'Review' : 'Open', function () { csTab = o.timeoff ? 'timeoff' : 'week'; go('coachsched'); }, o.timeoff ? '' : 'ghost')));
       if (me.modules.indexOf('coaching') >= 0) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Meet Coaching'), el('p', { class: 'cp-small' }, 'Which meet sessions you can coach, and hotel rooms.'), btn('Open', function () { go('coaching'); }, 'ghost')));
       if (me.modules.indexOf('profile') >= 0) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'My Coach Profile'), el('p', { class: 'cp-small' }, 'Your bio, photo, memberships and accomplishments.'), btn('Open', function () { go('profile'); }, 'ghost')));
-      if (o.thanks != null) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Family Thanks'), el('p', null, el('strong', null, String(o.thanks)), ' note' + (o.thanks === 1 ? '' : 's') + ' waiting for approval'), btn('Review', function () { ctab = 'thanks'; go('content'); }, o.thanks ? '' : 'ghost')));
+      if (o.thanks != null) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Family Walls'), el('p', null, el('strong', null, String(o.thanks)), ' note' + (o.thanks === 1 ? '' : 's') + ' waiting for approval'), btn('Review', function () { ctab = 'thanks'; go('content'); }, o.thanks ? '' : 'ghost')));
       if (o.staff != null) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Staff Records'), el('p', null, el('strong', null, String(o.staff)), ' coach change' + (o.staff === 1 ? '' : 's') + ' waiting for your OK'), btn('Review', function () { staffTab = o.staff ? 'review' : 'list'; staffSel = null; go('staff'); }, o.staff ? '' : 'ghost')));
       if (o.admins != null) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Admins'), el('p', null, el('strong', null, String(o.admins)), ' people'), btn('Manage admins', function () { go('admins'); }, 'ghost')));
       box.replaceChildren(el('h2', null, 'Overview'), el('div', { class: 'ac-cards' }, cards),
@@ -592,34 +592,95 @@
     }).catch(function (e) { fail(box, e); });
   }
 
-  // ---------- family thanks (Content) ----------
-  // Families write at /embeds/share-thanks.html. Nothing is public until approved here. Approved notes show on /embeds/thanks-wall.html.
+  // ---------- family walls (Content) ----------
+  // Walls are set up here: a Thanksgiving thank-you wall, a good-luck wall for a meet, and so on. Families write at
+  // /embeds/wall-form.html; nothing is public until approved here. Approved notes show on /embeds/wall.html. Those two
+  // addresses (and the embed code) never change: they show the current wall. A meet-linked wall also feeds Meet Day.
+  var thanksWall = null, thanksEdit = null;
+  var WALL_LOOKS = { thanks: 'Thank-you (autumn colors)', luck: 'Good luck (team colors)', cheer: 'Cheers (celebration)' };
   function vThanks(box) {
-    api('GET', '/content/thanks').then(function (o) {
+    api('GET', '/content/thanks' + (thanksWall ? '?wall=' + thanksWall : '')).then(function (o) {
       var st = o.settings, origin = location.origin;
-      var formUrl = origin + '/embeds/share-thanks.html', wallUrl = origin + '/embeds/thanks-wall.html';
-      var embed = '<iframe src="' + wallUrl + '" title="NSEA family thanks" style="width:100%;height:900px;border:0" loading="lazy"></iframe>';
+      var formUrl = origin + '/embeds/wall-form.html', wallUrl = origin + '/embeds/wall.html';
+      var embed = '<iframe src="' + wallUrl + '" title="NSEA family wall" style="width:100%;height:900px;border:0" loading="lazy"></iframe>';
+      var sel = o.walls.filter(function (w) { return w.id === o.selected; })[0] || null;
       function post(path, body, okMsg) { api('POST', path, body || {}).then(function () { flash = okMsg; vContent(); }).catch(function (e) { alert(e.message); }); }
       function copyRow(label, value) {
         var inp = el('input', { readonly: true, value: value, 'aria-label': label, onfocus: function (e) { e.target.select(); }, style: 'flex:1 1 260px' });
         return el('div', null, el('p', { class: 'cp-small', style: 'margin:8px 0 2px' }, label),
           el('div', { class: 'cp-btns', style: 'align-items:center' }, inp, btn('Copy', function () { inp.select(); if (navigator.clipboard) navigator.clipboard.writeText(value); }, 'ghost')));
       }
+      function nice(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
+      function stateOf(w) {
+        if (!w.opens_on) return 'Draft';
+        if (w.open) return 'Open' + (w.closes_on ? ' through ' + nice(w.closes_on) : '');
+        if (w.opens_on > o.today) return 'Opens ' + nice(w.opens_on);
+        return 'Closed ' + nice(w.closes_on);
+      }
+      function meetName(id) { var m = o.meets.filter(function (x) { return x.id === id; })[0]; return m ? m.name : id; }
+
+      // ----- the walls -----
+      var wallRows = o.walls.map(function (w) {
+        return el('div', { class: 'cp-row' },
+          el('div', null, el('p', null, el('strong', null, w.title), w.id === o.current ? el('span', { class: 'cp-badge', style: 'margin-left:8px' }, 'Showing now') : null),
+            el('p', { class: 'cp-small' }, stateOf(w) + (w.meet_id ? ' · Meet Day: ' + meetName(w.meet_id) : '') + ' · ' + w.approved + ' on the wall' + (w.pending ? ' · ' + w.pending + ' waiting' : ''))),
+          el('div', { class: 'cp-btns' }, w.id === o.selected ? el('span', { class: 'cp-small' }, 'Shown below') : btn(w.pending ? 'Open (' + w.pending + ' waiting)' : 'Open', function () { thanksWall = w.id; thanksEdit = null; vContent(); }, w.pending ? '' : 'ghost')));
+      });
+
+      // ----- wall settings form (new or selected) -----
+      function wallForm(w) {
+        var v = w ? { title: w.title, intro: w.intro, prompt: w.prompt, theme: w.theme, meet: w.meet_id || '', recipients: w.recipients, groups: (w.groups || []).join('\n'), opensOn: w.opens_on || '', closesOn: w.closes_on || '' }
+          : { title: '', intro: '', prompt: '', theme: 'luck', meet: '', recipients: true, groups: '', opensOn: o.today, closesOn: '' };
+        function set(k) { return function (e) { v[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; }; }
+        var prompt = el('textarea', { rows: 3, maxlength: 500, style: 'width:100%', oninput: set('prompt') }); prompt.value = v.prompt;
+        var groups = el('textarea', { rows: 3, style: 'width:100%', placeholder: '13-14 girls\nSenior group', oninput: set('groups') }); groups.value = v.groups;
+        var theme = el('select', { onchange: set('theme') }, o.themes.map(function (t) { return el('option', { value: t, selected: v.theme === t ? 'selected' : null }, WALL_LOOKS[t] || t); }));
+        var meet = el('select', { onchange: set('meet') }, el('option', { value: '' }, 'No meet'), o.meets.map(function (m) { return el('option', { value: m.id, selected: v.meet === m.id ? 'selected' : null }, m.name + (m.start_date ? ' (' + nice(m.start_date) + ')' : '')); }));
+        return el('div', { class: 'cp-form' },
+          el('label', null, 'Title (the wall’s heading and the form’s heading)', el('input', { value: v.title, maxlength: 80, style: 'width:100%', placeholder: 'Good luck at STAR!', oninput: set('title') })),
+          el('label', null, 'One line under the wall heading (optional)', el('input', { value: v.intro, maxlength: 160, style: 'width:100%', placeholder: 'Notes from NSEA families to our swimmers.', oninput: set('intro') })),
+          el('label', null, 'What the form asks families', prompt),
+          el('div', { class: 'cp-inline' },
+            el('label', null, 'Look', theme),
+            el('label', null, 'Opens', el('input', { type: 'date', value: v.opensOn, oninput: set('opensOn') })),
+            el('label', null, 'Last day for notes', el('input', { type: 'date', value: v.closesOn, oninput: set('closesOn') }))),
+          el('p', { class: 'cp-small' }, 'Leave Opens empty to keep a wall as a draft. Leave the last day empty to keep it open until you close it. Once a wall opens, the form and wall links show it in place of the wall before.'),
+          el('label', null, 'Meet Day meet (optional)', meet),
+          el('p', { class: 'cp-small' }, 'With a meet, families can address a note to one of the meet’s swimmers (first name only), and approved notes also show in the Meet Day family app: a note to one swimmer only to that swimmer’s family, team and group notes to every family in the meet. Turn the family view on for the meet in Meet Day.'),
+          el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: v.recipients ? 'checked' : null, onchange: set('recipients') }), ' Families pick who the note is for (the whole team, a group, or a swimmer in the meet)'),
+          el('label', null, 'Groups to offer (one per line, optional)', groups),
+          el('div', { class: 'cp-btns' },
+            btn(w ? 'Save wall' : 'Make the wall', function () {
+              var body = { title: v.title, intro: v.intro, prompt: v.prompt, theme: v.theme, meet: v.meet, recipients: !!v.recipients, groups: v.groups.split('\n'), opensOn: v.opensOn, closesOn: v.closesOn };
+              api('POST', '/content/thanks/walls' + (w ? '/' + w.id : ''), body).then(function (r) { if (!w) thanksWall = r.id; thanksEdit = null; flash = w ? 'Wall saved.' : 'Wall made.'; vContent(); }).catch(function (e) { alert(e.message); });
+            }),
+            btn('Cancel', function () { thanksEdit = null; vContent(); }, 'ghost'),
+            w && w.open ? btn('Close it now', function () {
+              var y = new Date(o.today + 'T12:00:00'); y.setDate(y.getDate() - 1);
+              var yd = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+              if (confirm('Stop taking notes on “' + w.title + '”? Its approved notes stay on the wall until another wall opens.')) post('/content/thanks/walls/' + w.id, yd < w.opens_on ? { opensOn: yd, closesOn: yd } : { closesOn: yd }, 'The wall is closed for new notes.');
+            }, 'ghost') : null,
+            w && !w.pending && !w.approved ? btn('Delete wall', function () { if (confirm('Delete the wall “' + w.title + '”?')) { thanksWall = null; post('/content/thanks/walls/' + w.id + '/delete', {}, 'Wall deleted.'); } }, 'ghost') : null));
+      }
+
+      // ----- notes on the selected wall -----
       var pending = o.notes.filter(function (n) { return n.status === 'pending'; });
       var approved = o.notes.filter(function (n) { return n.status === 'approved'; });
       var rejected = o.notes.filter(function (n) { return n.status === 'rejected'; });
       function noteRow(n) {
         var text = el('p', { style: 'white-space:pre-line;margin:6px 0' }, n.body);
-        var meta = el('p', { class: 'cp-small' }, '— ' + n.signed + ' · sent ' + date(n.created_at) + ' UTC' + (n.email ? ' · private email: ' + n.email : '') + (n.edited ? ' · edited' : '') + (n.featured ? ' · pinned to the top' : '') + (n.decided_by && n.status !== 'pending' ? ' · ' + n.status + ' by ' + n.decided_by : ''));
+        var meta = el('p', { class: 'cp-small' }, (n.to ? 'To ' + n.to + ' · ' : '') + '— ' + n.signed + ' · sent ' + date(n.created_at) + ' UTC' + (n.email ? ' · private email: ' + n.email : '') + (n.edited ? ' · edited' : '') + (n.featured ? ' · pinned to the top' : '') + (n.decided_by && n.status !== 'pending' ? ' · ' + n.status + ' by ' + n.decided_by : ''));
         var editBox = el('div', { hidden: true });
         var noteIn = el('textarea', { rows: 5, maxlength: o.maxNote, style: 'width:100%' }), signIn = el('input', { maxlength: 60, style: 'width:100%' });
-        noteIn.value = n.body; signIn.value = n.signed;
+        var toIn = n.to_kind ? el('input', { maxlength: 60, style: 'width:100%' }) : null;
+        noteIn.value = n.body; signIn.value = n.signed; if (toIn) toIn.value = n.to_label;
         editBox.append(el('label', null, 'Note (fix typos, or take out a child’s last name)', noteIn), el('label', null, 'Signed', signIn),
+          toIn ? el('label', null, 'To (shown on the wall)', toIn) : null,
           n.edited ? el('p', { class: 'cp-small', style: 'white-space:pre-line' }, 'As sent: ' + n.original) : null,
-          el('div', { class: 'cp-btns' }, btn('Save', function () { post('/content/thanks/' + n.id + '/edit', { note: noteIn.value, signed: signIn.value }, 'Note updated.'); }),
+          el('div', { class: 'cp-btns' }, btn('Save', function () { post('/content/thanks/' + n.id + '/edit', { note: noteIn.value, signed: signIn.value, to: toIn ? toIn.value : undefined }, 'Note updated.'); }),
             btn('Cancel', function () { editBox.hidden = true; }, 'ghost')));
         var buttons = n.status === 'pending' ? [
-            btn('Approve', function () { post('/content/thanks/' + n.id + '/approve', {}, 'Approved. It shows on the Thanks Wall within a minute.'); }),
+            btn('Approve', function () { post('/content/thanks/' + n.id + '/approve', {}, 'Approved. It shows on the wall within a minute.'); }),
             btn('Edit', function () { editBox.hidden = false; noteIn.focus(); }, 'ghost'),
             btn('Reject', function () { post('/content/thanks/' + n.id + '/reject', {}, 'Rejected. It will not be shown.'); }, 'ghost')]
           : n.status === 'approved' ? [
@@ -631,32 +692,43 @@
         return el('div', { class: 'cp-row', style: 'display:block' }, text, meta, el('div', { class: 'cp-btns' }, buttons), editBox);
       }
       var topicUrl = 'https://ntfy.sh/' + st.ntfy_topic;
-      box.replaceChildren(
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Waiting for approval (' + pending.length + ')'),
-          el('p', { class: 'cp-small' }, 'Read each note before approving it. Swimmers are minors: if a note gives a child’s full name, edit it down to the first name. The family’s email is private and never shown.'),
-          pending.length ? pending.map(noteRow) : el('p', { class: 'cp-empty' }, 'Nothing waiting.')),
-        el('div', { class: 'cp-panel' }, el('h3', null, 'On the Thanks Wall (' + approved.length + ')'),
-          approved.length ? approved.map(noteRow) : el('p', { class: 'cp-empty' }, 'No approved notes yet.')),
-        rejected.length ? el('details', { class: 'cp-panel' }, el('summary', null, 'Rejected (' + rejected.length + ')'), rejected.map(noteRow)) : el('span'),
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Links and settings'),
+      var others = o.walls.filter(function (w) { return w.id !== o.selected && w.pending; });
+      box.replaceChildren.apply(box, [
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Family walls'),
+          el('p', { class: 'cp-small' }, 'The form and wall links below never change. They always show the wall that opened most recently and is still open; when none is open, the one that closed last. So paste the embed code into BUILD once, and put the form link in the newsletter. To show one wall in particular, add ?wall= and its name (each wall’s own links are with its settings).'),
           copyRow('Form for families (newsletter button)', formUrl),
-          copyRow('Thanks Wall (to view)', wallUrl),
-          copyRow('Thanks Wall embed code (paste into a BUILD Custom HTML widget)', embed),
-          el('label', { class: 'inline', style: 'margin-top:12px' }, el('input', { type: 'checkbox', checked: st.open ? 'checked' : null, onchange: function (e) { post('/content/thanks/settings', { open: e.target.checked }, e.target.checked ? 'The form is open.' : 'The form is closed. Families see a short thank-you message instead.'); } }), ' Form is open for new notes'),
-          el('h4', null, 'Phone alerts'),
-          el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: st.notify ? 'checked' : null, onchange: function (e) { post('/content/thanks/settings', { notify: e.target.checked }, e.target.checked ? 'Phone alerts are on.' : 'Phone alerts are off.'); } }), ' Send a phone alert when a note arrives'),
-          el('p', { class: 'cp-small' }, 'Alerts come through the free ntfy app. Install “ntfy” from the App Store or Google Play, tap +, and subscribe to the topic below (leave the server as ntfy.sh). On a computer you can open the topic link in a browser instead. The alert says only who signed the note; read it here. Keep the topic private: anyone who has it can see the alerts.'),
+          copyRow('Wall (to view)', wallUrl),
+          copyRow('Wall embed code (paste once into a BUILD Custom HTML widget)', embed),
+          el('h4', { style: 'margin-top:16px' }, 'Walls'),
+          wallRows.length ? wallRows : el('p', { class: 'cp-empty' }, 'No walls yet.'),
+          thanksEdit === 'new' ? el('div', { style: 'margin-top:12px' }, el('h4', null, 'New wall'), wallForm(null))
+            : el('div', { class: 'cp-btns', style: 'margin-top:10px' }, btn('New wall', function () { thanksEdit = 'new'; vContent(); }))),
+        sel ? el('div', { class: 'cp-panel' }, el('h3', null, sel.title),
+          el('p', { class: 'cp-small' }, stateOf(sel) + (sel.id === o.current ? ' · showing on the form and wall links now' : '') + (sel.meet_id ? ' · Meet Day: ' + meetName(sel.meet_id) : '') + (sel.recipients ? ' · families pick who it’s for' : '')),
+          thanksEdit === sel.id ? wallForm(sel) : el('div', { class: 'cp-btns' }, btn('Edit wall settings', function () { thanksEdit = sel.id; vContent(); }, 'ghost')),
+          el('details', null, el('summary', { class: 'cp-small' }, 'This wall’s own links (always this wall, even after another opens)'),
+            copyRow('Form', formUrl + '?wall=' + sel.slug), copyRow('Wall', wallUrl + '?wall=' + sel.slug))) : null,
+        others.length ? el('p', { class: 'cp-small' }, 'Also waiting: ' + others.map(function (w) { return w.title + ' (' + w.pending + ')'; }).join(', ') + '. Open a wall above to read its notes.') : null,
+        sel ? el('div', { class: 'cp-panel' }, el('h3', null, 'Waiting for approval (' + pending.length + ')'),
+          el('p', { class: 'cp-small' }, 'Read each note before approving it. Swimmers are minors: if a note gives a child’s full name, edit it down to the first name. The family’s email is private and never shown.'),
+          pending.length ? pending.map(noteRow) : el('p', { class: 'cp-empty' }, 'Nothing waiting.')) : null,
+        sel ? el('div', { class: 'cp-panel' }, el('h3', null, 'On the wall (' + approved.length + ')'),
+          approved.length ? approved.map(noteRow) : el('p', { class: 'cp-empty' }, 'No approved notes yet.')) : null,
+        rejected.length ? el('details', { class: 'cp-panel' }, el('summary', null, 'Rejected (' + rejected.length + ')'), rejected.map(noteRow)) : el('span'),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Phone alerts'),
+          el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: st.notify ? 'checked' : null, onchange: function (e) { post('/content/thanks/settings', { notify: e.target.checked }, e.target.checked ? 'Phone alerts are on.' : 'Phone alerts are off.'); } }), ' Send a phone alert when a note arrives on any wall'),
+          el('p', { class: 'cp-small' }, 'Alerts come through the free ntfy app. Install “ntfy” from the App Store or Google Play, tap +, and subscribe to the topic below (leave the server as ntfy.sh). On a computer you can open the topic link in a browser instead. The alert says only who signed the note and which wall; read it here. Keep the topic private: anyone who has it can see the alerts.'),
           copyRow('Alert topic', st.ntfy_topic),
           el('p', { class: 'cp-small' }, el('a', { href: topicUrl, target: '_blank', rel: 'noopener' }, 'Open the topic in a browser')),
           el('div', { class: 'cp-btns' }, btn('Send a test alert', function () { api('POST', '/content/thanks/test', {}).then(function () { alert('Test alert sent. It should reach your phone within a few seconds.'); }).catch(function (e) { alert(e.message); }); }, 'ghost'),
-            btn('Make a new topic', function () { if (confirm('Make a new alert topic? Phones subscribed to the old one will stop getting alerts until they subscribe to the new one.')) post('/content/thanks/settings', { newTopic: true }, 'New alert topic made. Subscribe to it on your phone.'); }, 'ghost'))));
+            btn('Make a new topic', function () { if (confirm('Make a new alert topic? Phones subscribed to the old one will stop getting alerts until they subscribe to the new one.')) post('/content/thanks/settings', { newTopic: true }, 'New alert topic made. Subscribe to it on your phone.'); }, 'ghost')))].filter(Boolean));
     }).catch(function (e) { fail(box, e); });
   }
 
   var ctab = 'thoughts';
   function vContent() {
     var box = el('div', null, loading());
-    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['spotlights', 'Athlete Spotlights'], ['recognition', 'Recognition'], ['thanks', 'Family Thanks'], ['alumni', 'Alumni results']];
+    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['spotlights', 'Athlete Spotlights'], ['recognition', 'Recognition'], ['thanks', 'Family Walls'], ['alumni', 'Alumni results']];
     shell(el('div', null, el('h2', null, 'Content'),
       el('div', { class: 'cp-tabs' }, tabs.map(function (t) { return el('button', { type: 'button', 'aria-current': ctab === t[0] ? 'page' : 'false', onclick: function () { ctab = t[0]; vContent(); } }, t[1]); })),
       box));
@@ -1957,7 +2029,7 @@
       var test = function (what) { out.replaceChildren(msg('ok', 'Working…')); api('POST', '/coachsched/test', { what: what }).then(function (r) { out.replaceChildren(msg(r.ok ? 'ok' : 'err', r.ok ? (what === 'sync' ? 'Done: ' + r.synced + ' requests checked.' : what === 'calendar' ? 'Connected to “' + r.calendar + '”.' : 'Sent. Check it arrived.') : 'That did not go through. Check the setting.')); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); }); };
       box.replaceChildren(
         el('div', { class: 'cp-panel' }, el('h3', null, 'Push alerts to your phone'),
-          s.ntfy_topic ? el('p', null, 'In the ntfy app, subscribe to the topic ', el('code', null, s.ntfy_topic), '. This is separate from the Family Thanks topic, so time-off alerts stay on their own.') : el('p', null, 'No topic yet.'),
+          s.ntfy_topic ? el('p', null, 'In the ntfy app, subscribe to the topic ', el('code', null, s.ntfy_topic), '. This is separate from the Family Walls topic, so time-off alerts stay on their own.') : el('p', null, 'No topic yet.'),
           el('label', { class: 'inline' }, notify, ' Send push alerts'),
           el('div', { class: 'cp-btns' }, btn(s.ntfy_topic ? 'New topic' : 'Make a topic', function () { if (s.ntfy_topic && !confirm('Make a new topic? You will need to subscribe to it again.')) return; api('POST', '/coachsched/settings', { new_topic: true }).then(function () { flash = 'Topic made. Subscribe to it in ntfy.'; vCoachSched(); }).catch(function (e) { alert(e.message); }); }, 'ghost'), btn('Send a test', function () { test('push'); }, 'ghost'))),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Coaches’ Google Chat'),
