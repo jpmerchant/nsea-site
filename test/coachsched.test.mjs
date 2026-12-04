@@ -128,6 +128,31 @@ test('grid on the practice schedule: times from the base, cancellations and move
   assert.equal(cs.coverageMinutes(d).find((x) => x.coach_id === s.A && x.date === '2026-12-10').minutes, 90);
 });
 
+test('dryland on the coaching schedule follows its own practices and the Practice Schedule dryland changes', { skip: !DatabaseSync }, async () => {
+  const sched = scheduleDefaults(), e = env();
+  const s = seed(e);
+  const coaches = e.db.prepare('SELECT id, name, email, active, started_on, ended_on FROM coach_authors').all();
+  const cfg = { grid: { 'school-2026-27': s.grid }, alt: { 'school-2026-27': s.alt }, dryland: s.dryland.map((b) => ({ ...b, season: 'school-2026-27' })), settings: cs.defaults().settings };
+  const c = (o) => ({ session: 'PM', part: 'pool', value: '', note: '', ...o });
+  const changes = [
+    c({ date: '2026-12-08', group_name: 'Riptide', kind: 'cancel' }),                                  // Riptide pool off: Breakers keeps the dryland
+    c({ date: '2026-12-08', group_name: 'Tidepool', part: 'dryland', kind: 'cancel' }),               // Tidepool dryland only
+    c({ date: '2026-12-10', group_name: 'Tidepool', kind: 'time', value: '3:30 - 5:00' }),            // moved: dryland moves with it
+    c({ date: '2026-12-10', group_name: 'All', part: 'dryland', kind: 'time', value: '6:45 - 7:15' }), // all dryland later
+  ];
+  const d = cs.buildDays(sched, cfg, coaches, changes, [], cs.datesBetween('2026-12-07', '2026-12-13'));
+  const tp = by(d, '2026-12-08', 'Tidepool|PM');
+  assert.deepEqual([tp.cancelled, tp.start, tp.end, tp.text], [false, '16:30', '17:30', '4:30 - 5:30']);
+  assert.deepEqual([by(d, '2026-12-08', 'dry:tidepool').cancelled, by(d, '2026-12-08', 'dry:tidepool').note], [true, 'Dryland cancelled']);
+  const rb = by(d, '2026-12-08', 'dry:riptide-breakers');
+  assert.deepEqual([rb.cancelled, rb.note, rb.start], [false, 'Breakers only', '18:15']);
+  // Thursday: Tidepool dryland 4:30-5:00 inside the moved practice... then "All" dryland moved to 6:45-7:15 stretches every practice
+  const td = by(d, '2026-12-10', 'dry:tidepool');
+  assert.deepEqual([td.start, td.end, td.changed], ['18:45', '19:15', true]);
+  assert.deepEqual([by(d, '2026-12-10', 'Tidepool|PM').start, by(d, '2026-12-10', 'Tidepool|PM').end], ['15:30', '19:15']);
+  assert.deepEqual([by(d, '2026-12-10', 'Riptide|PM').end, by(d, '2026-12-10', 'dry:riptide-breakers').start], ['19:15', '18:45']);
+});
+
 test('time off: request → push + chat + pending calendar event; cover confirms; JP approves; schedule shows the cover', { skip: !DatabaseSync }, async (t) => {
   const { e, ids } = await setup();
   // pick dates relative to "today" so the 7-day Chat window is real
@@ -159,7 +184,7 @@ test('time off: request → push + chat + pending calendar event; cover confirms
   if (cs.datesBetween(now, nextThu).length - 1 <= 7) {
     assert.equal(chats.length, 1);
     const text = JSON.parse(chats[0].body).text;
-    assert.match(text, /\*Andy Harrison\* · time off/); assert.match(text, /pending/); assert.doesNotMatch(text, new RegExp(String(+farThu.slice(8))+'\\b.*late'));
+    assert.match(text, /\*Andy Harrison\* · (short-notice )?time off/); assert.match(text, /pending/); assert.doesNotMatch(text, new RegExp(String(+farThu.slice(8))+'\\b.*late'));
   }
   // calendar: one pending event per day, timed 5:15-6:45 on the near Thursday, 5:15-5:45 (the late part) far out
   const adds = f.of('/calendar/v3/', 'POST');
@@ -436,7 +461,7 @@ test('Chat messages: settings are checked, text is editable with fill-ins, Previ
   const f5 = fakeFetch(); res = await cs.runChatTick(e, f5, new Date());
   assert.equal(res.changes, undefined);
   // coverage you set: posts for a practice within 7 days, with the custom text; not for one further out
-  let fri = addDays(today, 1); while (chatmod.etNow(new Date(fri + 'T17:00:00Z')).dow !== 4) fri = addDays(fri, 1);
+  let fri = today; while (chatmod.etNow(new Date(fri + 'T17:00:00Z')).dow !== 4) fri = addDays(fri, 1);
   const f6 = fakeFetch();
   await call(e, JP, 'POST', '/coachsched/assign', { date: fri, slot: 'Breakers|PM', coaches: [ids.J], note: 'Rachel at work' }, f6);
   assert.match(JSON.parse(f6.of('chat.googleapis.com')[0].body).text, /^COVER \w{3} \d+\/\d+ Breakers PM .*: JP \(Rachel at work\)$/);

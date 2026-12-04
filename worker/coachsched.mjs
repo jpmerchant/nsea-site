@@ -1,7 +1,9 @@
 // Coaching Schedule (/api/admin/coachsched/*): who is on deck for every practice, coach time off, hours and the meet log.
 //
 // * The weekly grid (site_data 'coaching-schedule') puts coaches on each group/session/weekday of a practice season,
-//   plus dryland blocks. Dryland is its own slot for coverage only; it never shows on the public practice schedule.
+//   plus dryland blocks. Dryland is its own slot for coverage; on the public schedule it is part of the practice time
+//   (cancelling only the dryland shows there as a time change). Dryland follows its pool practice: cancelled with it,
+//   moved with it, unless the Practice Schedule has a dryland change of its own (practiceOn in schedule.mjs).
 //   Practice times, cancellations and moves come from the Practice Schedule (base + approved changes), so this module
 //   never keeps a second copy of the schedule.
 // * Time off: a coach picks the practices they will miss (or arrive late to / leave early from), says how each one is
@@ -18,7 +20,7 @@
 // managers (owner or the "staff" role) see everyone and decide requests.
 import { json, fail, clean } from './util.mjs';
 import { isManager, linkedCoach } from './staff.mjs';
-import { loadConfig as loadSched, seasonFor, baseTime, addDays, dow, mondayOf, etToday, parseRange } from './schedule.mjs';
+import { loadConfig as loadSched, seasonFor, addDays, dow, mondayOf, etToday, parseRange, practiceOn } from './schedule.mjs';
 import { SCHED_GROUPS } from '../src/data/schedule-defaults.mjs';
 import { MSG_TYPES, msgCfg, parseMsgs, fill, postChat, isShortNotice, weekChanges, etNow, dueNow, WEBHOOK_OK } from './coachchat.mjs';
 import { saInfo, calendarRoute, calPut, calDelete, calPing, appsScriptCode, SCRIPT_URL_OK } from './google.mjs';
@@ -121,16 +123,11 @@ export function buildDays(sched, cfg, coaches, changes, lines, dates, assigns = 
     const wd = dow(d), grid = (cfg.grid || {})[season.id] || {}, alt = (cfg.alt || {})[season.id] || {};
     const todays = [];
     for (const g of SCHED_GROUPS) for (const s of SESSIONS) {
-      const base = baseTime(sched, d, g, s);
-      const mine = (changes || []).filter((x) => x.date === d && x.session === s && (x.group_name === g || x.group_name === 'All') && x.kind !== 'info');
+      const mine = (changes || []).filter((x) => x.date === d && x.session === s && (x.group_name === g || x.group_name === 'All') && x.kind !== 'info' && x.part !== 'dryland');
+      const p = practiceOn(sched, cfg.dryland, d, g, s, changes);
+      const base = p.base;
       if (base == null && !mine.some((x) => x.kind === 'add')) continue;
-      let text = base || 'Off', changed = false, cancelled = false, note = '';
-      for (const x of mine) {
-        changed = true; if (x.note) note = x.note;
-        if (x.kind === 'cancel') { cancelled = true; }
-        else if (x.kind === 'time') { text = x.value || text; cancelled = false; }
-        else if (x.kind === 'replace' || x.kind === 'add') { text = x.value || text; cancelled = false; }
-      }
+      const { changed, cancelled, note } = p, text = cancelled ? base || 'Off' : p.text;
       if (!changed && text === 'Off') continue;
       if (changed && !cancelled && text === 'Off') continue;
       const t = rangeOf(text, s) || (changed && !cancelled ? rangeOf(base || '', s) : null);
@@ -140,15 +137,23 @@ export function buildDays(sched, cfg, coaches, changes, lines, dates, assigns = 
       todays.push({ date: d, key: `${g}|${s}`, kind: 'pool', group: g, groups: [g], session: s, label: `${g} ${s}`, text: cancelled ? 'Cancelled' : text,
         start: t ? t.start : '', end: t ? t.end : '', changed, cancelled, note,
         rotation: rot ? live.map((id) => ({ id, name: firstName(byId[id].name) })) : null,
-        coaches: rot ? [] : live.map((id) => person(id, 'regular')), pending: [] });
+        coaches: rot ? [] : live.map((id) => person(id, 'regular')), pending: [], dry: p.dry });
     }
     for (const b of cfg.dryland || []) {
       if (b.season !== season.id || !b.days.includes(wd)) continue;
-      const pools = todays.filter((e) => e.kind === 'pool' && b.groups.includes(e.group) && e.session === 'PM');
-      const cancelled = b.groups.length > 0 && pools.length > 0 && pools.every((e) => e.cancelled);
+      // Each group's dryland follows its own practice; the block is cancelled when every group's dryland is.
+      const pools = todays.filter((e) => e.kind === 'pool' && b.groups.includes(e.group) && e.session === 'PM' && e.dry);
+      const cancelled = b.groups.length > 0 && pools.length > 0 && pools.every((e) => e.dry.cancelled);
+      const on = pools.filter((e) => !e.dry.cancelled);
+      const start = on.length ? on.map((e) => e.dry.start).sort()[0] : b.start;
+      const end = on.length ? on.map((e) => e.dry.end).sort().pop() : b.end;
+      const changed = pools.some((e) => e.dry.changed);
+      const off = pools.filter((e) => e.dry.cancelled);
+      const note = cancelled ? (pools.every((e) => e.cancelled) ? 'Practice cancelled' : 'Dryland cancelled')
+        : off.length ? `${on.map((e) => e.group).join(' & ')} only` : '';
       const ids = (b.coaches || {})[wd] || [];
-      todays.push({ date: d, key: 'dry:' + b.id, kind: 'dryland', group: '', groups: b.groups, session: 'PM', label: b.label, text: cancelled ? 'Cancelled' : span(b.start, b.end),
-        start: b.start, end: b.end, changed: false, cancelled, note: cancelled ? 'Practice cancelled' : '',
+      todays.push({ date: d, key: 'dry:' + b.id, kind: 'dryland', group: '', groups: b.groups, session: 'PM', label: b.label, text: cancelled ? 'Cancelled' : span(start, end),
+        start, end, changed, cancelled, note,
         coaches: ids.filter((id) => byId[id] && activeOn(byId[id], d)).map((id) => person(id, 'regular')), pending: [] });
     }
     for (const a of (assigns || []).filter((x) => x.date === d)) {
@@ -222,7 +227,7 @@ async function coachList(env) {
   return (await env.DB.prepare(`SELECT id, name, email, active, started_on, ended_on FROM coach_authors ORDER BY sort, name`).all()).results;
 }
 async function approvedChanges(env, from, to) {
-  return (await env.DB.prepare(`SELECT date, group_name, session, kind, value, note FROM sched_changes WHERE status = 'approved' AND date >= ? AND date <= ?`).bind(from, to).all()).results;
+  return (await env.DB.prepare(`SELECT date, group_name, session, part, kind, value, note FROM sched_changes WHERE status = 'approved' AND date >= ? AND date <= ?`).bind(from, to).all()).results;
 }
 async function assignsBetween(env, from, to) {
   return (await env.DB.prepare(`SELECT date, slot, coach_id, kind, note FROM co_assign WHERE date >= ? AND date <= ?`).bind(from, to).all()).results;
@@ -371,7 +376,7 @@ export async function runChatTick(env, fetchImpl = fetch, now = new Date()) {
     if (await chat(env, cfg, await composeMessage(env, cfg, 'hours', msgs.hours, { today: t.date }), fetchImpl)) { await mark('hours'); out.hours = true; }
   }
   if (msgs.changes.on) {
-    const rows = (await env.DB.prepare(`SELECT id, date, group_name, session, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND coach_chat_at IS NULL
+    const rows = (await env.DB.prepare(`SELECT id, date, group_name, session, part, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND coach_chat_at IS NULL
       AND date >= ? AND decided_at IS NOT NULL AND julianday(date) - julianday(date(decided_at, '-5 hours')) < ? ORDER BY date, group_name`).bind(t.date, msgs.changes.days).all()).results;
     if (rows.length) {
       const text = fill(msgs.changes.text, { changes: rows.map(changeLine).join('\n'), count: rows.length, link: `${SITE_ORIGIN}/admin/#coachsched` });
@@ -386,7 +391,7 @@ export async function runChatTick(env, fetchImpl = fetch, now = new Date()) {
 const SITE_ORIGIN = 'https://nsea-site.jp-a16.workers.dev';
 function changeLine(x) {
   const what = x.kind === 'cancel' ? 'cancelled' : x.kind === 'time' ? `moved to ${x.value}` : x.kind === 'add' ? `added: ${x.value}` : `now ${x.value}`;
-  return `• ${shortDay(x.date)} · ${x.group_name === 'All' ? 'All groups' : x.group_name} ${x.session}: ${what}${x.note ? ` (${x.note})` : ''}`;
+  return `• ${shortDay(x.date)} · ${x.group_name === 'All' ? 'All groups' : x.group_name} ${x.session}${x.part === 'dryland' ? ' dryland' : ''}: ${what}${x.note ? ` (${x.note})` : ''}`;
 }
 // The text of a message, from live data (also used for Preview / Send test in the console).
 export async function composeMessage(env, cfg, type, m, opt = {}) {
@@ -406,7 +411,7 @@ export async function composeMessage(env, cfg, type, m, opt = {}) {
     return fill(m.text, { when: shortDay(a.date), practice: a.practice, coaches: a.coaches || 'nobody', note: a.note ? ` (${a.note})` : '', link });
   }
   if (type === 'changes') {
-    const rows = opt.rows || (await env.DB.prepare(`SELECT date, group_name, session, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND date >= ? AND date <= ? ORDER BY date LIMIT 6`).bind(today, addDays(today, m.days)).all()).results;
+    const rows = opt.rows || (await env.DB.prepare(`SELECT date, group_name, session, part, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND date >= ? AND date <= ? ORDER BY date LIMIT 6`).bind(today, addDays(today, m.days)).all()).results;
     const list = rows.length ? rows : [{ date: addDays(today, 3), group_name: 'Surge', session: 'PM', kind: 'time', value: '5:15 - 6:45', note: 'example' }];
     return fill(m.text, { changes: list.map(changeLine).join('\n'), count: list.length, link });
   }
@@ -463,14 +468,18 @@ async function writeLines(env, id, lines, old = []) {
 async function scheduleSuggestions(env, r, cfg, by) {
   for (const l of r.lines) {
     if (!['time', 'cancel'].includes(l.cover_how) || l.sched_change_id || l.slot === 'day') continue;
-    let group, session;
-    if (l.slot.startsWith('dry:')) continue; // dryland isn't on the practice schedule
-    [group, session] = l.slot.split('|');
-    const ref = `coach-out:${l.id}`;
-    const res = await env.DB.prepare(`INSERT INTO sched_changes (source_ref, date, group_name, session, kind, value, note, reason, source, confidence, status, created_by)
-      VALUES (?, ?, ?, ?, ?, '', '', ?, 'coach', 'likely', 'suggested', ?) ON CONFLICT(source_ref) DO NOTHING`)
-      .bind(ref, l.date, group, session, l.cover_how === 'cancel' ? 'cancel' : 'time', `Coach out (time-off request #${r.id})${l.cover_note ? ': ' + l.cover_note : ''}`, by).run();
-    if (res.meta.changes) await env.DB.prepare(`UPDATE co_lines SET sched_change_id = ? WHERE id = ?`).bind(res.meta.last_row_id, l.id).run();
+    // A dryland line suggests a dryland change for each group in the block (the pool practices stay).
+    const dry = l.slot.startsWith('dry:') ? (cfg.dryland || []).find((b) => 'dry:' + b.id === l.slot) : null;
+    if (l.slot.startsWith('dry:') && !dry) continue;
+    const targets = dry ? dry.groups.map((g) => [g, 'PM', `coach-out:${l.id}:${g}`]) : [[...l.slot.split('|'), `coach-out:${l.id}`]];
+    let first = null;
+    for (const [group, session, ref] of targets) {
+      const res = await env.DB.prepare(`INSERT INTO sched_changes (source_ref, date, group_name, session, part, kind, value, note, reason, source, confidence, status, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, '', '', ?, 'coach', 'likely', 'suggested', ?) ON CONFLICT(source_ref) DO NOTHING`)
+        .bind(ref, l.date, group, session, dry ? 'dryland' : 'pool', l.cover_how === 'cancel' ? 'cancel' : 'time', `Coach out (time-off request #${r.id})${l.cover_note ? ': ' + l.cover_note : ''}`, by).run();
+      if (res.meta.changes && first == null) first = res.meta.last_row_id;
+    }
+    if (first != null) await env.DB.prepare(`UPDATE co_lines SET sched_change_id = ? WHERE id = ?`).bind(first, l.id).run();
   }
 }
 
