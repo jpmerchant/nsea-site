@@ -120,6 +120,8 @@ const pkg = {
   format: 'nsea-meetday/1', id: cfg.id, name: cfg.name, short: cfg.short, host: cfg.host, venue: cfg.venue,
   start: cfg.start, end: cfg.end, course: cfg.course || 'SCY', teamName: cfg.teamName || 'NSEA', teamMatch: cfg.teamMatch || 'nsea',
   general: cfg.general || [], sessions: pkgSessions,
+  // Finals heats for prelim/final events, from the meet information (e.g. STAR: A, B, C open; D for 13 & 14 only).
+  ...(cfg.finals ? { finals: cfg.finals } : {}),
   events, swimmers, entries, refs, builtAt: new Date().toISOString(), sources: [cfg.hy3, ...(cfg.sessionReport ? [cfg.sessionReport] : []), ...cfg.heatSheets],
 };
 const out = path.resolve(process.argv[3] || path.join(base, `${cfg.id}.meetday.json`));
