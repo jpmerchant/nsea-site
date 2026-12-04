@@ -2,7 +2,7 @@
 // for syncing between coaches and for fetching live results pages.
 import { fmt, readPdf, pdfLines, sameSwimmer, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns } from './lib/parse.mjs';
 import { DEFAULT_CUTS, cutOrder } from './lib/flags.mjs';
-import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
+import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, withSchedule, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
 import { guessSession, heatSheetRows, photoHeatRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
 import { dqGroups, DQ_BY_CODE, dqCall, dqCallLabel } from './lib/dqcodes.mjs';
@@ -32,7 +32,7 @@ const dqShort = (q) => (q && q.calls && q.calls.length ? q.calls.map((c) => c.co
 const delta = (d, lbl, cls = '') => (d == null ? '' : `<small class="${d < 0 ? 'drop' : 'add'} ${cls}">${d < 0 ? '−' : '+'}${fmt(Math.abs(d))}${lbl ? ' ' + lbl : ''}</small>`);
 const sgn = (d) => (d == null ? '' : (d < 0 ? '−' : '+') + fmt(Math.abs(d)));
 
-const S = { pool: '', coach: '', meets: [], meetId: null, pkg: null, ops: [], model: null, settings: { cuts: DEFAULT_CUTS }, me: null, online: navigator.onLine, syncing: false, lastSync: null, outbox: 0, authed: true, filter: 'all', q: '', poll: null };
+const S = { pool: '', coach: '', meets: [], meetId: null, pkg: null, ops: [], model: null, settings: { cuts: DEFAULT_CUTS }, me: null, online: navigator.onLine, syncing: false, lastSync: null, outbox: 0, authed: true, filter: 'all', q: '', poll: null, coachInfo: null };
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -59,6 +59,7 @@ async function loadMeet(id) {
   S.meetId = id;
   S.pkg = await store.getPkg(id);
   S.ops = S.pkg ? await store.opsFor(id) : [];
+  S.coachInfo = (await store.get('coaches:' + id)) || null;
   await store.set('current', id);
   recompute();
 }
@@ -66,7 +67,20 @@ const SS = () => (S.model && S.model.sessions) || (S.pkg ? S.pkg.sessions : []);
 // The package as the ingest helpers should see it: with sessions as changed by ops (times, timeline).
 const PK = () => ({ ...S.pkg, sessions: SS(), events: (S.model && S.model.events) || S.pkg.events });
 const BB = () => blocksOf(SS());
-function recompute() { S.model = S.pkg ? derive(S.pkg, S.ops, S.settings) : null; }
+function recompute() {
+  S.model = S.pkg ? derive(S.pkg, S.ops, S.settings) : null;
+  // Coaches JP assigned in the admin console's Meet Coaching show up as this meet's session coaches.
+  if (S.model && S.coachInfo && S.coachInfo.sessions) S.model.assigns = withSchedule(S.model.assigns, S.model.assignOff, blocksOf(S.model.sessions), S.coachInfo.sessions);
+}
+// The coach list (Staff records) and this meet's Meet Coaching assignments, kept on the phone for offline use.
+async function loadCoaches() {
+  if (!S.meetId) return false;
+  try {
+    const c = await api('GET', '/meetday/coaches?meet=' + encodeURIComponent(S.meetId));
+    if (JSON.stringify(c) === JSON.stringify(S.coachInfo)) return false;
+    S.coachInfo = c; await store.set('coaches:' + S.meetId, c); return true;
+  } catch { return false; }
+}
 async function addOp(type, data) {
   const op = { id: rid(), meet: S.meetId, at: new Date().toISOString(), by: (S.me && S.me.name) || 'me', type, data, local: true };
   await store.putOps([op]); await store.queue(op);
@@ -114,13 +128,14 @@ async function sync(force) {
       }
       await store.set('since:' + m.id, since);
     }
-    let changed = !hadPkg && !!S.pkg;
+    const coachChanged = await loadCoaches();
+    let changed = (!hadPkg && !!S.pkg) || coachChanged;
     if (S.meetId) { const ops = await store.opsFor(S.meetId); if (ops.length !== S.ops.length || pkgChanged) { S.ops = ops; changed = true; } recompute(); }
     S.failed = false; S.err = null;
     S.lastSync = new Date(); await store.set('lastSync', S.lastSync.toISOString());
     S.outbox = (await store.outbox()).length;
     // Don't redraw under someone mid-task (uploads/reviews on Tools, an open swim sheet, typing in search)
-    if ((changed && !hadPkg) || (changed && route().v !== 'tools' && $('#sheet').hidden && !['q', 'gnote', 'tag-new', 'as-coach'].includes(document.activeElement?.id) && !document.querySelector('#o-ttphoto table'))) render();
+    if ((changed && !hadPkg) || (changed && route().v !== 'tools' && $('#sheet').hidden && !['q', 'gnote', 'tag-new', 'as-coach', 'as-other'].includes(document.activeElement?.id) && !document.querySelector('#o-ttphoto table'))) render();
   } catch (e) {
     if (e.auth) S.authed = false;
     else if (!navigator.onLine) S.online = false;
@@ -526,7 +541,11 @@ function renderSetup(n) {
   const nAbs = sw.filter((w) => absent(w.id)).length;
   const asg = M.assigns.filter((a) => a.block === B.n);
   const arr = owuArrivals(B, M.rows);
-  const known = [...new Set([S.me && S.me.name, ...S.ops.map((o) => o.by), ...M.assigns.map((a) => a.coach)].filter((x) => x && x !== 'Meet Mobile' && x !== 'me'))].sort();
+  const CI = S.coachInfo || {};
+  const staff = CI.coaches || [];
+  const known = [...new Set([...staff, ...[S.me && S.me.name, ...S.ops.map((o) => o.by), ...M.assigns.map((a) => a.coach)].filter((x) => x && x !== 'Meet Mobile' && x !== 'me' && !staff.includes(x)).sort()])];
+  const pickDefault = (S.me && S.me.name && known.includes(S.me.name) && !asg.some((a) => a.coach === S.me.name)) ? S.me.name : (known.find((k) => !asg.some((a) => a.coach === k)) || '');
+  const schedNote = CI.meet ? `<p class="small muted">Coaches JP assigned to this session in Meet Coaching (<b>${esc(CI.meet.name)}</b>${CI.meet.status && CI.meet.status !== 'none' ? ' · ' + esc(CI.meet.status) : ''}) show here automatically. Removing one here only changes Meet Day, not the coaching schedule.</p>` : (staff.length ? '' : '<p class="small muted">Coach list loads from Staff records the next time this phone syncs.</p>');
   const names = cutOrder(S.pkg.refs.cutNames || []).filter((c) => !MOTIVATIONAL.includes(c));
   const hasMot = MOTIVATIONAL.some((c) => (S.pkg.refs.cutNames || []).includes(c));
   const poolOfSw = (id) => B.multi ? [...new Set(rows.filter((r) => r.swimmerId === id).map((r) => poolName(B.sessions.find((x) => x.n === r.session))))].join(', ') : '';
@@ -550,9 +569,11 @@ function renderSetup(n) {
   ${B.note ? `<div class="banner warn">${esc(B.note)}</div>` : ''}
 
   <div class="card"><h3>Coaches</h3><p class="small muted">Who is mainly watching which ${B.multi ? 'pool and ' : ''}swimmers. On the Events page each coach can switch to their own view.</p>
-    ${asg.length ? `<ul class="sumlist">${asg.map((a) => `<li><b>${esc(a.coach)}</b> · ${B.multi ? (a.pools.length && a.pools.length < B.sessions.length ? a.pools.map((p) => esc(poolName(B.sessions.find((x) => x.n === p) || {}))).join(', ') : 'both pools') + ' · ' : ''}${esc(GROUPS[a.group] || a.group)} <a href="#" data-act="assign-del" data-c="${esc(a.coach)}" data-b="${B.n}" class="small">remove</a></li>`).join('')}</ul>` : '<p class="small muted">No one assigned yet.</p>'}
+    ${asg.length ? `<ul class="sumlist">${asg.map((a) => `<li><b>${esc(a.coach)}</b> · ${B.multi ? (a.pools.length && a.pools.length < B.sessions.length ? a.pools.map((p) => esc(poolName(B.sessions.find((x) => x.n === p) || {}))).join(', ') : 'both pools') + ' · ' : ''}${esc(GROUPS[a.group] || a.group)}${a.from === 'schedule' ? ' <span class="muted small">· Meet Coaching</span>' : ''} <a href="#" data-act="assign-del" data-c="${esc(a.coach)}" data-b="${B.n}" class="small">remove</a></li>`).join('')}</ul>` : '<p class="small muted">No one assigned yet.</p>'}
+    ${schedNote}
     <label class="f" for="as-coach">Coach</label>
-    <input id="as-coach" type="text" list="as-known" placeholder="Name" value="${esc((S.me && S.me.name && !asg.some((a) => a.coach === S.me.name)) ? S.me.name : '')}"><datalist id="as-known">${known.map((k) => `<option value="${esc(k)}">`).join('')}</datalist>
+    <select id="as-coach">${known.map((k) => `<option value="${esc(k)}"${k === pickDefault ? ' selected' : ''}>${esc(k)}${asg.some((a) => a.coach === k) ? ' (assigned)' : ''}</option>`).join('')}<option value="__other"${known.length ? '' : ' selected'}>Someone else…</option></select>
+    <input id="as-other" type="text" placeholder="Name" ${known.length ? 'hidden' : ''} style="margin-top:6px">
     ${B.multi ? `<label class="f">Pool</label><div class="tags">${B.sessions.map((x) => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="as-pool" value="${x.n}" style="width:auto;margin:0"> ${esc(poolName(x))}</label>`).join('')}</div>` : ''}
     <label class="f" for="as-group">Swimmers</label><select id="as-group">${Object.entries(GROUPS).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select>
     <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="assign-save" data-b="${B.n}">Assign</button></div></div>
@@ -568,6 +589,8 @@ function renderSetup(n) {
       return `<tr class="${off ? 'ci-out' : 'ci-in'}"><td><span class="ci ${off ? 'out' : 'in'}" aria-label="${off ? 'Absent' : 'Checked in'}">${off ? '✕' : '✓'}</span><b>${esc(w.name)}</b> <span class="muted small">${w.age ?? ''}${B.multi ? ' · ' + esc(poolOfSw(w.id)) : ''} · ${c} swim${c === 1 ? '' : 's'}${off ? ' · <span class="ci-word">absent</span>' : B.owu ? (arr.get(w.id) ? ` · arrive <b>${esc(hm(arr.get(w.id).time))}</b>` : ' · <span class="owu-miss">no arrival time</span>') : ''}</span></td><td class="num"><button class="btn sm ${off ? '' : 'ghost'}" data-act="checkin" data-id="${w.id}" data-b="${B.n}" data-on="${off ? 0 : 1}">${off ? 'Undo' : 'Mark absent'}</button></td></tr>`; }).join('') || '<tr><td class="muted small">No swimmers in this session yet (entries come from the heat sheet).</td></tr>'}</tbody></table>
     ${M.meetOut.size ? `<p class="small muted">Out for the whole meet: ${[...M.meetOut.keys()].map((id) => M.swimmers.get(id)).filter(Boolean).map((w) => esc(w.name)).join(', ')}</p>` : ''}</div>
   <div class="btns"><a class="btn solid" href="#/day/${B.day}/${B.n}">Go to events →</a></div>`;
+  const ac = $('#as-coach');
+  if (ac) ac.onchange = () => { const o = $('#as-other'); o.hidden = ac.value !== '__other'; if (!o.hidden) o.focus(); };
 }
 
 function legsEditor(r) {
@@ -1352,7 +1375,7 @@ document.addEventListener('click', async (ev) => {
       await addOp('sscratch', { sessions: B.sessions.map((x) => x.n), swimmer: +t.dataset.id, on }); return;
     }
     if (a === 'assign-save') {
-      const coach = $('#as-coach').value.trim(); if (!coach) { toast('Type the coach’s name'); return; }
+      const sel = $('#as-coach').value, coach = (sel === '__other' ? $('#as-other').value : sel).trim(); if (!coach) { toast('Pick or type the coach’s name'); return; }
       const pools = [...document.querySelectorAll('.as-pool:checked')].map((x) => +x.value);
       await addOp('assign', { block: +t.dataset.b, coach, pools, group: $('#as-group').value }); toast(`${coach} assigned`); return;
     }

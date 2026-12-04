@@ -57,6 +57,33 @@ export function exportCoaching(d) {
   };
 }
 
+// Meet Day reads the coach list and this meet's assignments straight from Meet Coaching (no export / upload).
+// The Meet Day meet is matched to a Meet Coaching meet by events-calendar id, else by overlapping dates.
+// Names are the coach's admin sign-in name when they have one, so they match the names Meet Day already shows.
+export async function meetdayCoaches(env, meetdayId) {
+  const named = (await env.DB.prepare(`SELECT c.id, c.active, COALESCE(NULLIF(a.name, ''), c.name) AS name FROM coach_authors c
+      LEFT JOIN admin_users a ON lower(a.email) = lower(c.email) ORDER BY c.sort, c.name`).all()).results;
+  const nameOf = Object.fromEntries(named.map((c) => [c.id, c.name]));
+  const coaches = [...new Set(named.filter((c) => c.active).map((c) => c.name))];
+  const md = meetdayId ? await env.DB.prepare(`SELECT id, pkg, start_date, end_date FROM meetday_meet WHERE id = ?`).bind(meetdayId).first() : null;
+  let mc = null;
+  if (md) {
+    let ev = '';
+    try { ev = String(JSON.parse(md.pkg).eventId || ''); } catch { /* no event id */ }
+    mc = await env.DB.prepare(`SELECT * FROM mc_meets WHERE event_id <> '' AND event_id IN (?, ?) ORDER BY start_on DESC LIMIT 1`).bind(md.id, ev || md.id).first();
+    if (!mc && md.start_date) mc = await env.DB.prepare(`SELECT * FROM mc_meets WHERE start_on <= ? AND end_on >= ? ORDER BY start_on DESC LIMIT 1`)
+      .bind(md.end_date || md.start_date, md.start_date).first();
+  }
+  if (!mc) return { coaches, meet: null, sessions: [] };
+  const d = await loadMeet(env, mc.id);
+  return {
+    coaches,
+    meet: { id: mc.id, name: mc.name, status: mc.status },
+    sessions: d.sessions.map((s) => ({ id: s.id, day: s.day, label: s.label, sort: s.sort,
+      coaches: d.coaches.filter((c) => d.assign.some((a) => a.session_id === s.id && a.coach_id === c.id)).map((c) => nameOf[c.id] || c.name) })),
+  };
+}
+
 export async function handleCoachingAdmin(env, me, method, path, body, audit) {
   const manager = isManager(me);
   const mine = await linkedCoach(env, me);
