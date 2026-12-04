@@ -11,7 +11,7 @@
 //    the coaches' session picks apply and no targets show.
 //  * Never: coach notes and tags, stars, coach DQ calls (only the official DQ reason), coaches' "close to a cut" flags,
 //    check-in / absence details, admin tools.
-import { blocksOf, blockFlow, poolName } from '../public/admin/meet/lib/model.mjs';
+import { blocksOf, blockFlow, poolName, owuArrivals, owuGroupLabel } from '../public/admin/meet/lib/model.mjs';
 import { sameSwimmer } from '../public/admin/meet/lib/parse.mjs';
 import { flagsFor, ev as evKey, recordGroup, top10Group, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { familyInfo } from '../public/admin/meet/lib/familyinfo.mjs';
@@ -98,7 +98,14 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
     if (!d) days.push(d = { day: B.day, blocks: [] });
     d.blocks.push({
       n: B.n, name: B.name, label: B.label || '', start: B.start || null, finish: B.finish || null,
-      warmup: B.warmup ? { group: B.warmup.group || '', time: B.warmup.time || '', pool: B.warmup.pool || '', lanes: B.warmup.lanes || '' } : null,
+      warmup: B.owu ? null : B.warmup ? { group: B.warmup.group || '', time: B.warmup.time || '', pool: B.warmup.pool || '', lanes: B.warmup.lanes || '' } : null,
+      // Open warm-up: pool opening, the arrival times by event, the extra warm-up pool, and when each of this family's
+      // swimmers should arrive (their earliest event's time; null when their events have no time set).
+      owu: B.owu ? {
+        opens: B.owu.opens || null, groups: B.owu.groups.map((g) => ({ label: owuGroupLabel(g), time: g.time })),
+        extra: B.owu.extra || null, note: B.owu.note || '',
+        arrive: (() => { const arr = owuArrivals(B, model.rows); return [...mine].filter((id) => arr.has(id)).map((id) => ({ swimmer: id, name: swimmerName(id), time: arr.get(id) ? arr.get(id).time : null, label: arr.get(id) ? arr.get(id).label : '' })); })(),
+      } : null,
       pools: B.sessions.map((s) => ({ n: s.n, pool: B.multi ? poolName(s) : '', start: s.start || null, finish: s.finish || null, official: !!(model.official.get(s.n) || {}).on })),
     });
   }

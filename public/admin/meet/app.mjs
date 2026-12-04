@@ -2,7 +2,7 @@
 // for syncing between coaches and for fetching live results pages.
 import { fmt, readPdf, pdfLines, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns } from './lib/parse.mjs';
 import { DEFAULT_CUTS, cutOrder } from './lib/flags.mjs';
-import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup } from './lib/model.mjs';
+import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
 import { guessSession, heatSheetRows, photoHeatRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
 import { dqGroups, DQ_BY_CODE, dqCall, dqCallLabel } from './lib/dqcodes.mjs';
@@ -237,7 +237,7 @@ function renderMeet() {
         const off = B.sessions.every((x) => M.official.get(x.n)?.on);
         return `<div class="sess"><div class="when">${esc(B.start)}</div><div class="what">
           <b>${esc(B.name)}</b><div class="small muted">${esc(B.label)}</div>
-          ${!B.nsea ? '' : `<div class="small">${B.warmup ? `Warm-up <b>${esc(B.warmup.time)}</b> · ${esc(B.warmup.pool)} ${esc(B.warmup.lanes)}` : ''}</div>
+          ${!B.nsea ? '' : `<div class="small">${B.owu ? `Open warm-up${B.owu.opens ? ` · pool opens <b>${esc(hm(B.owu.opens))}</b>` : ''}${B.owu.groups.length ? ` · ${B.owu.groups.length} arrival time${B.owu.groups.length > 1 ? 's' : ''}` : ''}` : B.warmup ? `Warm-up <b>${esc(B.warmup.time)}</b> · ${esc(B.warmup.pool)} ${esc(B.warmup.lanes)}` : ''}</div>
           ${B.multi ? `<div class="small">${B.sessions.map((x) => `${esc(poolName(x))} ${esc(hm(x.start))}–${esc(hm(x.finish || ''))} (${rows.filter((r) => r.session === x.n).length})`).join(' · ')}</div>` : ''}
           <div class="small">${rows.length ? `${sw} swimmers · ${rows.length} swims` : esc(B.note || 'Entries come from the heat sheet.')} ${off ? '<span class="pill ok">official</span>' : ''}</div>
           <div>${pills(flagCounts(rows))}</div>
@@ -290,7 +290,7 @@ function renderDay(day, sessN) {
   ${sessNav(B, 'live')}
   <p class="kicker">${esc(dayName(day))} · ${B.lead.tt ? 'Time trials (added in the app)' : `Session ${esc(B.multi ? B.lead.block : (B.lead.code || B.n))}`}${B.multi ? ` · ${B.sessions.length} pools` : ''}</p>
   <h1>${esc(B.name)}</h1>
-  <p class="small muted times">${B.multi ? B.sessions.map((x) => `<b>${esc(poolName(x))}</b> ${esc(hm(x.start))}–${esc(hm(x.finish || ''))}`).join(' · ') : `Starts <b>${esc(hm(B.start))}</b>${B.finish ? ` · est. finish ${esc(hm(B.finish))}` : ''}`}${w ? ` · <a href="#/setup/${B.n}">warm-up &amp; setup</a>` : ''}</p>
+  <p class="small muted times">${B.multi ? B.sessions.map((x) => `<b>${esc(poolName(x))}</b> ${esc(hm(x.start))}–${esc(hm(x.finish || ''))}`).join(' · ') : `Starts <b>${esc(hm(B.start))}</b>${B.finish ? ` · est. finish ${esc(hm(B.finish))}` : ''}`}${w || B.owu ? ` · <a href="#/setup/${B.n}">${B.owu ? 'open warm-up' : 'warm-up'} &amp; setup</a>` : ''}</p>
   ${B.note ? `<div class="banner warn">${esc(B.note)}</div>` : ''}
   ${out.length ? `<p class="small muted">Absent this session: ${[...new Set(out.map((r) => r.swimmer.name))].map(esc).join(', ')} · <a href="#/setup/${B.n}">check-in</a></p>` : ''}
   ${B.lead.tt ? `<div class="card ttcard"><h3>Time trials</h3><p class="small muted">Add our swims as they're posted. Officials' handwritten changes (combined heats, moved lanes, merged events) can't be read from a photo, so check every row before applying.</p>
@@ -458,6 +458,61 @@ function openDq(id) {
   };
 }
 
+// ---------- open warm-up: pool opens, arrival times by event, extra warm-up pool ----------
+function owuCard(B, arr, sw, pools) {
+  const w = B.owu, ids = sw.map((x) => x.id).filter((id) => arr.has(id));
+  const count = (g) => ids.filter((id) => arr.get(id) && arr.get(id).time === g.time).length;
+  const miss = sw.filter((x) => arr.has(x.id) && !arr.get(x.id));
+  return `<div class="warm"><p class="kicker">Open warm-up</p><div class="big">${w.opens ? `Pool opens ${esc(hm(w.opens))}` : 'Open warm-up'}</div>
+    ${w.groups.length ? `<ul class="sumlist owu-list">${w.groups.map((g) => `<li><b>${esc(owuGroupLabel(g))}</b> arrive by <b>${esc(hm(g.time))}</b> <span class="small muted">· ${count(g)} of ours</span></li>`).join('')}</ul>` : ''}
+    ${w.extra ? `<div class="small"><b>Extra warm-up pool${w.extra.name ? ': ' + esc(w.extra.name) : ''}</b>${w.extra.info ? ' · ' + esc(w.extra.info) : ''}</div>` : ''}
+    ${w.note ? `<div class="small">${esc(w.note)}</div>` : ''}
+    ${miss.length ? `<div class="small owu-miss">No arrival time yet: ${miss.map((x) => esc(x.name)).join(', ')}</div>` : ''}
+    ${pools}
+    <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="owu-edit" data-b="${B.n}">Edit open warm-up</button></div>
+    <p class="small muted" style="margin:4px 0 0">Each swimmer's arrival time (below and in the family app) comes from their earliest event here.${w.by ? ` Last set by ${esc(w.by)}.` : ''}</p></div>`;
+}
+let OWU = null; // the open warm-up being edited: { block, opens, groups: [{ keys, time }], extra: { name, info }, note }
+function owuOpen(n) {
+  const B = blockOf(SS(), n); if (!B) return;
+  const w = B.owu;
+  OWU = w ? { block: B.n, opens: hm(w.opens), groups: w.groups.map((g) => ({ keys: [...g.keys], time: hm(g.time) })), extra: { name: (w.extra && w.extra.name) || '', info: (w.extra && w.extra.info) || '' }, note: w.note || '', had: true }
+    : { block: B.n, opens: '', groups: [{ keys: [], time: '' }], extra: { name: '', info: '' }, note: '', had: false };
+  owuSheet();
+}
+function owuRead() {
+  if (!OWU || !$('#owu-opens')) return;
+  OWU.opens = $('#owu-opens').value.trim();
+  OWU.groups.forEach((g, i) => { const el = $(`#owu-t${i}`); if (el) g.time = el.value.trim(); });
+  OWU.extra = { name: $('#owu-xname').value.trim(), info: $('#owu-xinfo').value.trim() };
+  OWU.note = $('#owu-note').value.trim();
+}
+function owuSheet() {
+  const B = blockOf(SS(), OWU.block); if (!B) return;
+  const keys = blockOwuKeys(B, S.model.events);
+  for (const g of OWU.groups) for (const k of g.keys) if (!keys.includes(k)) keys.push(k);
+  const used = new Map(); OWU.groups.forEach((g, i) => g.keys.forEach((k) => used.set(k, i)));
+  const left = keys.filter((k) => !used.has(k));
+  sheet(`<p class="kicker">${esc(B.name)}</p><h2 style="margin-bottom:2px">Open warm-up</h2>
+    <p class="small muted" style="margin-top:0">For sessions where warm-up is open rather than in set lanes and times. Tap the events for each arrival time; each swimmer is told to arrive by the time of their earliest event.</p>
+    <label class="f" for="owu-opens">Pool opens</label><input type="text" id="owu-opens" value="${esc(OWU.opens)}" placeholder="8:00 AM">
+    ${OWU.groups.map((g, i) => `<div class="owu-row"><label class="f" for="owu-t${i}">Arrive by</label>
+      <div style="display:flex;gap:6px;align-items:center"><input type="text" id="owu-t${i}" value="${esc(g.time)}" placeholder="8:30 AM" style="flex:1">${OWU.groups.length > 1 ? `<button class="btn sm ghost" data-act="owu-delrow" data-i="${i}">Remove</button>` : ''}</div>
+      <div class="tags" style="margin-top:6px">${keys.map((k) => { const at = used.get(k); return `<button class="chip ${at != null && at !== i ? 'owu-taken' : ''}" data-act="owu-key" data-i="${i}" data-k="${esc(k)}" aria-pressed="${at === i}">${esc(owuLabel(k))}</button>`; }).join('') || '<span class="small muted">No events in this session yet.</span>'}</div></div>`).join('')}
+    <div class="btns" style="margin-top:6px"><button class="btn sm" data-act="owu-addrow">Add another arrival time</button></div>
+    ${left.length ? `<p class="small owu-miss">No arrival time yet: ${left.map((k) => esc(owuLabel(k))).join(', ')}</p>` : ''}
+    <label class="f" for="owu-xname">Extra warm-up pool (optional)</label><input type="text" id="owu-xname" value="${esc(OWU.extra.name)}" placeholder="Dive well / instructional pool">
+    <input type="text" id="owu-xinfo" value="${esc(OWU.extra.info)}" placeholder="Hours and rules, e.g. open 8:00 AM to end of session, no diving" style="margin-top:6px">
+    <label class="f" for="owu-note">Note (optional)</label><textarea id="owu-note" rows="2" placeholder="Check in with your coach on deck before getting in.">${esc(OWU.note)}</textarea>
+    <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="owu-save">Save</button>${OWU.had ? '<button class="btn ghost" data-act="owu-off">Back to set warm-up</button>' : ''}<button class="btn ghost" data-act="close">Close</button></div>`);
+}
+function owuTime(t, B) {
+  if (!t) return '';
+  const ref = (String(B.start || '').match(/[AP]M/i) || ['AM'])[0];
+  const n = clockMin(/[AP]M/i.test(t) ? t : `${t} ${ref}`);
+  return n == null ? null : minClock(n);
+}
+
 // ---------- session setup: who's here, which coach is where, which cuts to watch ----------
 function renderSetup(n) {
   const B = blockOf(SS(), n);
@@ -468,6 +523,7 @@ function renderSetup(n) {
   const absent = (id) => ns.some((x) => M.sessOut.has(`${x}|${id}`));
   const nAbs = sw.filter((w) => absent(w.id)).length;
   const asg = M.assigns.filter((a) => a.block === B.n);
+  const arr = owuArrivals(B, M.rows);
   const known = [...new Set([S.me && S.me.name, ...S.ops.map((o) => o.by), ...M.assigns.map((a) => a.coach)].filter((x) => x && x !== 'Meet Mobile' && x !== 'me'))].sort();
   const names = cutOrder(S.pkg.refs.cutNames || []).filter((c) => !MOTIVATIONAL.includes(c));
   const hasMot = MOTIVATIONAL.some((c) => (S.pkg.refs.cutNames || []).includes(c));
@@ -484,9 +540,11 @@ function renderSetup(n) {
   <p class="kicker">${esc(dayName(B.day))} · Session ${esc(B.multi ? B.lead.block : (B.lead.code || B.n))}${B.multi ? ` · ${B.sessions.length} pools` : ''}</p>
   <h1>${esc(B.name)}: setup</h1>
   ${(() => { const w = B.warmup, pools = B.sessions.map((x) => `<div class="small">${B.multi ? `<b>${esc(poolName(x))}</b>: starts` : 'Meet starts'} <b>${esc(hm(x.start))}</b> · est. finish ${esc(hm(x.finish || ''))} · ${M.rows.filter((r) => r.session === x.n && !r.scratched).length} of our swims</div>`).join('');
+    if (B.owu) return owuCard(B, arr, sw, pools);
+    const set = `<p class="small" style="margin:8px 0 0"><a href="#" data-act="owu-edit" data-b="${B.n}">Open warm-up? Set the pool opening and arrival times</a></p>`;
     return w ? `<div class="warm"><p class="kicker">Our warm-up · ${esc(w.group || '')}</p><div class="big">${esc(w.time)}</div>
-      <div><b>${esc(w.pool || '')}</b>${w.lanes ? ` · lanes ${esc(w.lanes)}` : ''}</div>${w.sprints ? `<div class="small">${esc(w.sprints)}</div>` : ''}${pools}</div>`
-      : `<div class="card tight">${pools}</div>`; })()}
+      <div><b>${esc(w.pool || '')}</b>${w.lanes ? ` · lanes ${esc(w.lanes)}` : ''}</div>${w.sprints ? `<div class="small">${esc(w.sprints)}</div>` : ''}${pools}${set}</div>`
+      : `<div class="card tight">${pools}${set}</div>`; })()}
   ${B.note ? `<div class="banner warn">${esc(B.note)}</div>` : ''}
 
   <div class="card"><h3>Coaches</h3><p class="small muted">Who is mainly watching which ${B.multi ? 'pool and ' : ''}swimmers. On the Events page each coach can switch to their own view.</p>
@@ -505,7 +563,7 @@ function renderSetup(n) {
     <div class="cicount"><span class="ci-tally in">✓ ${sw.length - nAbs} checked in</span>${nAbs ? `<span class="ci-tally out">✕ ${nAbs} absent</span>` : ''}</div>
     <p class="small muted">Everyone starts <b>checked in</b>. Tap <b>Mark absent</b> for anyone who won't be at this session: their swims here are scratched and left out of the wrap-up. Their other sessions aren't touched.</p>
     <table class="t"><tbody>${sw.map((w) => { const off = absent(w.id), c = rows.filter((r) => r.swimmerId === w.id).length;
-      return `<tr class="${off ? 'ci-out' : 'ci-in'}"><td><span class="ci ${off ? 'out' : 'in'}" aria-label="${off ? 'Absent' : 'Checked in'}">${off ? '✕' : '✓'}</span><b>${esc(w.name)}</b> <span class="muted small">${w.age ?? ''}${B.multi ? ' · ' + esc(poolOfSw(w.id)) : ''} · ${c} swim${c === 1 ? '' : 's'}${off ? ' · <span class="ci-word">absent</span>' : ''}</span></td><td class="num"><button class="btn sm ${off ? '' : 'ghost'}" data-act="checkin" data-id="${w.id}" data-b="${B.n}" data-on="${off ? 0 : 1}">${off ? 'Undo' : 'Mark absent'}</button></td></tr>`; }).join('') || '<tr><td class="muted small">No swimmers in this session yet (entries come from the heat sheet).</td></tr>'}</tbody></table>
+      return `<tr class="${off ? 'ci-out' : 'ci-in'}"><td><span class="ci ${off ? 'out' : 'in'}" aria-label="${off ? 'Absent' : 'Checked in'}">${off ? '✕' : '✓'}</span><b>${esc(w.name)}</b> <span class="muted small">${w.age ?? ''}${B.multi ? ' · ' + esc(poolOfSw(w.id)) : ''} · ${c} swim${c === 1 ? '' : 's'}${off ? ' · <span class="ci-word">absent</span>' : B.owu ? (arr.get(w.id) ? ` · arrive <b>${esc(hm(arr.get(w.id).time))}</b>` : ' · <span class="owu-miss">no arrival time</span>') : ''}</span></td><td class="num"><button class="btn sm ${off ? '' : 'ghost'}" data-act="checkin" data-id="${w.id}" data-b="${B.n}" data-on="${off ? 0 : 1}">${off ? 'Undo' : 'Mark absent'}</button></td></tr>`; }).join('') || '<tr><td class="muted small">No swimmers in this session yet (entries come from the heat sheet).</td></tr>'}</tbody></table>
     ${M.meetOut.size ? `<p class="small muted">Out for the whole meet: ${[...M.meetOut.keys()].map((id) => M.swimmers.get(id)).filter(Boolean).map((w) => esc(w.name)).join(', ')}</p>` : ''}</div>
   <div class="btns"><a class="btn solid" href="#/day/${B.day}/${B.n}">Go to events →</a></div>`;
 }
@@ -1184,6 +1242,28 @@ document.addEventListener('click', async (ev) => {
       const coach = $('#as-coach').value.trim(); if (!coach) { toast('Type the coach’s name'); return; }
       const pools = [...document.querySelectorAll('.as-pool:checked')].map((x) => +x.value);
       await addOp('assign', { block: +t.dataset.b, coach, pools, group: $('#as-group').value }); toast(`${coach} assigned`); return;
+    }
+    if (a === 'owu-edit') { ev.preventDefault(); owuOpen(+t.dataset.b); return; }
+    if (a === 'owu-key') { owuRead(); const i = +t.dataset.i, k = t.dataset.k; const g = OWU.groups[i]; const had = g.keys.includes(k);
+      OWU.groups.forEach((x) => { x.keys = x.keys.filter((y) => y !== k); }); if (!had) g.keys.push(k); owuSheet(); return; }
+    if (a === 'owu-addrow') { owuRead(); OWU.groups.push({ keys: [], time: '' }); owuSheet(); return; }
+    if (a === 'owu-delrow') { owuRead(); OWU.groups.splice(+t.dataset.i, 1); owuSheet(); return; }
+    if (a === 'owu-off') { await addOp('owu', { block: OWU.block, on: false }); closeSheet(); toast('Open warm-up removed'); return; }
+    if (a === 'owu-save') {
+      owuRead(); const B = blockOf(SS(), OWU.block);
+      const opens = owuTime(OWU.opens, B);
+      if (opens === null) { toast('Type the pool opening like 8:00 AM'); return; }
+      const groups = [];
+      for (const g of OWU.groups) {
+        if (!g.time && !g.keys.length) continue;
+        const time = owuTime(g.time, B);
+        if (!time) { toast('Each arrival needs a time like 8:30 AM'); return; }
+        if (!g.keys.length) { toast(`Pick the events that arrive by ${hm(time)}`); return; }
+        groups.push({ keys: g.keys, time });
+      }
+      if (!opens && !groups.length) { toast('Add the pool opening or an arrival time'); return; }
+      await addOp('owu', { block: OWU.block, on: true, opens, groups, extra: OWU.extra, note: OWU.note });
+      closeSheet(); toast('Open warm-up saved'); return;
     }
     if (a === 'assign-del') { ev.preventDefault(); await addOp('assign', { block: +t.dataset.b, coach: t.dataset.c, on: false }); return; }
     if (a === 'copy-meet') { await navigator.clipboard.writeText(meetText()); toast('Copied'); return; }

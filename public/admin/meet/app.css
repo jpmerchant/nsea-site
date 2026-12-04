@@ -201,3 +201,7 @@ details.dqg summary{cursor:pointer;margin:6px 0 4px}
 .chip.dqc{text-align:left;white-space:normal;max-width:100%}
 .chip.dqc b{margin-right:4px}
 .chip.dqc[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#fff}
+.owu-list{margin:6px 0}
+.owu-miss{color:#a4431b}
+.owu-row{border-top:1px solid var(--line, #e3e7ea);margin-top:10px;padding-top:4px}
+.chip.owu-taken{opacity:.45}

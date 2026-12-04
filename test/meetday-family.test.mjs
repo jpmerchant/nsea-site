@@ -208,3 +208,16 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   await admin('POST', '/meetday/family-link/revoke', { id });
   assert.equal((await fam('GET', '/me')).status, 401);
 });
+
+test('family view: open warm-up shows the pool opening, the arrival times and their own swimmer\'s arrival', () => {
+  const P = pkg();
+  const ops = [op('owu', { block: 2, on: true, opens: '8:00 AM', groups: [{ keys: ['100|Back'], time: '8:30 AM' }], extra: { name: 'Dive well', info: 'open all session' }, note: '' })];
+  const M = derive(P, ops);
+  const V = familyView(P, M, new Set([1]), ops);
+  const b = V.days[0].blocks.find((x) => x.n === 2);
+  assert.equal(b.warmup, null, 'the set warm-up is replaced');
+  assert.deepEqual(b.owu.groups, [{ label: '100 BK', time: '08:30 AM' }]);
+  assert.equal(b.owu.opens, '08:00 AM'); assert.equal(b.owu.extra.name, 'Dive well');
+  assert.deepEqual(b.owu.arrive, [{ swimmer: 1, name: 'Coral Fishman', time: '08:30 AM', label: '100 BK' }], 'only their own swimmer');
+  assert.equal(V.days[0].blocks.find((x) => x.n === 4).owu, null);
+});
