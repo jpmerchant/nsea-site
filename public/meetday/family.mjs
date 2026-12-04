@@ -126,8 +126,33 @@ function swimCard(s, V, { soon = false } = {}) {
     <div class="row1"><div><div class="ev">#${s.event > 9000 ? 'TT' : s.event} ${esc(evName(s.title))}${s.round === 'Prelims' ? ' <span class="small muted">prelims</span>' : ''}</div>${many(V) || s.relay ? `<div class="who">${esc(s.name)}</div>` : ''}</div><div class="hl">${esc(where)}</div></div>
     <div class="meta">${esc(meta)}${pills.join('')}</div>
     ${targetsHtml(s)}
+    ${finalsHtml(s, V)}
     ${s.relay && s.legs && s.legs.length ? `<div class="meta">Legs: ${s.legs.map((x, i) => `${i + 1} ${esc(x)}`).join(' · ')}</div>` : ''}
     ${res}</div>`;
+}
+
+// Finals outlook from the psych sheet (prelim swims): the final their entry time projects and what moves them up.
+// Close = outside a final but within 2% of the line. Prelims decide the real finals.
+const fName = (h) => `${h} final`;
+const closeTo = (f) => !f.heat && f.up && f.up.need != null && f.seed != null && f.up.need <= f.seed * 0.02;
+function finalsHtml(s, V) {
+  const f = s.finals;
+  if (!f || s.scratched || s.isFinal) return '';
+  const who = many(V) ? esc(s.name.split(' ')[0]) : 'Their';
+  const upTxt = f.up && f.up.need != null ? `${fName(esc(f.up.name))}: ${fmt(f.up.cut - 1)} or faster (drop ${fmt(f.up.need)})` : '';
+  let line;
+  if (f.prelim) line = f.prelim.heat ? `That prelim time is in the <b>${fName(esc(f.prelim.heat))}</b> range by the psych sheet lines. The finals heat sheet will confirm.` : `That prelim time is outside the finals lines from the psych sheet.`;
+  else if (f.heat) line = `${who} entry time projects into the <b>${fName(esc(f.heat))}</b>${f.tie ? ' (tied for the last spot)' : ''}${upTxt ? ` · ${upTxt}` : ''}`;
+  else if (upTxt) line = `${closeTo(f) ? 'Just outside the finals by entry time' : 'Outside the finals by entry time'} · ${upTxt}`;
+  else return '';
+  return `<div class="finals small"><span class="muted">Finals outlook</span> ${line}</div>`;
+}
+function finalsCard(list, V) {
+  const hits = list.filter((s) => s.finals && !s.scratched && !s.isFinal && !s.result && (s.finals.heat || closeTo(s.finals)));
+  if (!hits.length) return '';
+  return `<div class="card fincard"><p class="kicker">Possible second swim</p>
+    ${hits.map((s) => `<div class="small">${many(V) ? `<b>${esc(s.name.split(' ')[0])}</b> · ` : ''}${esc(evName(s.title))}: ${s.finals.heat ? `${fName(esc(s.finals.heat))} by entry time` : `close to the ${fName(esc(s.finals.up.name))}`}</div>`).join('')}
+    <div class="small muted" style="margin-top:4px">From the psych sheet. Prelim swims decide who makes each final, so watch the results and plan to stay for finals.</div></div>`;
 }
 
 // Before a swim, for a family following standards: each target and how much the seed has to drop to get there.
@@ -171,6 +196,7 @@ function renderToday(V, dayArg) {
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
     ${D ? D.blocks.filter((b) => list.some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.owu ? owuCard(b, V) : b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
+    ${finalsCard(list, V)}
     ${list.length ? list.map((s) => swimCard(s, V, { soon: s === next })).join('') : '<div class="card"><p class="muted">No swims this day.</p></div>'}
     ${recap(V, day)}
     <p class="small muted">Times are unofficial until the meet makes them official. Heat start times marked “estimated” are our best guess from the meet timeline; listen for the call to the blocks.</p>`;

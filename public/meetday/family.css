@@ -109,3 +109,7 @@ table.team tr.me td{background:var(--teal-tint);font-weight:600}
 .pill.tgt b{font-weight:700}
 .card.owu{border-left:4px solid var(--teal, #1f8a7a)}
 .card.owu .big{font-weight:600;font-size:18px}
+/* Finals outlook from the psych sheet */
+.finals{margin-top:6px;color:var(--ink)}
+.finals .muted{font-weight:700;margin-right:4px}
+.fincard{border-left:4px solid var(--teal)}

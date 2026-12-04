@@ -2,6 +2,7 @@
 import { flagsFor, DEFAULT_CUTS } from './flags.mjs';
 import { sameSwimmer, clockMin, minClock, parseMmNotify } from './parse.mjs';
 import { dqCalls, matchDq, dqCall } from './dqcodes.mjs';
+import { cleanRules, finalsModel } from './finals.mjs';
 
 export const relayKey = (event, round, letter) => `${event}-${String(round || 'F')[0]}${/2$/.test(round || '') ? '2' : ''}-R${letter}`;
 export const entryKey = (event, round, swimmerId) => `${event}-${String(round || 'F')[0]}${/2$/.test(round || '') ? '2' : ''}-${swimmerId}`;
@@ -55,6 +56,8 @@ export function derive(pkg, ops, settings = {}) {
   const notices = []; let notifyKey = null;
   const meetOut = new Map(), gnotes = [], renames = [], legsOf = new Map(); let tags = null;
   const dqs = new Map(), stars = new Map(), sessOut = new Map(), assigns = new Map(), sessCuts = new Map(), owus = new Map(); let meetCuts = null;
+  // Psych sheet (last upload wins) and finals heats: the meet information's rules unless a coach changed them in the app.
+  let psych = null, finalsRules = cleanRules(pkg.finals), finalsHow = finalsRules ? { from: 'meet' } : null;
   const events = { ...pkg.events };
   const addEvents = (list) => { for (const e of list || []) if (e && e.num && !events[e.num] && (e.title || e.dist)) events[e.num] = { ...(e.tt ? { tt: true, ttSession: e.ttSession, shown: e.shown ?? null } : {}), num: e.num, sex: e.sex, dist: e.dist, stroke: e.stroke, relay: !!e.relay, course: pkg.course, title: String(e.title || '').replace(/ Yard /, ' ').replace(/ Open /, ' ') }; };
   const sessions = pkg.sessions.map((x) => ({ ...x, warmup: x.warmup ? { ...x.warmup } : x.warmup, events: (x.events || []).map((e) => ({ ...e })) }));
@@ -86,6 +89,8 @@ export function derive(pkg, ops, settings = {}) {
     else if (o.type === 'sscratch') for (const n of [].concat(d.sessions ?? d.session)) { const k = `${n}|${d.swimmer}`; if (d.on) sessOut.set(k, { by: o.by, at: o.at, why: d.why || '' }); else sessOut.delete(k); }
     else if (o.type === 'assign') { const k = `${d.block}|${d.coach}`; if (d.on === false) assigns.delete(k); else if (d.coach) assigns.set(k, { block: d.block, coach: d.coach, pools: d.pools || [], group: d.group || 'all', by: o.by, at: o.at }); }
     else if (o.type === 'cuts') { const list = Array.isArray(d.list) ? d.list : null; if (d.session == null) meetCuts = list; else for (const n of [].concat(d.session)) if (list) sessCuts.set(n, list); else sessCuts.delete(n); }
+    else if (o.type === 'psych') psych = d.events && Object.keys(d.events).length ? { ...d, by: o.by, at: o.at } : null;
+    else if (o.type === 'finals') { if (d.reset) { finalsRules = cleanRules(pkg.finals); finalsHow = finalsRules ? { from: 'meet' } : null; } else { finalsRules = cleanRules(d); finalsHow = { from: 'app', by: o.by, at: o.at }; } }
     else if (o.type === 'mmnotify') notices.push(applyNotify(pkg, sessions, entries, swimmers, results, d, o));
   }
 
@@ -151,7 +156,9 @@ export function derive(pkg, ops, settings = {}) {
   compareRounds(rows);
   rows.sort((a, b) => (a.session ?? 99) - (b.session ?? 99) || order(sessions, a) - order(sessions, b) || (a.heat ?? 99) - (b.heat ?? 99) || (a.lane ?? 99) - (b.lane ?? 99));
   const cutsInfo = (n) => { cutsOf(n); return cutsMemo.get(n); };
-  return { rows, swimmers, official, sources, results, sessions, events, legsOf, notices, notifyKey, meetOut, gnotes, tags, sessOut, assigns: [...assigns.values()], meetCuts, cutsOf, cutsInfo };
+  const finals = finalsModel(psych, finalsRules, rows, sessions, sameSwimmer);
+  for (const r of rows) r.finals = finals.byRow.get(r.id) || null;
+  return { psych, finalsRules, finalsHow, finals, rows, swimmers, official, sources, results, sessions, events, legsOf, notices, notifyKey, meetOut, gnotes, tags, sessOut, assigns: [...assigns.values()], meetCuts, cutsOf, cutsInfo };
 }
 
 // Open warm-up (finals, championship meets): the pool opens at one time and each swimmer arrives by the time set for

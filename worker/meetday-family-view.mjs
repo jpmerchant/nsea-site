@@ -9,6 +9,8 @@
 //  * Families can choose, per child, which standards and whether team records / Top 10 to follow (JP, Dec 1 2026).
 //    Then those decide the new cuts and honors, and each swim shows its targets before the race. With no choice saved,
 //    the coaches' session picks apply and no targets show.
+//  * Finals outlook (JP, Dec 4 2026): for their own prelim swims, the final their entry time projects from the psych
+//    sheet and what it takes to move up, so families know who may have a second swim. Coaches can turn it off.
 //  * Never: coach notes and tags, stars, coach DQ calls (only the official DQ reason), coaches' "close to a cut" flags,
 //    check-in / absence details, admin tools.
 import { blocksOf, blockFlow, poolName, owuArrivals, owuGroupLabel } from '../public/admin/meet/lib/model.mjs';
@@ -87,6 +89,9 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
         dqWhy: res && res.status === 'DQ' && r.dqOfficial ? r.dqOfficial.desc : null,
         targets: fl && !res && !r.scratched ? targetsFor(sw, pkg.refs, fl) : [],
         following: !!fl,
+        // Finals outlook from the psych sheet: which final the entry time projects, and what moves them up.
+        // Only for prelim swims, and only when the coaches leave it on for families.
+        finals: r.finals && model.finalsRules && model.finalsRules.families !== false && !r.scratched ? { heat: r.finals.heat, tie: r.finals.tie, seed: r.finals.seed, rank: r.finals.rank, of: r.finals.of, up: r.finals.up, prelim: r.finals.prelim } : null,
       });
     }
     if (!r.scratched) team.push({ ...base, name: r.relay ? `${pkg.teamName || 'NSEA'} ${r.relay} relay` : swimmerName(r.swimmerId), mine: isMine(r) });
@@ -114,5 +119,6 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
     info: familyInfo(pkg, ops),
     swimmers: [...mine].map((id) => model.swimmers.get(id)).filter(Boolean).map((s) => ({ id: s.id, name: first(s), age: s.age ?? null })),
     days, swims, team,
+    finals: model.finalsRules && model.finalsRules.families !== false && model.psych ? { printed: model.psych.printed || null, rules: model.finalsRules.heats.map((h) => ({ name: h.name, ages: h.ages || null })) } : null,
   };
 }

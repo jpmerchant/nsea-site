@@ -1,12 +1,13 @@
 // NSEA Meet Day: coaches' meet app. Offline-first: everything renders from IndexedDB; the server is only
 // for syncing between coaches and for fetching live results pages.
-import { fmt, readPdf, pdfLines, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns } from './lib/parse.mjs';
+import { fmt, readPdf, pdfLines, sameSwimmer, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns } from './lib/parse.mjs';
 import { DEFAULT_CUTS, cutOrder } from './lib/flags.mjs';
 import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
 import { guessSession, heatSheetRows, photoHeatRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
 import { dqGroups, DQ_BY_CODE, dqCall, dqCallLabel } from './lib/dqcodes.mjs';
 import { familyViewOn, parseInfoText } from './lib/familyinfo.mjs';
+import { parsePsychSheet, psychOp, cleanRules, STAR_RULES, rulesText, ageText, prelimEvents } from './lib/finals.mjs';
 
 const CDN = {
   pdf: new URL('vendor/pdf.min.mjs', import.meta.url).href,
@@ -160,6 +161,7 @@ function render() {
   if (r.v === 'wrapup') return renderWrapup();
   if (r.v === 'swimmer') return renderSwimmer(+r.a);
   if (r.v === 'tools') return renderTools();
+  if (r.v === 'finals') return renderFinals(r.a);
   return renderMeet();
 }
 function tabs(r) {
@@ -241,7 +243,7 @@ function renderMeet() {
           ${B.multi ? `<div class="small">${B.sessions.map((x) => `${esc(poolName(x))} ${esc(hm(x.start))}–${esc(hm(x.finish || ''))} (${rows.filter((r) => r.session === x.n).length})`).join(' · ')}</div>` : ''}
           <div class="small">${rows.length ? `${sw} swimmers · ${rows.length} swims` : esc(B.note || 'Entries come from the heat sheet.')} ${off ? '<span class="pill ok">official</span>' : ''}</div>
           <div>${pills(flagCounts(rows))}</div>
-          <div class="btns" style="margin-top:6px"><a class="btn sm ghost" href="#/setup/${B.n}">Setup</a><a class="btn sm" href="#/day/${d}/${B.n}">Events</a>${rows.length ? `<a class="btn sm ghost" href="#/summary/${B.n}">Wrap-up</a>` : ''}</div>`}
+          <div class="btns" style="margin-top:6px"><a class="btn sm ghost" href="#/setup/${B.n}">Setup</a><a class="btn sm" href="#/day/${d}/${B.n}">Events</a>${rows.length ? `<a class="btn sm ghost" href="#/summary/${B.n}">Wrap-up</a>` : ''}${B.sessions.some((x) => (x.events || []).some((e) => /prelim/i.test(e.round || ''))) ? `<a class="btn sm ghost" href="#/finals/${d}">Finals outlook</a>` : ''}</div>`}
         </div></div>`;
       }).join('')}</div>`;
   }).join('')}
@@ -256,7 +258,7 @@ function renderMeet() {
     return `<tr data-act="go" data-href="#/swimmer/${s.id}" style="cursor:pointer"><td><b>${esc(s.name)}</b> <span class="muted small">${s.age}</span><div>${pills(c)}</div></td><td class="num">${n} swims</td></tr>`;
   }).join('')}</tbody></table></div>
   <p class="small muted">Records and Top 10 from the live boards (${esc(P.refs.asOf?.records || '')}) are tracked in every session. Cuts (meet default): ${esc(cutLabel(M.meetCuts || S.settings.cuts))}; each session or pool can change its own on its Setup page. Package built ${esc(new Date(P.builtAt).toLocaleString())}.</p>
-  <div class="btns"><a class="btn" href="#/wrapup">Meet wrap-up</a></div>`;
+  <div class="btns"><a class="btn" href="#/wrapup">Meet wrap-up</a>${prelimEvents(SS()).size ? '<a class="btn ghost" href="#/finals">Finals outlook</a>' : ''}</div>`;
 }
 
 // ---------- day / session event flow ----------
@@ -352,7 +354,7 @@ function rowHtml(r, showHeat = true, quick = false) {
       : `<div class="hl lane ${r.lane ? '' : 'tbd'}"><small>Lane</small>${r.lane ?? '?'}</div>`}
     <div class="who"><b>${esc(r.swimmer.name)}</b> <span class="muted small">${r.swimmer.age ?? ''}</span>${r.starred ? '<span class="star-dot">★</span>' : ''}${r.notes.length ? `<span class="note-dot">✎${r.notes.length}</span>` : ''}
       ${r.relay ? legsLine(r) : ''}
-      <div class="seed">${seedLine}${r.sessOut ? ' · ABSENT' : r.scratched ? ' · SCRATCHED' : ''}</div>${dqLine}<div>${chips}</div></div>
+      <div class="seed">${seedLine}${r.sessOut ? ' · ABSENT' : r.scratched ? ' · SCRATCHED' : ''}</div>${dqLine}${r.finals && !r.scratched ? finalsLine(r.finals) : ''}<div>${chips}</div></div>
     <div class="res">${res ? `<b>${res.time != null ? fmt(res.time) : esc(res.status)}</b>${r.isFinal ? delta(r.dPrelim, 'pre', 'blk') + delta(r.dEntry, 'entry', 'blk') : delta(r.delta)}${r.isFinal ? '' : '<br>'}${r.official ? '<span class="pill ok">official</span>' : '<span class="pill off">unofficial</span>'}` : '<span class="muted small">tap to add</span>'}</div>
   </div>${quick && !r.scratched ? quickBar(r) : ''}`;
 }
@@ -686,6 +688,108 @@ function renderSwimmer(id) {
 }
 
 // ---------- tools: uploads, photos, live results, settings ----------
+// ---------- finals outlook (psych sheet) ----------
+// Where each of our prelim swims lands in the finals by entry time, the projected cut line for every final,
+// and what it takes to move up. Finals heats (who can make each one) come from the meet information and can be
+// changed in Tools when the general coaches' meeting changes them.
+const cutTxt = (c) => (c == null ? 'open lanes' : fmt(c));
+function finalsLine(o) {
+  const where = o.heat ? `<b>${esc(o.heat)} final</b>${o.tie ? ' (tie)' : ''}` : 'no final';
+  const up = o.up ? (o.up.need != null ? ` · ${esc(o.up.name)}: −${fmt(o.up.need)}` : '') : '';
+  const pre = o.prelim ? ` · prelim time → ${o.prelim.heat ? `<b>${esc(o.prelim.heat)}</b>` : 'no final'} by these lines` : '';
+  return `<div class="small fo">Psych #${o.rank}: ${where}${up}${pre}</div>`;
+}
+function cutChips(cuts) {
+  return cuts.map((h) => `<span class="pill fcut">${esc(h.name)}${h.ages ? ` <small>${esc(ageText(h.ages))}</small>` : ''} ${esc(cutTxt(h.cut))}</span>`).join(' ');
+}
+function renderFinals(dayArg) {
+  const M = S.model, R = M.finalsRules, P = M.psych;
+  const pe = prelimEvents(SS());
+  const days = [...new Set(SS().filter((s) => (s.events || []).some((e) => /prelim/i.test(e.round || ''))).map((s) => s.day))];
+  const day = days.includes(dayArg) ? dayArg : days.find((d) => d >= todayIso()) || days[0];
+  const head = `<p class="kicker">${esc(S.pkg.short || S.pkg.name)}</p><h1>Finals outlook</h1>
+  <div class="card"><p class="small" style="margin-top:0">Projected from the psych sheet's entry times: the cut line for each final, which final each of our swimmers' seed puts them in, and how much they need to drop to move up a final. Prelims decide who really swims each final, and real cut lines often come in a little slower than these.</p>
+    <p class="small">${P ? `Psych sheet: <b>${esc(P.file || 'loaded')}</b>${P.printed ? ` · printed ${esc(P.printed)}` : ''} · loaded by ${esc(P.by || 'a coach')}` : '<b>No psych sheet loaded yet.</b>'}<br>
+    ${R ? `Finals: ${esc(rulesText(R))} <span class="muted">(${M.finalsHow && M.finalsHow.from === 'app' ? `changed in the app by ${esc(M.finalsHow.by || 'a coach')}` : 'from the meet information'})</span>${R.families === false ? ' · hidden from families' : ''}` : '<b>Finals heats not set for this meet.</b>'}</p>
+    <div class="btns"><a class="btn sm" href="#/tools">${P && R ? 'New psych sheet / change finals' : 'Set up in Tools'}</a></div></div>`;
+  if (!P || !R || !pe.size) { app.innerHTML = head + (!pe.size ? '<p class="empty">This meet has no prelim/final events.</p>' : ''); return; }
+  const blocks = BB().filter((b) => b.day === day && b.sessions.some((x) => (x.events || []).some((e) => /prelim/i.test(e.round || ''))));
+  const seen = new Set();
+  const evs = [];
+  for (const B of blocks) for (const x of B.sessions) for (const e of x.events || []) if (/prelim/i.test(e.round || '') && !seen.has(e.num)) { seen.add(e.num); evs.push({ num: e.num, block: B, pool: B.multi ? poolName(x) : '' }); }
+  const near = (o) => o.outlook && (o.outlook.heat || (o.outlook.up && o.outlook.up.need != null && o.outlook.seed != null && o.outlook.up.need <= o.outlook.seed * 0.02));
+  const body = evs.map(({ num, pool }) => {
+    const E = M.finals.events.get(num), ev = M.events[num] || {};
+    const title = `<header><span class="n">${evNo(num)}</span><span class="t">${pool ? `<span class="pooltag">${esc(pool)}</span>` : ''}${esc(ev.title || '')}</span><span class="s">${E ? `${E.field.length} entries` : ''}</span></header>`;
+    if (!E) return `<section class="ev none">${title}<div class="none-line">Not on the psych sheet</div></section>`;
+    let ours = E.ours.filter((o) => o.row && !o.scratched);
+    if (S.foNear) ours = ours.filter(near);
+    const rows = ours.sort((a, b) => a.outlook.rank - b.outlook.rank).map((o) => {
+      const x = o.outlook, r = o.row, pre = r.finals && r.finals.prelim;
+      const up = x.up ? (x.up.need != null ? `${esc(x.up.name)} final: drop <b>${fmt(x.up.need)}</b> <span class="muted">(${fmt(x.up.cut - 1)} or faster)</span>` : x.up.cut == null ? `${esc(x.up.name)} final has open lanes` : '') : '';
+      return `<div class="row ${x.heat ? 'tier-under' : ''}" data-act="go" data-href="#/swimmer/${r.swimmerId}">
+        <div class="hl lane"><small>Psych</small>#${x.rank}</div>
+        <div class="who"><b>${esc(r.swimmer.name)}</b> <span class="muted small">${r.swimmer.age ?? ''}</span>
+          <div class="seed">seed ${fmt(x.seed)}${up ? ' · ' + up : ''}</div>
+          ${pre ? `<div class="small fo">Prelim ${fmt(pre.time)} → ${pre.heat ? `<b>${esc(pre.heat)} final</b>` : 'no final'} by these lines</div>` : ''}</div>
+        <div class="res">${x.heat ? `<span class="pill fin">${esc(x.heat)} final${x.tie ? ' (tie)' : ''}</span>` : '<span class="muted small">no final</span>'}</div></div>`;
+    }).join('');
+    const none = !E.ours.some((o) => o.row && !o.scratched);
+    return `<section class="ev ${none ? 'none' : ''}">${title}<div class="fcuts">${cutChips(E.cuts)}</div>
+      ${rows || `<div class="none-line">${none ? `No ${esc(S.pkg.teamName)} swimmers` : 'None in or near a final'}</div>`}</section>`;
+  }).join('');
+  app.innerHTML = `${head}
+  ${days.length > 1 ? `<div class="chips" style="margin:10px 0">${days.map((d) => `<a class="chip" href="#/finals/${d}" aria-pressed="${d === day}">${esc(dayName(d))}</a>`).join('')}</div>` : ''}
+  <div class="chips" style="margin-bottom:10px"><button class="chip" data-act="fo-near" aria-pressed="${!!S.foNear}">Only in a final or within 2%</button></div>
+  ${body || '<p class="empty">No prelim events this day.</p>'}`;
+}
+function psychCard() {
+  const P = S.model.psych;
+  return `<div class="card"><h3>Psych sheet (PDF)</h3><p class="small muted">The host's psych sheet: every entry ranked by seed time. Meet Day uses it for the <a href="#/finals">Finals outlook</a> (projected cut lines for each final and what each of our swimmers needs). Load the newest one; it replaces the last. Only seeds and ages are kept for other teams.</p>
+    ${P ? `<p class="small">Loaded: <b>${esc(P.file || 'psych sheet')}</b>${P.printed ? ` · printed ${esc(P.printed)}` : ''} · ${Object.keys(P.events).length} events · by ${esc(P.by || 'a coach')}</p>` : ''}
+    <input type="file" id="f-psych" accept="application/pdf,.pdf"><div id="o-psych"></div></div>`;
+}
+function frRead() {
+  const el = $('#fr-form');
+  if (!el) return S.frDraft || JSON.parse(JSON.stringify(S.model.finalsRules || STAR_RULES));
+  const heats = [...el.querySelectorAll('[data-fr-row]')].map((row) => {
+    const v = (k) => row.querySelector(`[data-k="${k}"]`).value.trim();
+    const lo = v('lo'), hi = v('hi');
+    return { name: v('name'), ...(lo || hi ? { ages: [lo === '' ? 0 : +lo, hi === '' ? 99 : +hi] } : {}) };
+  });
+  return { lanes: +$('#fr-lanes').value || 8, heats, families: $('#fr-fam').checked };
+}
+function finalsRulesCard() {
+  const M = S.model, R = S.frDraft || M.finalsRules, how = M.finalsHow;
+  const d = R || { lanes: 8, heats: [], families: true };
+  return `<div class="card" id="fr-form"><h3>Finals heats</h3><p class="small muted">Who can make each final, best final first. Each final takes the next fastest swimmers it's open to who didn't make a final above it, so an age-protected final listed last (like STAR's D final for 13 &amp; 14s) only takes swimmers who missed the open finals. Set from the meet information; change it here if the coaches' meeting changes it. Syncs to every coach.</p>
+    <p class="small">${M.finalsRules ? `Now: ${esc(rulesText(M.finalsRules))} <span class="muted">(${how && how.from === 'app' ? `changed in the app by ${esc(how.by || 'a coach')}` : 'from the meet information'})</span>` : '<b>Not set for this meet.</b>'}</p>
+    ${d.heats.map((h, i) => `<div class="timein" data-fr-row style="margin-top:6px"><input data-k="name" value="${esc(h.name)}" aria-label="Final name" style="max-width:5em"><span class="small">ages</span><input data-k="lo" inputmode="numeric" value="${h.ages && h.ages[0] > 0 ? h.ages[0] : ''}" placeholder="any" aria-label="Youngest age" style="max-width:4.5em"><span class="small">to</span><input data-k="hi" inputmode="numeric" value="${h.ages && h.ages[1] < 99 ? h.ages[1] : ''}" placeholder="any" aria-label="Oldest age" style="max-width:4.5em"><button class="btn sm ghost" data-act="fr-del" data-i="${i}" aria-label="Remove ${esc(h.name)} final">✕</button></div>`).join('')}
+    <div class="timein" style="margin-top:8px"><span class="small">Lanes per final</span><input id="fr-lanes" inputmode="numeric" value="${d.lanes || 8}" style="max-width:4.5em"></div>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="fr-fam" ${d.families !== false ? 'checked' : ''} style="width:auto"> Show the finals outlook to families (their own swimmers)</label>
+    <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="fr-save">Save</button><button class="btn" data-act="fr-add">Add a final</button><button class="btn ghost" data-act="fr-star">A/B/C open + D for 13–14</button>${S.frDraft ? '<button class="btn ghost" data-act="fr-cancel">Cancel</button>' : ''}${how && how.from === 'app' && S.pkg.finals ? '<button class="btn ghost" data-act="fr-reset">Back to the meet information</button>' : ''}</div></div>`;
+}
+async function psychUpload(files, el) {
+  busy(el, 'Reading the psych sheet…');
+  const lib = await pdfjs();
+  const parsed = parsePsychSheet(pdfLines(await readPdf(lib, new Uint8Array(await files[0].arrayBuffer()))));
+  const entries = parsed.events.reduce((n, e) => n + e.rows.length, 0);
+  if (!entries) return out(el, `<p class="small">No psych sheet entries found in “${esc(files[0].name)}” (read ${parsed.lineCount} lines, ${parsed.events.length} event headings). Is it the psych sheet (not a heat sheet or timeline)?</p>`);
+  const data = psychOp(parsed, new RegExp(S.pkg.teamMatch || 'nsea', 'i'), files[0].name);
+  const pe = prelimEvents(SS());
+  const ours = data.ours.filter((o) => pe.has(o.event));
+  const rows = S.model.rows.filter((r) => !r.relay && /prelim/i.test(r.round || ''));
+  const miss = ours.filter((o) => !rows.some((r) => r.event === o.event && sameSwimmer(r.swimmer.name, o.name)));
+  const evs = Object.keys(data.events).map(Number), inPre = evs.filter((n) => pe.has(n));
+  out(el, `<p class="small"><b>${esc(parsed.meet || files[0].name)}</b>${parsed.printed ? ` · printed ${esc(parsed.printed)}` : ''}<br>${evs.length} events · ${entries} entries · ${inPre.length} prelim events get a finals outlook · ${ours.length} ${esc(S.pkg.teamName)} prelim swims${miss.length ? `, ${miss.length} not matched to our entries` : ', all matched'}.</p>
+    ${!parsed.psych ? '<p class="small" style="color:var(--coral)">This doesn\'t say “Psych Sheet” at the top. Check it\'s the right file.</p>' : ''}
+    ${!inPre.length ? `<p class="small" style="color:var(--coral)">None of these events are prelim events in this meet, so nothing will show.</p>` : ''}
+    ${miss.length ? `<p class="small">Not matched (the outlook still counts them in the field):</p><ul class="small">${miss.slice(0, 12).map((o) => `<li>#${o.event} ${esc(o.name)}</li>`).join('')}</ul>` : ''}
+    <div class="btns" style="margin-top:8px"><button class="btn solid" id="apply">Apply</button><button class="btn ghost" id="cancel">Cancel</button></div>`);
+  $('#cancel', el).onclick = () => out(el, '');
+  $('#apply', el).onclick = async () => { await addOp('psych', data); out(el, `<p class="small" style="color:var(--teal-dark)">Psych sheet loaded. <a href="#/finals">Open the finals outlook</a>.</p>`); };
+}
+
 function renderTools() {
   const r = route();
   const sessN = +r.a || (S.pkg ? currentSession() : null);
@@ -715,6 +819,9 @@ function renderTools() {
 
   <div class="card"><h3>Heat sheet (PDF)</h3><p class="small muted">Finals sheets and updated programs. Our heats and lanes for that session are replaced with what's on the sheet.</p>
     <input type="file" id="f-heat" accept="application/pdf,.pdf"><div id="o-heat"></div></div>
+
+  ${psychCard()}
+  ${finalsRulesCard()}
 
   <div class="card"><h3>Photo of a heat sheet (re-seed)</h3><p class="small muted">Take a picture of the posted re-seed. Only our swimmers' lines are read; you check the result before it's applied.</p>
     <label class="f" for="ev-photo">Event (if the photo doesn't show the event title)</label>
@@ -845,6 +952,7 @@ function bindTools() {
   };
   const sess = $('#sess'); if (sess) sess.onchange = () => { location.hash = '#/tools/' + sess.value; };
   on('f-heat', heatUpload);
+  on('f-psych', psychUpload);
   on('f-timeline', timelineUpload);
   on('f-photo', photoUpload);
   on('f-shot', shotUpload);
@@ -1107,6 +1215,11 @@ document.addEventListener('click', async (ev) => {
       const key = [...b].map((x) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[x % 57]).join('');
       await addOp('notifykey', { key }); toast('Key made. Copy the address into MacroDroid.'); render(); return;
     }
+    if (a === 'fr-add' || a === 'fr-del' || a === 'fr-star') { S.frDraft = a === 'fr-star' ? JSON.parse(JSON.stringify(STAR_RULES)) : frRead(); if (a === 'fr-add') S.frDraft.heats.push({ name: String.fromCharCode(65 + S.frDraft.heats.length) }); if (a === 'fr-del') S.frDraft.heats.splice(+t.dataset.i, 1); render(); return; }
+    if (a === 'fr-save') { const R = cleanRules(frRead()); if (!R) { toast('Add at least one final.'); return; } await addOp('finals', R); S.frDraft = null; toast('Finals heats saved for every coach'); render(); return; }
+    if (a === 'fr-reset') { await addOp('finals', { reset: true }); S.frDraft = null; toast('Back to the meet information'); render(); return; }
+    if (a === 'fr-cancel') { S.frDraft = null; render(); return; }
+    if (a === 'fo-near') { S.foNear = !S.foNear; render(); return; }
     if (a === 'fam-on') { await addOp('familyview', { on: t.dataset.on === '1' }); toast(t.dataset.on === '1' ? 'Family view on' : 'Family view off'); render(); return; }
     if (a === 'fam-info') { const sections = parseInfoText($('#fam-info').value); await addOp('finfo', { sections }); toast(sections.length ? `Meet info saved (${sections.length} section${sections.length > 1 ? 's' : ''})` : 'Meet info cleared'); render(); return; }
     if (a === 'fam-make') { const r = await api('POST', '/meetday/family-link', { email: t.dataset.email, label: t.dataset.label }); try { await navigator.clipboard.writeText(r.url); toast('Link made and copied'); } catch { toast('Link made'); } loadFamilies(); return; }

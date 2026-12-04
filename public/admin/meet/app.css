@@ -205,3 +205,10 @@ details.dqg summary{cursor:pointer;margin:6px 0 4px}
 .owu-miss{color:#a4431b}
 .owu-row{border-top:1px solid var(--line, #e3e7ea);margin-top:10px;padding-top:4px}
 .chip.owu-taken{opacity:.45}
+/* Finals outlook (psych sheet) */
+.fo{color:var(--teal-dark);margin-top:2px}
+.fcuts{padding:0 12px 6px}
+.pill.fcut{background:var(--teal-tint);color:var(--teal-dark)}
+.pill.fcut small{font-weight:400}
+.pill.fin{background:var(--teal);color:#fff}
+.ev > .none-line{padding:0 12px 8px;font-size:12px;color:var(--gray)}
