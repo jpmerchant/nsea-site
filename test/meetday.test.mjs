@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { parseSessionReport, parseHeatSheet, parseLaneLine, parseResults, parseHy3, extractByName, toCs, fmt, pdfLines, sameSwimmer, ocrColumns, ocrTime, parseMmNotify } from '../public/admin/meet/lib/parse.mjs';
 import { flagsFor } from '../public/admin/meet/lib/flags.mjs';
 import { buildRefs } from '../public/admin/meet/lib/refs.mjs';
-import { derive, sessionSummary, meetSummary, parseTyped, nowEvent, sessionFlow, notesFor, blocksOf, blockFlow, nowInPools, applyTimeline, ttEvent, youngSession, inGroup, MOTIVATIONAL } from '../public/admin/meet/lib/model.mjs';
+import { derive, sessionSummary, meetSummary, parseTyped, nowEvent, sessionFlow, notesFor, blocksOf, blockFlow, nowInPools, applyTimeline, ttEvent, youngSession, inGroup, MOTIVATIONAL, owuKey, owuLabel, owuGroupLabel, owuArrivals, blockOwuKeys } from '../public/admin/meet/lib/model.mjs';
 import { ttPhotoRows, heatSheetRows, resultsFromText, screenshotResults, photoHeatRows, guessSession, htmlToText, resultLinks } from '../public/admin/meet/lib/ingest.mjs';
 import { handleMeetdayAdmin, blockedHost, handleMeetdayNotify } from '../worker/meetday.mjs';
 let DatabaseSync;
@@ -633,4 +633,46 @@ test('parseHy3 reads entries whose age columns have a gap (11 12, 0 10) as well 
     'E1M    1TestaMM    50A  0 10      9.00  24       0Y    0.00Y',
   ].join('\n'));
   assert.deepEqual(hy.entries.map((e) => [e.event, e.dist, e.stroke, e.seed]), [[72, 100, 'Free', 10196], [52, 100, 'Back', 8426], [4, 500, 'Free', 36686], [24, 50, 'Free', null]]);
+});
+
+test('open warm-up: pool opens, arrival times by event, each swimmer\'s earliest, shifts with session times', () => {
+  const P = pkg();
+  P.events[13] = { num: 13, sex: 'F', dist: 200, stroke: 'Fly', title: 'Girls 13 & Over 200 Butterfly' };
+  P.events[14] = { num: 14, sex: 'X', dist: 200, stroke: 'Medley', relay: true, title: 'Mixed 200 Medley Relay' };
+  P.sessions[0].events.push({ num: 13, round: 'Prelims' }, { num: 14, round: 'Prelims' });
+  P.entries.push({ id: '13-P-2', swimmerId: 2, event: 13, session: 2, round: 'Prelims', heat: 1, lane: 3, seed: 13000, start: '10:50 AM' });
+  P.entries.push({ id: '14-P-RA', relay: 'A', swimmerId: null, event: 14, session: 2, round: 'Prelims', legs: [3, 1, 2, 4], start: '11:00 AM' });
+  assert.equal(owuKey(P.events[13]), '200|Fly'); assert.equal(owuLabel('200|Fly'), '200 FL');
+  assert.equal(owuKey(P.events[14]), '200|Medley|R'); assert.equal(owuLabel('200|Medley|R'), '200 medley relay');
+  assert.equal(owuKey({ dist: 200, stroke: 'Free Relay' }), '200|Free|R');
+  assert.equal(owuGroupLabel({ keys: ['200|Fly', '100|Free'] }), '200 FL & 100 FR');
+  const ops = [];
+  const op = (type, data) => { const o = { id: 'op' + ops.length + 'yyyyyyy', at: `2026-11-14T1${ops.length}:00:00.000Z`, by: 'Coach', type, data }; ops.push(o); return o; };
+  let B = blocksOf(derive(P, ops).sessions).find((b) => b.n === 2);
+  assert.equal(B.owu, null);
+  assert.deepEqual(blockOwuKeys(B, derive(P, ops).events), ['100|Back', '200|Fly', '200|Medley|R']);
+  // later groups listed first are sorted by time; a swimmer arrives for their earliest group
+  op('owu', { block: 2, on: true, opens: '8:00 AM', groups: [{ keys: ['200|Fly'], time: '9:00 AM' }, { keys: ['100|Back'], time: '8:30 AM' }, { keys: [], time: '9:30 AM' }], extra: { name: 'Dive well', info: 'open all session' }, note: 'See your coach' });
+  let M = derive(P, ops);
+  B = blocksOf(M.sessions).find((b) => b.n === 2);
+  assert.deepEqual(B.owu.groups.map((g) => [g.keys, g.time]), [[['100|Back'], '08:30 AM'], [['200|Fly'], '09:00 AM']]);
+  assert.equal(B.owu.opens, '08:00 AM'); assert.equal(B.owu.extra.name, 'Dive well');
+  let A = owuArrivals(B, M.rows);
+  assert.deepEqual(A.get(2), { time: '08:30 AM', label: '100 BK' }, 'Penny: 100 back and 200 fly -> earliest');
+  assert.equal(A.get(1).time, '08:30 AM');
+  assert.equal(A.get(3).time, '08:30 AM', 'boys 100 back shares the girls\' key');
+  assert.equal(A.get(4), null, 'only in the relay, which has no time: no arrival time');
+  // the finals session has no open warm-up
+  assert.equal(blocksOf(M.sessions).find((b) => b.n === 4).owu, null);
+  // a scratched swim no longer sets the arrival
+  op('scratch', { entry: '11-P-2', on: true });
+  A = owuArrivals(blocksOf(derive(P, ops).sessions).find((b) => b.n === 2), derive(P, ops).rows);
+  assert.deepEqual(A.get(2), { time: '09:00 AM', label: '200 FL' });
+  // session pushed back 30 min: the open warm-up moves with it
+  op('times', { session: 2, start: '10:45 AM', shift: 30 });
+  B = blocksOf(derive(P, ops).sessions).find((b) => b.n === 2);
+  assert.equal(B.owu.opens, '08:30 AM'); assert.deepEqual(B.owu.groups.map((g) => g.time), ['09:00 AM', '09:30 AM']);
+  // turned off: back to the set warm-up
+  op('owu', { block: 2, on: false });
+  assert.equal(blocksOf(derive(P, ops).sessions).find((b) => b.n === 2).owu, null);
 });

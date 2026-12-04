@@ -141,6 +141,20 @@ const followLine = (V) => {
   return `<a class="small" href="#/follow">${any ? 'What we follow ›' : 'Choose standards to follow ›'}</a>`;
 };
 
+// Open warm-up: when each of this family's swimmers should arrive, the pool opening and the extra warm-up pool.
+function owuCard(b, V) {
+  const w = b.owu, who = (a) => (many(V) || w.arrive.length > 1 ? `${esc(a.name.split(' ')[0])}: ` : '');
+  return `<div class="card owu"><p class="kicker">${esc(b.name)} · open warm-up</p>
+    ${w.arrive.map((a) => a.time ? `<div class="big">${who(a)}arrive by ${esc(hm(a.time))}</div>${a.label ? `<div class="small muted">for the ${esc(a.label)}</div>` : ''}` : `<div class="small">${who(a)}no set arrival time. Check with your coach.</div>`).join('')}
+    <div class="small" style="margin-top:4px">${w.opens ? `Pool opens ${esc(hm(w.opens))}` : 'Open warm-up'}${b.start ? ` · events start ${esc(hm(b.start))}` : ''}</div>
+    ${w.extra ? `<div class="small">Extra warm-up pool${w.extra.name ? ': ' + esc(w.extra.name) : ''}${w.extra.info ? ' · ' + esc(w.extra.info) : ''}</div>` : ''}
+    ${w.note ? `<div class="small">${esc(w.note)}</div>` : ''}</div>`;
+}
+function owuInfo(b) {
+  const w = b.owu;
+  return `<br>Open warm-up${w.opens ? ': pool opens ' + esc(hm(w.opens)) : ''}${w.groups.map((g) => `<br>· ${esc(g.label)}: arrive by ${esc(hm(g.time))}`).join('')}${w.extra ? `<br>Extra warm-up pool${w.extra.name ? ': ' + esc(w.extra.name) : ''}${w.extra.info ? ' · ' + esc(w.extra.info) : ''}` : ''}${w.note ? `<br>${esc(w.note)}` : ''}`;
+}
+
 function renderToday(V, dayArg) {
   const ds = meetDays(V);
   const day = ds.includes(dayArg) ? dayArg : curDay(V);
@@ -156,7 +170,7 @@ function renderToday(V, dayArg) {
     <p class="small muted" style="margin:2px 0 0">${esc(V.swimmers.map((s) => s.name).join(' · '))} · ${followLine(V)}</p></div>
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
-    ${D ? D.blocks.filter((b) => list.some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
+    ${D ? D.blocks.filter((b) => list.some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.owu ? owuCard(b, V) : b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
     ${list.length ? list.map((s) => swimCard(s, V, { soon: s === next })).join('') : '<div class="card"><p class="muted">No swims this day.</p></div>'}
     ${recap(V, day)}
     <p class="small muted">Times are unofficial until the meet makes them official. Heat start times marked “estimated” are our best guess from the meet timeline; listen for the call to the blocks.</p>`;
@@ -191,7 +205,7 @@ function renderMeet(V) {
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.venue || V.meet.host || '')}</p><h1>${esc(V.meet.name)}</h1></div>
   ${V.days.map((d) => { const list = ordered(V.swims.filter((s) => s.day === d.day));
     return `<h2 style="margin-top:16px">${esc(dayName(d.day))}</h2>
-    ${d.blocks.map((b) => `<p class="wu"><b>${esc(b.name)}</b>${b.warmup ? ` · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}` : ''}${b.start ? ` · events ${esc(hm(b.start))}${b.finish ? '–' + esc(hm(b.finish)) : ''}` : ''}${b.pools.length > 1 ? ' · ' + b.pools.map((p) => esc(p.pool)).join(' / ') : ''}${b.pools.every((p) => p.official) ? ' · <span class="ok-msg">official</span>' : ''}</p>`).join('')}
+    ${d.blocks.map((b) => `<p class="wu"><b>${esc(b.name)}</b>${b.owu ? ` · open warm-up${b.owu.opens ? ', pool opens ' + esc(hm(b.owu.opens)) : ''}${b.owu.arrive.filter((a) => a.time).map((a) => ` · ${many(V) ? esc(a.name.split(' ')[0]) + ' ' : ''}arrive by ${esc(hm(a.time))}`).join('')}` : b.warmup ? ` · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}` : ''}${b.start ? ` · events ${esc(hm(b.start))}${b.finish ? '–' + esc(hm(b.finish)) : ''}` : ''}${b.pools.length > 1 ? ' · ' + b.pools.map((p) => esc(p.pool)).join(' / ') : ''}${b.pools.every((p) => p.official) ? ' · <span class="ok-msg">official</span>' : ''}</p>`).join('')}
     ${list.length ? list.map((s) => swimCard(s, V)).join('') : '<p class="small muted">No swims this day.</p>'}`; }).join('')}`;
 }
 
@@ -214,7 +228,7 @@ function renderInfo(V) {
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>Meet info</h1></div>
-    ${V.days.map((d) => `<details class="info" ${d.day === curDay(V) ? 'open' : ''}><summary>${esc(dayName(d.day))}: warm-ups &amp; sessions</summary><ul>${d.blocks.map((b) => `<li><b>${esc(b.name)}</b>${b.label ? ' · ' + esc(b.label) : ''}${b.warmup ? `<br>Warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' · ' + esc(b.warmup.group) : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''}${b.warmup.lanes ? ' · lanes ' + esc(b.warmup.lanes) : ''}` : ''}${b.start ? `<br>Events ${esc(hm(b.start))}${b.finish ? ' to about ' + esc(hm(b.finish)) : ''}` : ''}</li>`).join('')}</ul></details>`).join('')}
+    ${V.days.map((d) => `<details class="info" ${d.day === curDay(V) ? 'open' : ''}><summary>${esc(dayName(d.day))}: warm-ups &amp; sessions</summary><ul>${d.blocks.map((b) => `<li><b>${esc(b.name)}</b>${b.label ? ' · ' + esc(b.label) : ''}${b.owu ? owuInfo(b) : ''}${b.warmup ? `<br>Warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' · ' + esc(b.warmup.group) : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''}${b.warmup.lanes ? ' · lanes ' + esc(b.warmup.lanes) : ''}` : ''}${b.start ? `<br>Events ${esc(hm(b.start))}${b.finish ? ' to about ' + esc(hm(b.finish)) : ''}` : ''}</li>`).join('')}</ul></details>`).join('')}
     ${V.info.map((g) => `<details class="info"><summary>${esc(g.title)}</summary><ul>${g.items.map((x) => `<li>${linkify(x)}</li>`).join('')}</ul></details>`).join('')}
     <div class="card"><h3>What we follow</h3><p class="small muted">Pick the time standards, team records and Top 10 you want to follow for each swimmer. Before each swim you'll see the targets; after it, any new ones reached. Saved for the whole season.</p>
       <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>

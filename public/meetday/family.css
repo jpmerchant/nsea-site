@@ -107,3 +107,5 @@ table.team tr.me td{background:var(--teal-tint);font-weight:600}
 .pill.tgt{background:var(--violet-tint, #efeaf8);color:var(--violet)}
 .pill.tgt.record,.pill.tgt.top10{background:var(--coral-light);color:#a3260f}
 .pill.tgt b{font-weight:700}
+.card.owu{border-left:4px solid var(--teal, #1f8a7a)}
+.card.owu .big{font-weight:600;font-size:18px}

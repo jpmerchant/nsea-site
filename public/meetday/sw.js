@@ -1,6 +1,6 @@
 // Meet Day for families: the app shell is cached so it opens with no signal (the family's data is kept in the page's
 // own storage). Phone alerts: a push carries no data; this fetches the family's latest alerts and shows them.
-const SHELL = 'meetday-family-v2';
+const SHELL = 'meetday-family-v3';
 const FILES = ['./', 'index.html', 'family.mjs', 'family.css', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });

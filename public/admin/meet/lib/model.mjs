@@ -54,7 +54,7 @@ export function derive(pkg, ops, settings = {}) {
   const results = new Map(), notes = new Map(), scratch = new Map(), official = new Map(), sources = [];
   const notices = []; let notifyKey = null;
   const meetOut = new Map(), gnotes = [], renames = [], legsOf = new Map(); let tags = null;
-  const dqs = new Map(), stars = new Map(), sessOut = new Map(), assigns = new Map(), sessCuts = new Map(); let meetCuts = null;
+  const dqs = new Map(), stars = new Map(), sessOut = new Map(), assigns = new Map(), sessCuts = new Map(), owus = new Map(); let meetCuts = null;
   const events = { ...pkg.events };
   const addEvents = (list) => { for (const e of list || []) if (e && e.num && !events[e.num] && (e.title || e.dist)) events[e.num] = { ...(e.tt ? { tt: true, ttSession: e.ttSession, shown: e.shown ?? null } : {}), num: e.num, sex: e.sex, dist: e.dist, stroke: e.stroke, relay: !!e.relay, course: pkg.course, title: String(e.title || '').replace(/ Yard /, ' ').replace(/ Open /, ' ') }; };
   const sessions = pkg.sessions.map((x) => ({ ...x, warmup: x.warmup ? { ...x.warmup } : x.warmup, events: (x.events || []).map((e) => ({ ...e })) }));
@@ -72,7 +72,8 @@ export function derive(pkg, ops, settings = {}) {
     else if (o.type === 'scratch') scratch.set(d.entry, !!d.on);
     else if (o.type === 'official') official.set(d.session, { on: !!d.on, by: o.by, at: o.at });
     else if (o.type === 'source') sources.push({ ...d, at: o.at, by: o.by });
-    else if (o.type === 'times') applyTimes(sessions, entries, d, o);
+    else if (o.type === 'times') { applyTimes(sessions, entries, d, o); if (owus.has(d.session) && +d.shift) owus.set(d.session, shiftOwu(owus.get(d.session), Math.round(+d.shift))); }
+    else if (o.type === 'owu') { if (d.on === false) owus.delete(d.block); else owus.set(d.block, cleanOwu(d, o)); }
     else if (o.type === 'timeline') { applyTimeline(sessions, pkg, d.sessions, { at: o.at, by: o.by }); for (const x of d.sessions || []) addEvents(x.events); }
     else if (o.type === 'notifykey') notifyKey = d.key || null;
     else if (o.type === 'legs') legsOf.set(d.entry, Array.isArray(d.legs) ? d.legs.slice(0, 4) : []);
@@ -88,6 +89,7 @@ export function derive(pkg, ops, settings = {}) {
     else if (o.type === 'mmnotify') notices.push(applyNotify(pkg, sessions, entries, swimmers, results, d, o));
   }
 
+  for (const [n, w] of owus) { const s = sessions.find((x) => x.n === n); if (s) s.owu = w; }
   // Renaming a tag relabels the notes that already use it (deleting a tag leaves old notes as they were).
   const relabel = (t) => renames.reduce((x, r) => (x === r.from ? r.to : x), t);
   if (renames.length) {
@@ -150,6 +152,60 @@ export function derive(pkg, ops, settings = {}) {
   rows.sort((a, b) => (a.session ?? 99) - (b.session ?? 99) || order(sessions, a) - order(sessions, b) || (a.heat ?? 99) - (b.heat ?? 99) || (a.lane ?? 99) - (b.lane ?? 99));
   const cutsInfo = (n) => { cutsOf(n); return cutsMemo.get(n); };
   return { rows, swimmers, official, sources, results, sessions, events, legsOf, notices, notifyKey, meetOut, gnotes, tags, sessOut, assigns: [...assigns.values()], meetCuts, cutsOf, cutsInfo };
+}
+
+// Open warm-up (finals, championship meets): the pool opens at one time and each swimmer arrives by the time set for
+// their earliest event, e.g. "200 FL & 100 FR arrive by 8:30". Set per session (block) in Setup; last `owu` op wins.
+// data: { block, on, opens, groups: [{ keys: ['200|Fly'], time }], extra: { name, info }, note }. Times are "08:30 AM".
+// Events are picked by distance and stroke (girls and boys, every age group), so a key is `dist|stroke` (relays `dist|stroke|R`).
+const ABBR = { Fly: 'FL', Back: 'BK', Breast: 'BR', Free: 'FR', IM: 'IM' };
+export function owuKey(ev) {
+  if (!ev || !ev.dist) return null;
+  const relay = !!ev.relay || /relay/i.test(ev.stroke || '');
+  const st = String(ev.stroke || '').replace(/\s*relay$/i, '').replace(/^Freestyle$/i, 'Free') || 'Free';
+  return `${ev.dist}|${st}${relay ? '|R' : ''}`;
+}
+export function owuLabel(key) {
+  const [dist, st, r] = String(key).split('|');
+  return r ? `${dist} ${st === 'Medley' ? 'medley' : 'free'} relay` : `${dist} ${ABBR[st] || st}`;
+}
+export const owuGroupLabel = (g) => (g.keys || []).map(owuLabel).join(' & ');
+const cleanTime = (t) => { const n = clockMin(t || ''); return n == null ? '' : minClock(n); };
+function cleanOwu(d, o) {
+  const groups = (Array.isArray(d.groups) ? d.groups : []).map((g) => ({ keys: (g.keys || []).map(String).filter(Boolean), time: cleanTime(g.time) })).filter((g) => g.keys.length && g.time)
+    .sort((a, b) => clockMin(a.time) - clockMin(b.time));
+  const x = d.extra || {};
+  return { block: d.block, opens: cleanTime(d.opens), groups, extra: x.name || x.info ? { name: String(x.name || '').slice(0, 120), info: String(x.info || '').slice(0, 300) } : null, note: String(d.note || '').slice(0, 400), by: o.by, at: o.at };
+}
+function shiftOwu(w, m) {
+  const sh = (t) => { const n = clockMin(t || ''); return n == null ? t : minClock(n + m); };
+  return { ...w, opens: sh(w.opens), groups: w.groups.map((g) => ({ ...g, time: sh(g.time) })) };
+}
+// The distance/stroke keys of a block's events, in event order (for the editor's chips).
+export function blockOwuKeys(block, events) {
+  const out = [];
+  for (const s of block.sessions) for (const e of s.events || []) { const k = owuKey(events[e.num]); if (k && !out.includes(k)) out.push(k); }
+  return out;
+}
+// Each swimmer's arrival in a block with open warm-up: the earliest group holding any of their (unscratched) events,
+// relays counted for their legs. Map(swimmer id -> { time, label, events: [titles] }); swimmers with no group get null.
+export function owuArrivals(block, rows) {
+  const w = block && block.owu;
+  const out = new Map();
+  if (!w) return out;
+  const ns = new Set(block.sessions.map((s) => s.n));
+  const keysOf = new Map();
+  const add = (id, k) => { if (id == null || typeof id !== 'number') return; (keysOf.get(id) || keysOf.set(id, new Set()).get(id)).add(k); };
+  for (const r of rows) {
+    if (!ns.has(r.session) || r.scratched) continue;
+    const k = owuKey(r.ev);
+    if (r.relay) for (const x of r.legs || []) add(x, k); else add(r.swimmerId, k);
+  }
+  for (const [id, ks] of keysOf) {
+    const g = w.groups.find((x) => x.keys.some((k) => ks.has(k)));
+    out.set(id, g ? { time: g.time, label: owuGroupLabel({ keys: g.keys.filter((k) => ks.has(k)) }) } : null);
+  }
+  return out;
 }
 
 // Entry time vs prelims: every swim is measured against the swimmer's entry time (best time, time dropped);
@@ -342,6 +398,7 @@ export function blocksOf(sessions) {
     b.start = st.length ? minClock(Math.min(...st)) : ss[0].start;
     b.finish = fi.length ? minClock(Math.max(...fi)) : ss[0].finish;
     b.warmup = (ss.find((x) => x.warmup) || {}).warmup || null;
+    b.owu = ss.map((x) => x.owu).find(Boolean) || null;
     b.nsea = ss.some((x) => x.nsea !== false);
     b.note = ss.map((x) => x.note).filter(Boolean)[0] || '';
   }
