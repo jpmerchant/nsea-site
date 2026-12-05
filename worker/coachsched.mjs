@@ -24,6 +24,7 @@ import { loadConfig as loadSched, seasonFor, addDays, dow, mondayOf, etToday, pa
 import { SCHED_GROUPS } from '../src/data/schedule-defaults.mjs';
 import { MSG_TYPES, msgCfg, parseMsgs, fill, postChat, isShortNotice, weekChanges, etNow, dueNow, WEBHOOK_OK } from './coachchat.mjs';
 import { saInfo, calendarRoute, calPut, calDelete, calPing, appsScriptCode, SCRIPT_URL_OK } from './google.mjs';
+import { notify, notesFor, markRead, prefsOf, savePrefs, ensureFeed, newCoachTopic, newFeedToken, pushTo, icsCalendar, TOPIC_OK as COACH_TOPIC_OK } from './coachnotify.mjs';
 
 const KEY = 'coaching-schedule';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,6 +38,8 @@ const TOPIC_OK = /^[A-Za-z0-9_-]{12,64}$/;
 const DAY3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 // ---------- small helpers ----------
+// A time-off line nobody is lined up for yet (or whose named cover said no): an open shift anyone free can pick up.
+export const isOpen = (l) => l.slot !== 'day' && (l.cover_how === 'none' || (l.cover_how === 'coach' && l.cover_status === 'declined'));
 export const toMin = (hm) => (HM.test(hm || '') ? +hm.slice(0, 2) * 60 + +hm.slice(3) : null);
 const hm4 = (s) => s.slice(0, 2) + ':' + s.slice(2);
 export function fmt12(hm) { const m = toMin(hm); if (m == null) return ''; const h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); }
@@ -160,28 +163,35 @@ export function buildDays(sched, cfg, coaches, changes, lines, dates, assigns = 
       const e = todays.find((x) => x.key === a.slot);
       if (!e) continue;
       if (a.kind === 'remove') e.coaches = e.coaches.filter((c) => c.id !== a.coach_id);
-      else if (byId[a.coach_id] && !e.coaches.some((c) => c.id === a.coach_id)) { const p = person(a.coach_id, 'regular'); p.assigned = true; e.coaches.push(p); }
+      else if (byId[a.coach_id] && !e.coaches.some((c) => c.id === a.coach_id)) { const p = person(a.coach_id, 'regular'); p.assigned = true; if (/^swap #/.test(a.note || '')) p.swap = true; e.coaches.push(p); }
       e.adjusted = true;
     }
     for (const ln of (lines || []).filter((l) => l.date === d && LIVE.includes(l.status))) {
       const e = todays.find((x) => x.key === ln.slot);
       if (!e) continue;
       const cover = ln.cover_how === 'coach' && ln.cover_id && ln.cover_status !== 'declined' ? ln.cover_id : null;
+      const name = byId[ln.coach_id] ? firstName(byId[ln.coach_id].name) : '?';
       if (ln.status === 'approved') {
         let c = e.coaches.find((x) => x.id === ln.coach_id);
         if (!c && e.rotation) continue; // not their turn on an alternating day: nothing to cover
         if (!c) { c = person(ln.coach_id, 'regular'); e.coaches.push(c); }
         c.status = ln.part === 'all' ? 'out' : ln.part; c.at = ln.at_time || ''; c.request_id = ln.request_id;
         if (cover && !e.coaches.some((x) => x.id === cover && x.status === 'on')) {
-          const cv = person(cover, 'cover'); cv.for = ln.coach_id; cv.part = ln.part; cv.at = ln.at_time || ''; cv.confirmed = ln.cover_status === 'accepted';
+          const cv = person(cover, 'cover'); cv.for = ln.coach_id; cv.part = ln.part; cv.at = ln.at_time || ''; cv.confirmed = ln.cover_status === 'accepted'; cv.via = ln.cover_via || '';
           e.coaches = e.coaches.filter((x) => x.id !== cover); e.coaches.push(cv);
         }
       } else {
-        e.pending.push({ request_id: ln.request_id, coach_id: ln.coach_id, name: byId[ln.coach_id] ? firstName(byId[ln.coach_id].name) : '?', part: ln.part, at: ln.at_time || '',
-          cover: cover && byId[cover] ? firstName(byId[cover].name) : '', how: ln.cover_how, status: ln.status });
+        e.pending.push({ request_id: ln.request_id, coach_id: ln.coach_id, name, part: ln.part, at: ln.at_time || '',
+          cover: cover && byId[cover] ? firstName(byId[cover].name) : '', how: ln.cover_how, via: ln.cover_via || '', status: ln.status });
       }
+      // An open shift: the coach is out and nobody is lined up yet (or the named cover said no). Any free coach can pick it up.
+      if (ln.id && isOpen(ln)) (e.open = e.open || []).push({ line_id: ln.id, request_id: ln.request_id, coach_id: ln.coach_id, name, part: ln.part, at: ln.at_time || '', status: ln.status });
     }
     for (const e of todays) {
+      if (e.cancelled) e.open = [];
+      e.open = e.open || [];
+      // two or more coaches off the same practice that day (approved or still waiting): JP should see it
+      e.offCount = new Set([...e.coaches.filter((c) => c.role === 'regular' && c.status !== 'on').map((c) => c.id), ...e.pending.map((p) => p.coach_id)]).size;
       e.onDeck = e.coaches.filter((c) => c.status !== 'out').length;
       e.toAssign = !e.cancelled && !!e.rotation && e.onDeck === 0;
       e.uncovered = !e.cancelled && e.onDeck === 0 && !e.toAssign;
@@ -190,6 +200,21 @@ export function buildDays(sched, cfg, coaches, changes, lines, dates, assigns = 
     out.push(...todays);
   }
   return out;
+}
+
+// Coaches free to take practice e (from the same day's entries): active, not on deck at an overlapping practice,
+// not out that day, and not already on this practice. exclude: the coach who is off.
+export function freeFor(todays, e, coaches, exclude) {
+  const s = toMin(e.start), t = toMin(e.end), d = e.date;
+  const busy = new Set(todays.filter((o) => o !== e && !o.cancelled && s != null && o.start && toMin(o.start) < t && toMin(o.end) > s)
+    .flatMap((o) => o.coaches.filter((c) => c.status !== 'out').map((c) => c.id)));
+  const out = new Set(todays.flatMap((o) => o.coaches.filter((c) => c.status === 'out').map((c) => c.id)));
+  return coaches.filter((c) => c.id !== exclude && activeOn(c, d) && c.active && !busy.has(c.id) && !out.has(c.id) && !e.coaches.some((x) => x.id === c.id && x.status !== 'out')).map((c) => c.id);
+}
+// Other coaches off the same practice that day (approved, or still waiting for JP).
+export function alsoOff(e, exclude) {
+  return [...e.coaches.filter((c) => c.role === 'regular' && c.status !== 'on' && c.id !== exclude).map((c) => c.name),
+    ...e.pending.filter((p) => p.coach_id !== exclude).map((p) => p.name + ' (waiting)')];
 }
 
 // Minutes each coach was on deck, per date: [{ coach_id, date, minutes, slots: [...] }]
@@ -259,7 +284,7 @@ async function push(env, cfg, title, body, click, fetchImpl = fetch) {
 }
 const chat = (env, cfg, text, fetchImpl = fetch, threadKey = null) => postChat(cfg.settings, text, threadKey, fetchImpl);
 function coverText(cfg, l, byId) {
-  if (l.cover_how === 'coach') return l.cover_id && byId[l.cover_id] ? `${firstName(byId[l.cover_id].name)} covering${l.cover_status === 'accepted' ? '' : l.cover_status === 'declined' ? ' (declined)' : ' (not confirmed yet)'}` : 'no cover named';
+  if (l.cover_how === 'coach') return l.cover_id && byId[l.cover_id] ? `${firstName(byId[l.cover_id].name)} covering${l.cover_via === 'pickup' ? ' (picked it up)' : l.cover_via === 'arranged' && l.cover_status !== 'declined' ? ' (lined up' + (l.cover_status === 'accepted' ? ', confirmed)' : ', to confirm)') : ''}${l.cover_status === 'accepted' || l.cover_via === 'pickup' || l.cover_via === 'arranged' ? '' : l.cover_status === 'declined' ? ' (declined)' : ' (not confirmed yet)'}` : 'no cover named';
   return { already: 'others already on deck', time: 'practice time to change', cancel: 'practice to be cancelled', none: 'not covered yet' }[l.cover_how] || '';
 }
 function lineText(cfg, l, byId) {
@@ -435,16 +460,20 @@ export function parseLines(list, coachId, coachIds, today, manager) {
     if (!/^([A-Za-z]+\|(AM|PM)|dry:[a-z0-9-]{1,24}|day)$/.test(slot)) return { error: 'Choose the practice for each line.' };
     const part = PARTS.includes(l.part) ? l.part : 'all', at = clean(l.at_time, 5);
     if (part !== 'all' && !HM.test(at)) return { error: `${shortDay(date)}: give the time you'll arrive or leave.` };
-    let how = COVER_HOW.includes(l.cover_how) ? l.cover_how : null;
+    // "arranged": the coach lined up the cover before asking (the preferred way). It is still a coach cover the
+    // covering coach confirms; cover_via remembers it was lined up ahead.
+    const arranged = l.cover_how === 'arranged';
+    let how = arranged ? 'coach' : COVER_HOW.includes(l.cover_how) ? l.cover_how : null;
     if (slot !== 'day' && !how) return { error: `${shortDay(date)} ${slot.replace('|', ' ')}: say how it will be covered.` };
     let cover = l.cover_id ? +l.cover_id : null;
     if (how === 'coach') {
       if (!cover || !coachIds.has(cover)) return { error: `${shortDay(date)} ${slot.replace('|', ' ')}: choose the covering coach.` };
       if (cover === coachId) return { error: 'You can’t cover your own practice.' };
     } else cover = null;
+    const via = how === 'coach' ? (arranged ? 'arranged' : ['arranged', 'pickup', 'jp'].includes(l.cover_via) ? l.cover_via : 'asked') : '';
     if (slot === 'day') how = 'none';
     if (out.some((x) => x.date === date && x.slot === slot)) return { error: `${shortDay(date)} ${slot.replace('|', ' ')} is listed twice.` };
-    out.push({ date, slot, part, at_time: part === 'all' ? '' : at, cover_id: cover, cover_how: how, cover_note: clean(l.cover_note, 200) });
+    out.push({ date, slot, part, at_time: part === 'all' ? '' : at, cover_id: cover, cover_how: how, cover_via: via, cover_note: clean(l.cover_note, 200) });
   }
   if (!out.length) return { error: 'Choose at least one practice.' };
   if (out.length > 120) return { error: 'That is too many practices for one request. Split it up.' };
@@ -460,8 +489,12 @@ async function writeLines(env, id, lines, old = []) {
     const o = old.find((x) => x.date === l.date && x.slot === l.slot);
     const same = o && o.cover_id === l.cover_id && o.cover_how === l.cover_how;
     const cs = l.cover_how === 'coach' ? (same && o.cover_status ? o.cover_status : 'asked') : '';
-    await env.DB.prepare(`INSERT INTO co_lines (request_id, date, slot, part, at_time, cover_id, cover_how, cover_note, cover_status, captyn, sched_change_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
-      .bind(id, l.date, l.slot, l.part, l.at_time, l.cover_id, l.cover_how, l.cover_note, cs, same ? o.captyn : 0, o ? o.sched_change_id : null, o ? o.added_at || null : null).run();
+    // A cover that didn't change keeps how it came about (a pickup stays a pickup); a new one is asked now.
+    const via = l.cover_how === 'coach' ? (same && o.cover_via && l.cover_via !== 'arranged' ? o.cover_via : l.cover_via || 'asked') : '';
+    await env.DB.prepare(`INSERT INTO co_lines (request_id, date, slot, part, at_time, cover_id, cover_how, cover_note, cover_status, captyn, sched_change_id, added_at, cover_via, asked_at, reminded_at, eve_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?, ?, ?)`)
+      .bind(id, l.date, l.slot, l.part, l.at_time, l.cover_id, l.cover_how, l.cover_note, cs, same ? o.captyn : 0, o ? o.sched_change_id : null, o ? o.added_at || null : null,
+        via, cs === 'asked' ? (same && o.asked_at ? o.asked_at : new Date().toISOString().replace('T', ' ').slice(0, 19)) : null, same ? o.reminded_at || null : null, same ? o.eve_at || null : null).run();
   }
 }
 // "Change the practice time" / "cancel" -> a suggestion in the Practice Schedule queue (JP still approves it there).
@@ -525,12 +558,44 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
   const link = (id) => `${origin}/admin/#timeoff-${id}`;
   const current = (c) => !!c.active && (!c.ended_on || c.ended_on >= today);
   const pubCoaches = coaches.map((c) => ({ id: c.id, name: c.name, first: firstName(c.name), active: current(c) ? 1 : 0, started_on: c.started_on, ended_on: c.ended_on, linked: !!c.email }));
+  const first = (id) => (byId[id] ? firstName(byId[id].name) : 'A coach');
+  const tell = (to, n) => notify(env, to, n, fetchImpl).catch((e) => console.error('coach note', e && e.message));
+  const lineWhat = (l) => `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}${l.part === 'late' ? ` (until ${fmt12(l.at_time)})` : l.part === 'early' ? ` (from ${fmt12(l.at_time)})` : ''}`;
+  // Who is asked to cover what, after a request is sent or edited: one note per covering coach.
+  const askCovers = async (req, before = []) => {
+    const fresh = req.lines.filter((l) => l.cover_how === 'coach' && l.cover_status === 'asked' && l.date >= today
+      && !before.some((o) => o.date === l.date && o.slot === l.slot && o.cover_id === l.cover_id && o.cover_how === 'coach' && o.cover_status === 'asked'));
+    for (const cid of [...new Set(fresh.map((l) => l.cover_id))]) {
+      const mine = fresh.filter((l) => l.cover_id === cid), arranged = mine.every((l) => l.cover_via === 'arranged');
+      await tell(cid, { kind: 'cover', link: '#timeoff-' + req.id,
+        title: arranged ? `${first(req.coach_id)} says you agreed to cover: please confirm` : `${first(req.coach_id)} asks if you can cover`,
+        body: mine.map(lineWhat).join(', ') });
+    }
+  };
+  // "Also off": other coaches off the same practice that day, for JP's alert.
+  const offWarnings = async (req) => {
+    const ls = req.lines.filter((l) => l.slot !== 'day');
+    if (!ls.length) return '';
+    const { entries } = await scheduleFor(env, ls[0].date, ls[ls.length - 1].date, ctx);
+    const out = ls.map((l) => { const e = entries.find((x) => x.date === l.date && x.key === l.slot); const o = e ? alsoOff(e, req.coach_id) : []; return o.length ? `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}: ${o.join(', ')} also off` : ''; }).filter(Boolean);
+    return out.length ? '\n⚠ ' + out.join('; ') : '';
+  };
+  // New open shifts go to every other coach who can sign in.
+  const announceOpen = async (req, before = [], skip = null) => {
+    if (!['pending', 'info', 'approved'].includes(req.status)) return;
+    const fresh = req.lines.filter((l) => isOpen(l) && l.date >= today && !before.some((o) => o.date === l.date && o.slot === l.slot && isOpen(o)));
+    if (!fresh.length) return;
+    for (const c of coaches.filter((x) => current(x) && x.email && x.id !== req.coach_id && x.id !== skip))
+      await tell(c.id, { kind: 'open', link: '#cs-open', title: `Open shift${fresh.length === 1 ? '' : 's'}: ${first(req.coach_id)} needs a cover`, body: fresh.map(lineWhat).join(', ') + '. Pick it up on the Schedule or Time off tab.' });
+  };
 
   // The schedule for a week (any coach): entries plus a summary per coach.
   if (method === 'GET' && path === '/coachsched') {
     const monday = mondayOf(DATE.test(body.week || '') ? body.week : today);
     const { entries } = await scheduleFor(env, monday, addDays(monday, 6), ctx);
     const minutes = coverageMinutes(entries);
+    // open shifts: can I pick this one up? (free then, and not my own time off)
+    for (const e of entries) for (const op of e.open || []) op.canTake = !!myId && op.coach_id !== myId && freeFor(entries.filter((x) => x.date === e.date), e, pubCoaches, op.coach_id).includes(myId);
     const waiting = manager ? (await env.DB.prepare(`SELECT COUNT(*) n FROM co_requests WHERE status = 'pending'`).first()).n : 0;
     const askedMe = myId ? (await env.DB.prepare(`SELECT COUNT(*) n FROM co_lines l JOIN co_requests r ON r.id = l.request_id WHERE l.cover_id = ? AND l.cover_status = 'asked' AND r.status IN ('pending','info','approved') AND l.date >= ?`).bind(myId, today).first()).n : 0;
     return json({ manager, mineId: myId, today, monday, coaches: pubCoaches, groups: SCHED_GROUPS, entries, waiting, askedMe,
@@ -605,8 +670,9 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
   }
 
   // The form: a coach's practices on each date, with who is free to cover each one.
+  // (Any coach may read another coach's practices: everyone sees the full schedule. Used to pick a swap.)
   if (method === 'GET' && path === '/coachsched/slots') {
-    const cid = manager && body.coach_id ? +body.coach_id : myId;
+    const cid = body.coach_id ? +body.coach_id : myId;
     const from = DATE.test(body.from || '') ? body.from : today, to = DATE.test(body.to || '') ? body.to : from;
     if (!cid || !coachIds.has(cid)) return fail(400, 'Choose a coach.');
     if (to < from || daysApart(from, to) > 62) return fail(400, 'Choose up to two months at a time.');
@@ -614,11 +680,10 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     const days = datesBetween(from, to).map((d) => {
       const todays = entries.filter((e) => e.date === d);
       const slots = todays.filter((e) => e.coaches.some((c) => c.id === cid && c.role === 'regular')).map((e) => {
-        const s = toMin(e.start), t = toMin(e.end);
-        const busy = new Set(todays.filter((o) => o !== e && !o.cancelled && s != null && o.start && toMin(o.start) < t && toMin(o.end) > s).flatMap((o) => o.coaches.filter((c) => c.status === 'on').map((c) => c.id)));
-        const out = new Set(todays.flatMap((o) => o.coaches.filter((c) => c.status === 'out').map((c) => c.id)));
-        const free = pubCoaches.filter((c) => c.id !== cid && activeOn(c, d) && c.active && !busy.has(c.id) && !out.has(c.id) && !e.coaches.some((x) => x.id === c.id && x.status === 'on')).map((c) => c.id);
-        return { key: e.key, label: e.label, kind: e.kind, text: e.text, start: e.start, end: e.end, cancelled: e.cancelled, others: e.coaches.filter((c) => c.id !== cid && c.status === 'on').map((c) => c.name), free };
+        const free = freeFor(todays, e, pubCoaches, cid);
+        const me1 = e.coaches.find((c) => c.id === cid);
+        return { key: e.key, label: e.label, kind: e.kind, text: e.text, start: e.start, end: e.end, cancelled: e.cancelled, others: e.coaches.filter((c) => c.id !== cid && c.status === 'on').map((c) => c.name), free,
+          alsoOff: alsoOff(e, cid), mineOff: !!me1 && me1.status !== 'on' };
       });
       return { date: d, label: shortDay(d), slots };
     });
@@ -635,7 +700,10 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     const posts = ids.length ? (await env.DB.prepare(`SELECT * FROM co_posts WHERE request_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
     const hist = ids.length ? (await env.DB.prepare(`SELECT * FROM co_history WHERE request_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`).bind(...ids).all()).results : [];
     const visible = rows.filter((r) => manager || r.coach_id === myId || lines.some((l) => l.request_id === r.id && l.cover_id === myId))
-      .map((r) => ({ ...r, name: byId[r.coach_id] ? byId[r.coach_id].name : '?', lines: lines.filter((l) => l.request_id === r.id).map((l) => ({ ...l, label: slotLabel(cfg, l.slot) })),
+      .map((r) => ({ ...r, name: byId[r.coach_id] ? byId[r.coach_id].name : '?', lines: lines.filter((l) => l.request_id === r.id).map((l) => ({ ...l, label: slotLabel(cfg, l.slot),
+          // other coaches off the same practice that day (live requests), so JP sees two out at once
+          alsoOff: l.slot === 'day' ? [] : [...new Set(lines.filter((x) => x.date === l.date && x.slot === l.slot && x.request_id !== r.id && LIVE.includes((rows.find((y) => y.id === x.request_id) || {}).status)
+            && (rows.find((y) => y.id === x.request_id) || {}).coach_id !== r.coach_id).map((x) => first((rows.find((y) => y.id === x.request_id) || {}).coach_id)))] })),
         posts: manager ? posts.filter((p) => p.request_id === r.id) : [], history: hist.filter((h) => h.request_id === r.id) }));
     return json({ manager, mineId: myId, today, requests: visible, coaches: pubCoaches });
   }
@@ -652,8 +720,14 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     await writeLines(env, id, p.lines);
     await history(env, id, me.email, self ? 'added and approved' : 'submitted', p.lines.map((l) => `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}`).join(', '));
     const req = await loadRequest(env, id);
+    const warn = await offWarnings(req);
     if (self) await scheduleSuggestions(env, req, cfg, me.email);
-    else if (cid === myId || !manager) await push(env, cfg, `Time off: ${byId[cid].name}`, req.lines.map((l) => `${shortDay(l.date)} ${lineText(cfg, l, byId)}`).join('\n').slice(0, 900), link(id), fetchImpl);
+    else if (cid === myId || !manager) {
+      await push(env, cfg, `Time off: ${byId[cid].name}`, (req.lines.map((l) => `${shortDay(l.date)} ${lineText(cfg, l, byId)}`).join('\n') + warn).slice(0, 900), link(id), fetchImpl);
+      await tell('managers', { kind: 'request', link: '#timeoff-' + id, title: `Time off from ${first(cid)}: waiting for you`, body: req.lines.map(lineWhat).join(', ') + warn });
+    }
+    if (cid !== myId) await tell(cid, { kind: 'request', link: '#timeoff-' + id, title: `${first(myId)} added time off for you`, body: req.lines.map(lineWhat).join(', ') });
+    await askCovers(req); await announceOpen(req);
     await sync(id);
     await log('time off request', `${byId[cid].name}: ${p.lines.length} practice${p.lines.length === 1 ? '' : 's'}`);
     return json({ ok: true, id, status: self ? 'approved' : 'pending' });
@@ -674,7 +748,7 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       if (p.error) return fail(400, p.error);
       // Past days can't be changed by a coach: keep them as they were
       const keepPast = manager ? [] : r.lines.filter((l) => l.date < today);
-      const lines = [...keepPast.map((l) => ({ date: l.date, slot: l.slot, part: l.part, at_time: l.at_time, cover_id: l.cover_id, cover_how: l.cover_how, cover_note: l.cover_note })), ...p.lines.filter((l) => l.date >= today || manager)];
+      const lines = [...keepPast.map((l) => ({ date: l.date, slot: l.slot, part: l.part, at_time: l.at_time, cover_id: l.cover_id, cover_how: l.cover_how, cover_via: l.cover_via, cover_note: l.cover_note })), ...p.lines.filter((l) => l.date >= today || manager)];
       const selfOk = own && manager;
       const status = selfOk ? 'approved' : (r.status === 'approved' || r.status === 'info' || r.status === 'denied' || r.status === 'withdrawn') && !manager ? 'pending' : r.status;
       await env.DB.prepare(`UPDATE co_requests SET note = ?, status = ?, edited_after_ok = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
@@ -683,7 +757,15 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       await history(env, id, me.email, 'edited', status !== r.status ? `back to ${status}` : '');
       const req = await loadRequest(env, id);
       if (status === 'approved') await scheduleSuggestions(env, req, cfg, me.email);
-      if (!manager) await push(env, cfg, `Time off edited: ${who}${r.status === 'approved' ? ' (was approved)' : ''}`, req.lines.map((l) => `${shortDay(l.date)} ${lineText(cfg, l, byId)}`).join('\n').slice(0, 900), link(id), fetchImpl);
+      if (!manager) {
+        const warn = await offWarnings(req);
+        await push(env, cfg, `Time off edited: ${who}${r.status === 'approved' ? ' (was approved)' : ''}`, (req.lines.map((l) => `${shortDay(l.date)} ${lineText(cfg, l, byId)}`).join('\n') + warn).slice(0, 900), link(id), fetchImpl);
+        await tell('managers', { kind: 'request', link: '#timeoff-' + id, title: `${first(r.coach_id)} edited time off${r.status === 'approved' ? ' (was approved)' : ''}`, body: req.lines.map(lineWhat).join(', ') + warn });
+      }
+      // covering coaches taken off the request are told they're no longer needed
+      for (const cid of [...new Set(r.lines.filter((o) => o.cover_how === 'coach' && o.cover_status !== 'declined' && o.date >= today && !req.lines.some((l) => l.date === o.date && l.slot === o.slot && l.cover_id === o.cover_id && l.cover_how === 'coach')).map((o) => o.cover_id))])
+        await tell(cid, { kind: 'cover', link: '#timeoff-' + id, title: `${first(r.coach_id)} no longer needs you to cover`, body: r.lines.filter((o) => o.cover_id === cid && !req.lines.some((l) => l.date === o.date && l.slot === o.slot && l.cover_id === cid)).map(lineWhat).join(', ') });
+      await askCovers(req, r.lines); await announceOpen(req, r.lines);
       await sync(id);
       await log('edit time off', `${who} #${id}`);
       return json({ ok: true, status });
@@ -693,7 +775,12 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       if (r.status === 'withdrawn') return json({ ok: true });
       await env.DB.prepare(`UPDATE co_requests SET status = 'withdrawn', updated_by = ?, updated_at = datetime('now') WHERE id = ?`).bind(me.email, id).run();
       await history(env, id, me.email, 'withdrawn', clean(body.reason, 300));
-      if (!manager) await push(env, cfg, `Time off withdrawn: ${who}`, r.lines.map((l) => shortDay(l.date) + ' ' + slotLabel(cfg, l.slot)).join(', ').slice(0, 600), link(id), fetchImpl);
+      if (!manager) {
+        await push(env, cfg, `Time off withdrawn: ${who}`, r.lines.map((l) => shortDay(l.date) + ' ' + slotLabel(cfg, l.slot)).join(', ').slice(0, 600), link(id), fetchImpl);
+        await tell('managers', { kind: 'request', link: '#timeoff-' + id, title: `${first(r.coach_id)} withdrew time off`, body: r.lines.map(lineWhat).join(', ') });
+      } else if (!own) await tell(r.coach_id, { kind: 'decided', link: '#timeoff-' + id, title: 'Your time off was withdrawn by JP', body: r.lines.map(lineWhat).join(', ') });
+      for (const cid of [...new Set(r.lines.filter((l) => l.cover_how === 'coach' && l.cover_status !== 'declined' && l.date >= today).map((l) => l.cover_id))])
+        await tell(cid, { kind: 'cover', link: '#timeoff-' + id, title: `${first(r.coach_id)} withdrew: you’re no longer needed to cover`, body: r.lines.filter((l) => l.cover_id === cid).map(lineWhat).join(', ') });
       await sync(id);
       await log('withdraw time off', `${who} #${id}`);
       return json({ ok: true });
@@ -708,28 +795,38 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
         .bind(status, reply, me.email, status, id).run();
       await history(env, id, me.email, status, reply);
       if (status === 'approved') await scheduleSuggestions(env, await loadRequest(env, id), cfg, me.email);
+      if (r.coach_id !== myId) await tell(r.coach_id, { kind: 'decided', link: '#timeoff-' + id,
+        title: { approved: 'Your time off is approved', denied: 'Your time off was denied', info: 'JP needs more information about your time off' }[status],
+        body: r.lines.map(lineWhat).join(', ') + (reply ? `\nJP: ${reply}` : '') });
+      if (status === 'approved') for (const cid of [...new Set(r.lines.filter((l) => l.cover_how === 'coach' && l.cover_status === 'accepted' && l.date >= today).map((l) => l.cover_id))])
+        await tell(cid, { kind: 'cover', link: '#timeoff-' + id, title: `Approved: you’re covering for ${first(r.coach_id)}`, body: r.lines.filter((l) => l.cover_id === cid).map(lineWhat).join(', ') });
       await sync(id);
       await log(`time off ${status}`, `${who} #${id}`);
       return json({ ok: true, status });
     }
   }
 
-  m = path.match(/^\/coachsched\/lines\/(\d+)\/(cover|captyn|assign)$/);
+  m = path.match(/^\/coachsched\/lines\/(\d+)\/(cover|captyn|assign|pickup)$/);
   if (method === 'POST' && m) {
     const l = await env.DB.prepare(`SELECT l.*, r.coach_id, r.status FROM co_lines l JOIN co_requests r ON r.id = l.request_id WHERE l.id = ?`).bind(+m[1]).first();
     if (!l) return fail(404, 'That practice was not found.');
     if (m[2] === 'assign') {
       if (!manager) return fail(403, 'Only JP (or the Staff records role) assigns coverage.');
       const cid = +body.cover_id;
+      const was = l.cover_how === 'coach' && l.cover_status !== 'declined' ? l.cover_id : null;
       if (body.cover_how && body.cover_how !== 'coach') {
         if (!COVER_HOW.includes(body.cover_how)) return fail(400, 'Unknown cover.');
-        await env.DB.prepare(`UPDATE co_lines SET cover_how = ?, cover_id = NULL, cover_status = '' WHERE id = ?`).bind(body.cover_how, l.id).run();
+        await env.DB.prepare(`UPDATE co_lines SET cover_how = ?, cover_id = NULL, cover_status = '', cover_via = '' WHERE id = ?`).bind(body.cover_how, l.id).run();
       } else {
         if (!coachIds.has(cid) || cid === l.coach_id) return fail(400, 'Choose the covering coach.');
-        await env.DB.prepare(`UPDATE co_lines SET cover_how = 'coach', cover_id = ?, cover_status = 'accepted' WHERE id = ?`).bind(cid, l.id).run();
+        await env.DB.prepare(`UPDATE co_lines SET cover_how = 'coach', cover_id = ?, cover_status = 'accepted', cover_via = 'jp' WHERE id = ?`).bind(cid, l.id).run();
       }
       const what = body.cover_how && body.cover_how !== 'coach' ? body.cover_how : firstName(byId[cid].name);
-      await history(env, l.request_id, me.email, 'cover assigned', `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}: ${what}`);
+      await history(env, l.request_id, me.email, l.cover_via === 'pickup' && body.cover_how === 'none' ? 'pickup undone' : 'cover assigned', `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}: ${what}`);
+      if (was && was !== cid && was !== myId) await tell(was, { kind: 'cover', link: '#timeoff-' + l.request_id, title: `JP changed the cover: you’re no longer covering for ${first(l.coach_id)}`, body: lineWhat(l) });
+      if (!(body.cover_how && body.cover_how !== 'coach') && cid !== myId && cid !== was) await tell(cid, { kind: 'assigned', link: '#timeoff-' + l.request_id, title: `JP put you on to cover for ${first(l.coach_id)}`, body: lineWhat(l) });
+      if (l.coach_id !== myId) await tell(l.coach_id, { kind: 'cover', link: '#timeoff-' + l.request_id, title: `JP set the cover for your time off`, body: `${lineWhat(l)}: ${body.cover_how && body.cover_how !== 'coach' ? coverText(cfg, { cover_how: body.cover_how }, byId) : first(cid) + ' covering'}` });
+      if (body.cover_how === 'none' && LIVE.includes(l.status)) await announceOpen({ id: l.request_id, coach_id: l.coach_id, status: l.status, lines: [{ ...l, cover_how: 'none' }] });
       if (l.status === 'approved') await scheduleSuggestions(env, await loadRequest(env, l.request_id), cfg, me.email);
       await sync(l.request_id);
       await log('assign cover', `#${l.request_id} ${shortDay(l.date)} ${slotLabel(cfg, l.slot)}: ${what}`);
@@ -740,6 +837,26 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       await env.DB.prepare(`UPDATE co_lines SET captyn = ? WHERE id = ?`).bind(body.on ? 1 : 0, l.id).run();
       return json({ ok: true });
     }
+    if (m[2] === 'pickup') {
+      // A coach picks up an open shift. It counts straight away (JP's choice, 2026-12-05); JP is told and can undo it.
+      if (!myId) return fail(403, 'Only a coach with a staff record can pick up a shift.');
+      if (l.coach_id === myId) return fail(400, 'That is your own time off.');
+      if (!LIVE.includes(l.status) || l.date < today) return fail(400, 'That shift is no longer open.');
+      if (!isOpen(l)) return fail(409, l.cover_how === 'coach' && l.cover_id ? `${first(l.cover_id)} is already covering it.` : 'That shift is no longer open.');
+      const { entries } = await scheduleFor(env, l.date, l.date, ctx);
+      const e = entries.find((x) => x.key === l.slot);
+      if (!e || e.cancelled) return fail(400, 'That practice isn’t on the schedule any more.');
+      if (!freeFor(entries.filter((x) => x.date === l.date), e, pubCoaches, l.coach_id).includes(myId)) return fail(409, 'You’re coaching or off at that time, so you can’t take it.');
+      const res = await env.DB.prepare(`UPDATE co_lines SET cover_how = 'coach', cover_id = ?, cover_status = 'accepted', cover_via = 'pickup' WHERE id = ? AND (cover_how = 'none' OR (cover_how = 'coach' AND cover_status = 'declined'))`).bind(myId, l.id).run();
+      if (!res.meta.changes) return fail(409, 'Someone just picked it up.');
+      await history(env, l.request_id, me.email, 'picked up', `${byId[myId].name}: ${lineWhat(l)}`);
+      await push(env, cfg, `Shift picked up: ${first(myId)}`, `${first(myId)} is covering ${first(l.coach_id)}'s ${lineWhat(l)}. Undo it on the request if needed.`, link(l.request_id), fetchImpl);
+      await tell('managers', { kind: 'pickup', link: '#timeoff-' + l.request_id, title: `${first(myId)} picked up ${first(l.coach_id)}’s shift`, body: lineWhat(l) + '. You can undo it on the request.' });
+      await tell(l.coach_id, { kind: 'pickup', link: '#timeoff-' + l.request_id, title: `${first(myId)} is covering for you`, body: lineWhat(l) });
+      await sync(l.request_id);
+      await log('pick up shift', `${byId[myId].name} #${l.request_id} ${lineWhat(l)}`);
+      return json({ ok: true });
+    }
     if (l.cover_id !== myId && !manager) return fail(403, 'Only the covering coach can answer.');
     const ans = body.answer === 'accepted' ? 'accepted' : body.answer === 'declined' ? 'declined' : null;
     if (!ans || l.cover_how !== 'coach') return fail(400, 'Say whether you can cover it.');
@@ -747,6 +864,10 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     const cover = byId[l.cover_id] ? byId[l.cover_id].name : 'Covering coach';
     await history(env, l.request_id, me.email, ans === 'accepted' ? 'cover confirmed' : 'cover declined', `${cover}: ${shortDay(l.date)} ${slotLabel(cfg, l.slot)}${body.note ? ' – ' + clean(body.note, 200) : ''}`);
     if (ans === 'declined' && !manager) await push(env, cfg, `Cover declined: ${cover}`, `${shortDay(l.date)} ${slotLabel(cfg, l.slot)} for ${byId[l.coach_id] ? byId[l.coach_id].name : 'a coach'} is not covered.`, link(l.request_id), fetchImpl);
+    if (ans === 'declined' && !manager) await tell('managers', { kind: 'cover', link: '#timeoff-' + l.request_id, title: `${first(l.cover_id)} can’t cover ${first(l.coach_id)}`, body: lineWhat(l) + (body.note ? ' – ' + clean(body.note, 200) : '') + '. It is now an open shift.' });
+    if (l.coach_id !== myId) await tell(l.coach_id, { kind: 'cover', link: '#timeoff-' + l.request_id, title: ans === 'accepted' ? `${first(l.cover_id)} confirmed: covering for you` : `${first(l.cover_id)} can’t cover for you`,
+      body: lineWhat(l) + (body.note ? ' – ' + clean(body.note, 200) : '') + (ans === 'declined' ? '. It is now an open shift; edit your request or wait for someone to pick it up.' : '') });
+    if (ans === 'declined' && LIVE.includes(l.status)) await announceOpen({ id: l.request_id, coach_id: l.coach_id, status: l.status, lines: [{ ...l, cover_status: 'declined' }] }, [], l.cover_id);
     await sync(l.request_id);
     await log('cover ' + ans, `${cover} #${l.request_id}`);
     return json({ ok: true });
@@ -801,6 +922,166 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     return json({ ok: true, filled });
   }
 
+  // Open shifts from today on (two months): time-off lines nobody is lined up for. free: whether I could take it.
+  if (method === 'GET' && path === '/coachsched/open') {
+    const until = addDays(today, 62);
+    const rows = (await env.DB.prepare(`SELECT l.*, r.status, r.coach_id FROM co_lines l JOIN co_requests r ON r.id = l.request_id
+      WHERE r.status IN ('pending','info','approved') AND l.date >= ? AND l.date <= ? AND l.slot != 'day' AND (l.cover_how = 'none' OR (l.cover_how = 'coach' AND l.cover_status = 'declined')) ORDER BY l.date, l.id`).bind(today, until).all()).results;
+    let entries = [];
+    if (rows.length) entries = (await scheduleFor(env, rows[0].date, rows[rows.length - 1].date, ctx)).entries;
+    const open = rows.map((l) => {
+      const e = entries.find((x) => x.date === l.date && x.key === l.slot);
+      if (!e || e.cancelled) return null;
+      if (e.rotation && !e.coaches.some((c) => c.id === l.coach_id)) return null; // not their turn: nothing to cover
+      const free = freeFor(entries.filter((x) => x.date === l.date), e, pubCoaches, l.coach_id);
+      return { line_id: l.id, request_id: l.request_id, coach_id: l.coach_id, name: first(l.coach_id), date: l.date, day: shortDay(l.date), slot: l.slot, label: e.label, text: e.text,
+        part: l.part, at_time: l.at_time, status: l.status, declined: l.cover_how === 'coach' ? first(l.cover_id) : '', onDeck: e.coaches.filter((c) => c.status === 'on').map((c) => c.name),
+        mine: l.coach_id === myId, canTake: !!myId && l.coach_id !== myId && free.includes(myId), free: manager ? free : [] };
+    }).filter(Boolean);
+    return json({ manager, mineId: myId, open, coaches: pubCoaches });
+  }
+
+  // The bell: my notifications (and the managers' for JP). count=1 returns only the unread count.
+  if (method === 'GET' && path === '/coachsched/notes') {
+    const n = await notesFor(env, myId, manager, body.count ? 0 : 40);
+    return json(body.count ? { unread: n.unread } : n);
+  }
+  if (method === 'POST' && path === '/coachsched/notes/read') {
+    const changed = await markRead(env, myId, manager, body.all ? 'all' : body.ids);
+    return json({ ok: true, changed });
+  }
+
+  // My alerts: optional phone alerts (an ntfy topic of my own) and my personal calendar feed.
+  if (path === '/coachsched/me') {
+    if (!myId) return fail(400, 'Your sign-in isn’t linked to a coach record, so there is nothing to set up here.');
+    const p = await ensureFeed(env, myId);
+    if (method === 'POST') {
+      if (body.new_topic || (body.push_on && !COACH_TOPIC_OK.test(p.ntfy_topic || ''))) p.ntfy_topic = newCoachTopic();
+      if (body.push_on != null) p.push_on = body.push_on ? 1 : 0;
+      if (body.new_feed) p.feed_token = newFeedToken();
+      await savePrefs(env, myId, p);
+      if (body.test) {
+        const ok = await pushTo(p.ntfy_topic, 'NSEA coaching alerts are working', 'You will get an alert like this when someone asks you to cover, a shift opens up, or your time off is decided.', '#cs-alerts', fetchImpl);
+        return json({ ok, test: true });
+      }
+      await log('my alerts', `${byId[myId].name}: phone ${p.push_on ? 'on' : 'off'}${body.new_feed ? ', new calendar link' : ''}`);
+    }
+    return json({ push_on: !!p.push_on, topic: p.ntfy_topic, feed: `${origin}/api/coachfeed/${p.feed_token}.ics`, name: byId[myId].name });
+  }
+
+  // ----- shift swaps -----
+  const swapRes = await handleSwaps();
+  if (swapRes) return swapRes;
+  async function handleSwaps() {
+    if (!path.startsWith('/coachsched/swaps')) return null;
+    const slotWhat = (d, sl) => `${shortDay(d)} ${slotLabel(cfg, sl)}`;
+    const swapWhat = (w) => `${first(w.from_coach)}’s ${slotWhat(w.date_a, w.slot_a)} → ${first(w.to_coach)}` + (w.date_b ? `; ${first(w.to_coach)}’s ${slotWhat(w.date_b, w.slot_b)} → ${first(w.from_coach)}` : '');
+    if (method === 'GET' && path === '/coachsched/swaps') {
+      const rows = (await env.DB.prepare(`SELECT * FROM co_swaps WHERE MAX(date_a, COALESCE(date_b, date_a)) >= ? ORDER BY date_a, id`).bind(addDays(today, -14)).all()).results
+        .filter((w) => manager || w.from_coach === myId || w.to_coach === myId)
+        .map((w) => ({ ...w, from_name: first(w.from_coach), to_name: first(w.to_coach), label_a: slotWhat(w.date_a, w.slot_a), label_b: w.date_b ? slotWhat(w.date_b, w.slot_b) : '', text: swapWhat(w) }));
+      return json({ manager, mineId: myId, today, swaps: rows });
+    }
+    if (method === 'POST' && path === '/coachsched/swaps') {
+      if (!myId) return fail(403, 'Only a coach with a staff record can swap a shift.');
+      const fromC = manager && body.from_coach ? +body.from_coach : myId, toC = +body.to_coach;
+      const da = clean(body.date_a, 10), sa = clean(body.slot_a, 40), db = body.date_b ? clean(body.date_b, 10) : null, sb = body.date_b ? clean(body.slot_b, 40) : null;
+      if (!coachIds.has(toC) || toC === fromC) return fail(400, 'Choose the coach to swap with.');
+      if (!DATE.test(da) || da < today || (db && (!DATE.test(db) || db < today))) return fail(400, 'Choose practices from today on.');
+      const lo = db && db < da ? db : da, hi = db && db > da ? db : da;
+      const { entries } = await scheduleFor(env, lo, hi, ctx);
+      const ea = entries.find((x) => x.date === da && x.key === sa);
+      if (!ea || ea.cancelled) return fail(400, 'That practice isn’t on the schedule.');
+      if (!ea.coaches.some((c) => c.id === fromC && c.role === 'regular' && c.status === 'on')) return fail(400, `${first(fromC)} isn’t on deck for ${slotWhat(da, sa)}.`);
+      if (!freeFor(entries.filter((x) => x.date === da), ea, pubCoaches, fromC).includes(toC)) return fail(409, `${first(toC)} is coaching or off at that time.`);
+      if (db) {
+        const eb = entries.find((x) => x.date === db && x.key === sb);
+        if (!eb || eb.cancelled) return fail(400, 'The practice you’d take in return isn’t on the schedule.');
+        if (!eb.coaches.some((c) => c.id === toC && c.role === 'regular' && c.status === 'on')) return fail(400, `${first(toC)} isn’t on deck for ${slotWhat(db, sb)}.`);
+        if (!freeFor(entries.filter((x) => x.date === db), eb, pubCoaches, toC).includes(fromC)) return fail(409, `${first(fromC)} is coaching or off at ${slotWhat(db, sb)}.`);
+      }
+      const dup = await env.DB.prepare(`SELECT id FROM co_swaps WHERE date_a = ? AND slot_a = ? AND from_coach = ? AND status IN ('asked','agreed','approved')`).bind(da, sa, fromC).first();
+      if (dup) return fail(409, 'There is already a swap for that practice.');
+      const r = await env.DB.prepare(`INSERT INTO co_swaps (from_coach, to_coach, date_a, slot_a, date_b, slot_b, note, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(fromC, toC, da, sa, db, sb, clean(body.note, 300), me.email).run();
+      const w = await env.DB.prepare(`SELECT * FROM co_swaps WHERE id = ?`).bind(r.meta.last_row_id).first();
+      await tell(toC, { kind: 'swap', link: '#cs-swaps', title: `${first(fromC)} asks to swap a shift with you`, body: swapWhat(w) + (w.note ? ` – ${w.note}` : '') });
+      await log('swap asked', swapWhat(w));
+      return json({ ok: true, id: w.id });
+    }
+    const mm = path.match(/^\/coachsched\/swaps\/(\d+)\/(answer|decide|withdraw)$/);
+    if (method !== 'POST' || !mm) return null;
+    const w = await env.DB.prepare(`SELECT * FROM co_swaps WHERE id = ?`).bind(+mm[1]).first();
+    if (!w) return fail(404, 'That swap was not found.');
+    const approve = async () => {
+      const ops = [...await moveCoach(w.date_a, w.slot_a, w.from_coach, w.to_coach, w.id), ...(w.date_b ? await moveCoach(w.date_b, w.slot_b, w.to_coach, w.from_coach, w.id) : [])];
+      await env.DB.prepare(`UPDATE co_swaps SET status = 'approved', applied = ?, decided_by = ?, decided_at = datetime('now') WHERE id = ?`).bind(JSON.stringify(ops), me.email, w.id).run();
+    };
+    if (mm[2] === 'answer') {
+      if (w.to_coach !== myId && !manager) return fail(403, 'Only the coach asked can answer.');
+      if (w.status !== 'asked') return fail(400, 'This swap has already been answered.');
+      if (body.answer === 'accepted') {
+        // JP doesn't need to approve a swap he is part of
+        const jpIn = manager && (w.to_coach === myId || w.from_coach === myId);
+        await env.DB.prepare(`UPDATE co_swaps SET status = 'agreed', answered_at = datetime('now') WHERE id = ?`).bind(w.id).run();
+        if (jpIn) await approve();
+        await tell(w.from_coach, { kind: 'swap', link: '#cs-swaps', title: jpIn ? `Swap done: ${first(w.to_coach)} agreed` : `${first(w.to_coach)} agreed to your swap; waiting for JP`, body: swapWhat(w) });
+        if (!jpIn) {
+          await tell('managers', { kind: 'swap', link: '#cs-swaps', title: 'Shift swap waiting for you', body: swapWhat(w) });
+          await push(env, cfg, 'Shift swap to approve', swapWhat(w).replace(/’/g, "'"), `${origin}/admin/#cs-swaps`, fetchImpl);
+        }
+        await log('swap agreed', swapWhat(w));
+        return json({ ok: true, status: jpIn ? 'approved' : 'agreed' });
+      }
+      await env.DB.prepare(`UPDATE co_swaps SET status = 'declined', reply = ?, answered_at = datetime('now') WHERE id = ?`).bind(clean(body.note, 300), w.id).run();
+      await tell(w.from_coach, { kind: 'swap', link: '#cs-swaps', title: `${first(w.to_coach)} can’t swap`, body: swapWhat(w) + (body.note ? ` – ${clean(body.note, 300)}` : '') });
+      await log('swap declined', swapWhat(w));
+      return json({ ok: true, status: 'declined' });
+    }
+    if (mm[2] === 'decide') {
+      if (!manager) return fail(403, 'Only JP (or the Staff records role) approves swaps.');
+      if (w.status !== 'agreed' && !(w.status === 'asked' && body.action === 'deny')) return fail(400, w.status === 'asked' ? `${first(w.to_coach)} hasn’t agreed yet.` : 'This swap is already decided.');
+      if (body.action === 'approve') await approve();
+      else await env.DB.prepare(`UPDATE co_swaps SET status = 'denied', reply = ?, decided_by = ?, decided_at = datetime('now') WHERE id = ?`).bind(clean(body.reply, 300), me.email, w.id).run();
+      const t = body.action === 'approve' ? 'Shift swap approved' : 'Shift swap denied';
+      for (const c of [w.from_coach, w.to_coach]) if (c !== myId) await tell(c, { kind: 'swap', link: '#cs-swaps', title: t, body: swapWhat(w) + (body.reply ? `\nJP: ${clean(body.reply, 300)}` : '') });
+      await log(body.action === 'approve' ? 'swap approved' : 'swap denied', swapWhat(w));
+      return json({ ok: true });
+    }
+    // withdraw: either coach before it happens (or JP); an approved swap is undone
+    if (w.from_coach !== myId && w.to_coach !== myId && !manager) return fail(403, 'Not your swap.');
+    if (!['asked', 'agreed', 'approved'].includes(w.status)) return json({ ok: true });
+    if (w.status === 'approved') {
+      if ((w.date_b && w.date_b < w.date_a ? w.date_b : w.date_a) < today && !manager) return fail(400, 'That swap has already happened.');
+      await undoMoves(w.applied);
+    }
+    await env.DB.prepare(`UPDATE co_swaps SET status = 'withdrawn', decided_by = ?, decided_at = datetime('now') WHERE id = ?`).bind(me.email, w.id).run();
+    for (const c of [w.from_coach, w.to_coach]) if (c !== myId) await tell(c, { kind: 'swap', link: '#cs-swaps', title: `Shift swap called off by ${myId ? first(myId) : 'JP'}`, body: swapWhat(w) });
+    if (w.status === 'approved' && !manager) await tell('managers', { kind: 'swap', link: '#cs-swaps', title: 'An approved shift swap was called off', body: swapWhat(w) });
+    await log('swap withdrawn', swapWhat(w));
+    return json({ ok: true });
+  }
+  // Puts onId on (date, slot) in place of offId for one day, through co_assign; returns what it wrote so it can be undone.
+  async function moveCoach(date, slot, offId, onId, swapId) {
+    const ops = [], note = `swap #${swapId}`;
+    const rowOf = (cid, kind) => env.DB.prepare(`SELECT * FROM co_assign WHERE date = ? AND slot = ? AND coach_id = ? AND kind = ?`).bind(date, slot, cid, kind).first();
+    const addRow = await rowOf(offId, 'add');
+    if (addRow) { await env.DB.prepare(`DELETE FROM co_assign WHERE id = ?`).bind(addRow.id).run(); ops.push({ op: 'del', row: addRow }); }
+    else { await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email) VALUES (?, ?, ?, 'remove', ?, ?) ON CONFLICT(date, slot, coach_id) DO NOTHING`).bind(date, slot, offId, note, me.email).run(); ops.push({ op: 'ins', date, slot, coach_id: offId }); }
+    const remRow = await rowOf(onId, 'remove');
+    if (remRow) { await env.DB.prepare(`DELETE FROM co_assign WHERE id = ?`).bind(remRow.id).run(); ops.push({ op: 'del', row: remRow }); }
+    else { await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email) VALUES (?, ?, ?, 'add', ?, ?) ON CONFLICT(date, slot, coach_id) DO NOTHING`).bind(date, slot, onId, note, me.email).run(); ops.push({ op: 'ins', date, slot, coach_id: onId }); }
+    return ops;
+  }
+  async function undoMoves(applied) {
+    let ops = []; try { ops = JSON.parse(applied || '[]'); } catch { /* nothing to undo */ }
+    for (const o of ops.reverse()) {
+      if (o.op === 'ins') await env.DB.prepare(`DELETE FROM co_assign WHERE date = ? AND slot = ? AND coach_id = ? AND note LIKE 'swap #%'`).bind(o.date, o.slot, o.coach_id).run();
+      else await env.DB.prepare(`INSERT INTO co_assign (date, slot, coach_id, kind, note, by_email, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(date, slot, coach_id) DO NOTHING`)
+        .bind(o.row.date, o.row.slot, o.row.coach_id, o.row.kind, o.row.note, o.row.by_email, o.row.at).run();
+    }
+  }
+
   // Hours: practice coverage per pay period (coaches: their own)
   if (method === 'GET' && path === '/coachsched/hours') {
     const p = payPeriod(cfg.settings, DATE.test(body.date || '') ? body.date : today);
@@ -825,4 +1106,73 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
 // Overview count for the console
 export async function pendingTimeOff(env) {
   return (await env.DB.prepare(`SELECT COUNT(*) n FROM co_requests WHERE status = 'pending'`).first()).n;
+}
+
+// ---------- reminders (cron, every 15 minutes; quiet 9 PM - 7 AM Eastern) ----------
+// * A covering coach who hasn't answered an ask after 24 hours gets one reminder.
+// * From 4 PM the day before, the covering coach (time off approved, cover confirmed) and the coach taking a swapped
+//   practice get a reminder for tomorrow.
+const whatOf = (cfg, l) => `${shortDay(l.date)} ${slotLabel(cfg, l.slot)}${l.part === 'late' ? ` (until ${fmt12(l.at_time)})` : l.part === 'early' ? ` (from ${fmt12(l.at_time)})` : ''}`;
+export async function runReminders(env, fetchImpl = fetch, now = new Date()) {
+  const t = etNow(now), out = { asked: 0, eve: 0, swaps: 0 };
+  if (t.hour < 7 || t.hour >= 21) return { quiet: true };
+  const cfg = await loadCfg(env), coaches = await coachList(env), byId = Object.fromEntries(coaches.map((c) => [c.id, c]));
+  const first = (id) => (byId[id] ? firstName(byId[id].name) : 'A coach');
+  const cutoff = new Date(now.getTime() - 24 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 19);
+  const asked = (await env.DB.prepare(`SELECT l.*, r.coach_id FROM co_lines l JOIN co_requests r ON r.id = l.request_id
+    WHERE l.cover_how = 'coach' AND l.cover_status = 'asked' AND l.reminded_at IS NULL AND l.asked_at IS NOT NULL AND l.asked_at <= ? AND l.date >= ? AND r.status IN ('pending','info','approved')`).bind(cutoff, t.date).all()).results;
+  for (const cid of [...new Set(asked.map((l) => l.cover_id))]) {
+    const mine = asked.filter((l) => l.cover_id === cid);
+    await notify(env, cid, { kind: 'reminder', link: '#timeoff-' + mine[0].request_id, title: `Reminder: ${[...new Set(mine.map((l) => first(l.coach_id)))].join(' and ')} is waiting for your answer`,
+      body: mine.map((l) => whatOf(cfg, l)).join(', ') + '. Tap “I can cover it” or “I can’t” on the Time off tab.' }, fetchImpl);
+    for (const l of mine) await env.DB.prepare(`UPDATE co_lines SET reminded_at = datetime('now') WHERE id = ?`).bind(l.id).run();
+    out.asked += mine.length;
+  }
+  if (t.hour >= 16) {
+    const tomorrow = addDays(t.date, 1);
+    const eve = (await env.DB.prepare(`SELECT l.*, r.coach_id FROM co_lines l JOIN co_requests r ON r.id = l.request_id
+      WHERE l.cover_how = 'coach' AND l.cover_status = 'accepted' AND l.eve_at IS NULL AND l.date = ? AND r.status = 'approved'`).bind(tomorrow).all()).results;
+    for (const cid of [...new Set(eve.map((l) => l.cover_id))]) {
+      const mine = eve.filter((l) => l.cover_id === cid);
+      await notify(env, cid, { kind: 'reminder', link: '#coachsched', title: `Tomorrow you’re covering for ${[...new Set(mine.map((l) => first(l.coach_id)))].join(' and ')}`, body: mine.map((l) => whatOf(cfg, l)).join(', ') }, fetchImpl);
+      for (const l of mine) await env.DB.prepare(`UPDATE co_lines SET eve_at = datetime('now') WHERE id = ?`).bind(l.id).run();
+      out.eve += mine.length;
+    }
+    const swaps = (await env.DB.prepare(`SELECT * FROM co_swaps WHERE status = 'approved' AND (date_a = ? OR date_b = ?) AND (eve_at IS NULL OR instr(eve_at, ?) = 0)`).bind(tomorrow, tomorrow, tomorrow).all()).results;
+    for (const w of swaps) {
+      if (w.date_a === tomorrow) await notify(env, w.to_coach, { kind: 'reminder', link: '#cs-swaps', title: `Tomorrow: ${slotLabel(cfg, w.slot_a)} (swapped with ${first(w.from_coach)})`, body: `${shortDay(w.date_a)} ${slotLabel(cfg, w.slot_a)}` }, fetchImpl);
+      if (w.date_b === tomorrow) await notify(env, w.from_coach, { kind: 'reminder', link: '#cs-swaps', title: `Tomorrow: ${slotLabel(cfg, w.slot_b)} (swapped with ${first(w.to_coach)})`, body: `${shortDay(w.date_b)} ${slotLabel(cfg, w.slot_b)}` }, fetchImpl);
+      await env.DB.prepare(`UPDATE co_swaps SET eve_at = COALESCE(eve_at, '') || ? WHERE id = ?`).bind(tomorrow + ',', w.id).run();
+      out.swaps++;
+    }
+  }
+  return out;
+}
+
+// ---------- personal calendar feed: /api/coachfeed/<token>.ics (no sign-in; the token is the secret) ----------
+// The practices a coach is on deck for (including covers and swaps), two weeks back to ten weeks ahead.
+export async function coachFeed(env, token, now = new Date()) {
+  if (!/^[a-z0-9]{24}$/.test(token || '')) return null;
+  const p = await env.DB.prepare(`SELECT coach_id FROM co_prefs WHERE feed_token = ?`).bind(token).first();
+  if (!p) return null;
+  const today = etToday(now), cid = p.coach_id;
+  const { entries, coaches } = await scheduleFor(env, addDays(today, -14), addDays(today, 70));
+  const byId = Object.fromEntries(coaches.map((c) => [c.id, c]));
+  const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const events = [];
+  for (const e of entries) {
+    if (e.cancelled || !e.start || !e.end) continue;
+    const c = e.coaches.find((x) => x.id === cid);
+    if (!c || (c.role !== 'cover' && c.status === 'out')) continue;
+    let s = toMin(e.start), t = toMin(e.end); const at = toMin(c.at);
+    if (c.role === 'cover') { if (c.part === 'late' && at != null) t = at; if (c.part === 'early' && at != null) s = at; }
+    else if (c.status === 'late' && at != null) s = Math.max(s, at);
+    else if (c.status === 'early' && at != null) t = Math.min(t, at);
+    if (t <= s) continue;
+    const others = e.coaches.filter((x) => x.id !== cid && x.status !== 'out').map((x) => x.name);
+    const tag = c.role === 'cover' ? ` (covering for ${byId[c.for] ? firstName(byId[c.for].name) : 'a coach'})` : c.swap ? ' (swap)' : c.status === 'late' ? ' (arriving late)' : c.status === 'early' ? ' (leaving early)' : '';
+    events.push({ uid: `${e.date}-${e.key.replace(/[^A-Za-z0-9]/g, '')}-${cid}@nseaswim.com`, date: e.date, start: hm(s), end: hm(t), summary: `${e.label}${tag}`,
+      description: (others.length ? `Also on deck: ${others.join(', ')}` : 'No one else on deck') + (e.note ? `\n${e.note}` : '') + `\nCoaching Schedule: ${SITE_ORIGIN}/admin/#coachsched` });
+  }
+  return icsCalendar(`NSEA coaching · ${byId[cid] ? firstName(byId[cid].name) : 'me'}`, events, now);
 }

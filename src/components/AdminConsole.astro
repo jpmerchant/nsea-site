@@ -68,17 +68,71 @@
       if (n[0] === '-') { head = n; return; }
       if (!allowed(n)) return;
       if (head) { out.push(el('p', { class: 'ac-nav-h' }, head[1])); head = null; }
-      out.push(el('button', { type: 'button', 'aria-current': view === n[0] ? 'page' : 'false', onclick: function () { go(n[0]); } }, n[1]));
+      out.push(el('button', { type: 'button', 'aria-current': view === n[0] ? 'page' : 'false', onclick: function () { go(n[0]); } }, n[1], n[0] === 'coachsched' ? el('span', { class: 'ac-navcount', id: 'ac-navcount', hidden: true }) : null));
     });
     return out;
   }
+  // ---------- the bell: coaching notifications (asked to cover, open shifts, decisions, swaps, reminders) ----------
+  var bellOpen = false, bellTimer = null;
+  function bellNode() {
+    if (!me || me.modules.indexOf('coachsched') < 0) return null;
+    var wrap = el('div', { class: 'ac-bellwrap' });
+    var b = el('button', { type: 'button', class: 'ac-bell', id: 'ac-bell', 'aria-haspopup': 'true', 'aria-expanded': bellOpen ? 'true' : 'false', 'aria-label': 'Notifications', onclick: function () { bellOpen = !bellOpen; drawBell(wrap); } }, '🔔', el('span', { class: 'ac-bellcount', id: 'ac-bellcount', hidden: true }));
+    wrap.appendChild(b);
+    if (bellOpen) drawBell(wrap);
+    return wrap;
+  }
+  function setCounts(n) {
+    var c = document.getElementById('ac-bellcount'), nv = document.getElementById('ac-navcount'), b = document.getElementById('ac-bell');
+    [c, nv].forEach(function (x) { if (!x) return; x.textContent = n > 9 ? '9+' : String(n); x.hidden = !n; });
+    if (b) b.setAttribute('aria-label', n ? n + ' new notification' + (n === 1 ? '' : 's') : 'Notifications');
+  }
+  function refreshBell() {
+    if (!me || me.modules.indexOf('coachsched') < 0) return;
+    api('GET', '/coachsched/notes?count=1').then(function (r) { setCounts(r.unread); }).catch(function () {});
+    if (!bellTimer) bellTimer = setInterval(function () { if (!document.hidden) refreshBell(); }, 120000);
+  }
+  function openHash(h) {
+    var m = (h || '').match(/^#(timeoff-(\d+)|coachsched|cs-(open|swaps|alerts))$/);
+    if (!m) return go('coachsched');
+    csEdit = null; csPick = null;
+    if (m[3] === 'alerts') { csTab = 'mine'; } else if (m[2] || m[3]) { csTab = 'timeoff'; csOpen = m[2] || null; csScroll = m[3] ? 'cs-' + m[3] : null; } else csTab = 'week';
+    go('coachsched');
+  }
+  function drawBell(wrap) {
+    var old = wrap.querySelector('.ac-bellpanel'); if (old) old.remove();
+    var b = wrap.querySelector('.ac-bell'); if (b) b.setAttribute('aria-expanded', bellOpen ? 'true' : 'false');
+    if (!bellOpen) return;
+    var panel = el('div', { class: 'ac-bellpanel', role: 'dialog', 'aria-label': 'Notifications' }, loading());
+    wrap.appendChild(panel);
+    api('GET', '/coachsched/notes').then(function (r) {
+      setCounts(r.unread);
+      var when = function (t) { var d = new Date(t.replace(' ', 'T') + 'Z'); return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+      var list = r.notes.length ? r.notes.map(function (n) {
+        return el('button', { type: 'button', class: 'ac-note' + (n.read_at ? '' : ' unread'), onclick: function () {
+          bellOpen = false;
+          (n.read_at ? Promise.resolve() : api('POST', '/coachsched/notes/read', { ids: [n.id] })).catch(function () {}).then(function () { openHash(n.link); });
+        } }, el('strong', null, n.title), n.body ? el('span', null, n.body) : null, el('small', null, when(n.created_at)));
+      }) : [el('p', { class: 'cp-empty' }, 'Nothing yet. You’ll see cover asks, open shifts, decisions and swaps here.')];
+      panel.replaceChildren(
+        el('div', { class: 'ac-bellhead' }, el('strong', null, 'Notifications'),
+          r.unread ? el('button', { class: 'cp-link', type: 'button', onclick: function () { api('POST', '/coachsched/notes/read', { all: true }).then(function () { setCounts(0); drawBell(wrap); }); } }, 'Mark all read') : null,
+          el('button', { class: 'cp-link', type: 'button', onclick: function () { bellOpen = false; openHash('#cs-alerts'); } }, 'Phone & calendar settings')),
+        el('div', { class: 'ac-notes' }, list));
+    }).catch(function (e) { panel.replaceChildren(msg('err', e.message)); });
+  }
+  document.addEventListener('click', function (ev) { if (bellOpen && !ev.target.closest('.ac-bellwrap')) { bellOpen = false; var w = document.querySelector('.ac-bellwrap'); if (w) drawBell(w); } });
+  document.addEventListener('keydown', function (ev) { if (bellOpen && ev.key === 'Escape') { bellOpen = false; var w = document.querySelector('.ac-bellwrap'); if (w) drawBell(w); var b = document.getElementById('ac-bell'); if (b) b.focus(); } });
+
   function shell(content) {
     mount(
       el('div', { class: 'ac-top' }, el('p', null, 'Signed in as ', el('strong', null, me.name), ' (' + me.email + ')'),
-        me.via === 'link' ? el('button', { class: 'cp-link', type: 'button', onclick: function () { api('POST', '/logout', {}).then(function () { me = null; boot(); }); } }, 'Sign out') : el('span', { class: 'cp-small' }, 'Cloudflare Access')),
+        el('div', { class: 'ac-topright' }, bellNode(),
+          me.via === 'link' ? el('button', { class: 'cp-link', type: 'button', onclick: function () { api('POST', '/logout', {}).then(function () { me = null; boot(); }); } }, 'Sign out') : el('span', { class: 'cp-small' }, 'Cloudflare Access'))),
       el('div', { class: 'ac-layout' },
         el('nav', { class: 'ac-nav', 'aria-label': 'Admin sections' }, navItems()),
         el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
+    refreshBell();
   }
   function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, carpool: vCarpool, events: vEvents, schedule: vSchedule, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
@@ -1702,10 +1756,11 @@
 
   // ---------- coaching schedule ----------
   // Who is on deck for every practice (from the coaching grid + the practice schedule), coach time off, hours and the meet log.
-  var csTab = 'week', csView = 'week', csWeek = null, csFilter = 'all', csGroup = '', csDay = null, csPeriod = null, csSeason = '', csOpen = null, csEdit = null, csGridSeason = '';
-  var CS_HOW = { coach: 'Another coach covers', already: 'Others already on deck', none: 'Not covered yet – help me find someone', time: 'Change the practice time (last resort)', cancel: 'Cancel the practice (last resort)' };
+  var csTab = 'week', csView = 'week', csWeek = null, csFilter = 'all', csGroup = '', csDay = null, csPeriod = null, csSeason = '', csOpen = null, csEdit = null, csGridSeason = '', csScroll = null, csMine = null, csSwap = null;
+  // "arranged" (a cover already lined up) is the preferred way and comes first; the covering coach still confirms.
+  var CS_HOW = { arranged: 'I’ve lined up a coach (best: they confirm)', coach: 'Please ask a coach for me', already: 'Others already on deck', none: 'Not covered yet: open it for pickup', time: 'Change the practice time (last resort)', cancel: 'Cancel the practice (last resort)' };
   var CS_STATUS = { pending: 'Waiting for JP', info: 'JP needs more information', approved: 'Approved', denied: 'Denied', withdrawn: 'Withdrawn' };
-  var CS_HOW_SHORT = { coach: 'covered', already: 'others already on deck', none: 'not covered yet', time: 'practice time to change', cancel: 'practice to be cancelled' };
+  var CS_HOW_SHORT = { arranged: 'covered', coach: 'covered', already: 'others already on deck', none: 'not covered yet', time: 'practice time to change', cancel: 'practice to be cancelled' };
   var CS_PART = { all: 'Whole practice', late: 'Arriving late', early: 'Leaving early' };
   var D3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   function csd(d) { var t = new Date(d + 'T12:00:00Z'); return D3[(t.getUTCDay() + 6) % 7] + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); }
@@ -1714,27 +1769,39 @@
   function t12(hm) { if (!hm) return ''; var h = +hm.slice(0, 2), m = hm.slice(3); return ((h % 12) || 12) + ':' + m; }
   function vCoachSched() {
     var box = el('div', null, loading());
-    var tabs = [['week', 'Schedule'], ['timeoff', 'Time off'], ['hours', 'Hours'], ['tally', 'Time off & meets'], ['grid', 'Coaching grid']];
+    var tabs = [['week', 'Schedule'], ['timeoff', 'Time off'], ['hours', 'Hours'], ['tally', 'Time off & meets'], ['grid', 'Coaching grid'], ['mine', 'My alerts']];
     if (me.owner || me.roles.indexOf('staff') >= 0) tabs.push(['settings', 'Alerts & settings']);
     shell(el('div', null, el('h2', null, 'Coaching Schedule'),
       el('div', { class: 'cp-tabs' }, tabs.map(function (t) { return el('button', { type: 'button', 'aria-current': csTab === t[0] ? 'page' : 'false', onclick: function () { csTab = t[0]; csEdit = null; vCoachSched(); } }, t[1]); })),
       box));
-    ({ week: csWeekTab, timeoff: csTimeOff, hours: csHours, tally: csTally, grid: csGrid, settings: csSettings })[csTab](box);
+    ({ week: csWeekTab, timeoff: csTimeOff, hours: csHours, tally: csTally, grid: csGrid, settings: csSettings, mine: csMyAlerts })[csTab](box);
   }
   function csPeopleNode(e) {
     var out = e.coaches.map(function (c) {
-      if (c.role === 'cover') return el('span', { class: 'cs-p cs-cover', title: 'Covering' + (c.confirmed ? '' : ' (not confirmed yet)') }, c.name + ' (cover' + (c.part && c.part !== 'all' ? (c.part === 'late' ? ' until ' : ' from ') + t12(c.at) : '') + (c.confirmed ? '' : '?') + ')');
+      if (c.role === 'cover') return el('span', { class: 'cs-p cs-cover', title: (c.via === 'pickup' ? 'Picked up this shift' : 'Covering') + (c.confirmed ? '' : ' (not confirmed yet)') }, c.name + ' (cover' + (c.part && c.part !== 'all' ? (c.part === 'late' ? ' until ' : ' from ') + t12(c.at) : '') + (c.confirmed ? '' : '?') + ')');
       if (c.status === 'out') return el('span', { class: 'cs-p cs-out' }, el('s', null, c.name), ' out');
       if (c.status === 'late') return el('span', { class: 'cs-p cs-part' }, c.name + ' in ' + t12(c.at));
       if (c.status === 'early') return el('span', { class: 'cs-p cs-part' }, c.name + ' leaves ' + t12(c.at));
-      return el('span', { class: 'cs-p' + (c.assigned ? ' cs-assigned' : ''), title: c.assigned ? 'Assigned by JP for this day' : '' }, c.name + (c.assigned && e.rotation ? '’s turn' : ''));
+      return el('span', { class: 'cs-p' + (c.assigned ? ' cs-assigned' : ''), title: c.swap ? 'Swapped shift for this day' : c.assigned ? 'Assigned by JP for this day' : '' }, c.name + (c.assigned && e.rotation ? '’s turn' : '') + (c.swap ? ' ⇄' : ''));
     });
     if (e.toAssign) out.push(el('span', { class: 'cs-p cs-turn', title: 'Alternating: pick whose turn it is' }, e.rotation.map(function (r) { return r.name; }).join(' or ') + '?'));
-    e.pending.forEach(function (p) { out.push(el('span', { class: 'cs-p cs-pend', title: CS_STATUS[p.status] }, '⏳ ' + p.name + ' ' + (p.part === 'all' ? 'out' : p.part === 'late' ? 'late' : 'early') + (p.cover ? ' → ' + p.cover : ''))); });
+    e.pending.forEach(function (p) { out.push(el('span', { class: 'cs-p cs-pend', title: CS_STATUS[p.status] }, '⏳ ' + p.name + ' ' + (p.part === 'all' ? 'out' : p.part === 'late' ? 'late' : 'early') + (p.cover ? ' → ' + p.cover + (p.via === 'arranged' ? ' (lined up)' : '') : ''))); });
     if (e.uncovered) out.push(el('span', { class: 'cs-p cs-hole' }, 'No coach'));
+    if (e.offCount >= 2) out.push(el('span', { class: 'cs-p cs-warn', title: e.offCount + ' coaches off this practice' }, '⚠ ' + e.offCount + ' off'));
+    (e.open || []).forEach(function (op) {
+      var label = 'Open: ' + op.name + (op.part === 'all' ? '’s shift' : op.part === 'late' ? ' until ' + t12(op.at) : ' from ' + t12(op.at));
+      var take = op.canTake;
+      out.push(take ? el('button', { type: 'button', class: 'cs-p cs-open cs-takebtn', title: 'Pick up this shift', onclick: function (ev) { ev.stopPropagation(); csPickUp(op.line_id, csd(e.date) + ' ' + e.label + (op.part === 'all' ? '' : op.part === 'late' ? ' until ' + t12(op.at) : ' from ' + t12(op.at)), op.name); }, onkeydown: function (ev) { ev.stopPropagation(); } }, '🙋 ' + label + ' · Pick up')
+        : el('span', { class: 'cs-p cs-open' }, label));
+    });
     return el('span', { class: 'cs-people' }, out);
   }
   var csPick = null; // { date, key } of the practice JP is assigning
+  // A coach picks up an open shift (counts straight away; JP is told and can undo it).
+  function csPickUp(lineId, what, forName) {
+    if (!confirm('Pick up ' + what + ' for ' + forName + '? It counts straight away; ' + forName + ' and JP are told.')) return;
+    api('POST', '/coachsched/lines/' + lineId + '/pickup', {}).then(function () { flash = 'Thanks! You’re covering ' + what + '.'; vCoachSched(); }).catch(function (e) { alert(e.message); vCoachSched(); });
+  }
   function csCell(e, withLabel, onPick) {
     return el('div', { class: 'cs-cell' + (e.cancelled ? ' cs-cancel' : '') + (e.uncovered ? ' cs-holecell' : '') + (e.toAssign ? ' cs-turncell' : '') + (e.kind === 'dryland' ? ' cs-dry' : '') + (onPick && !e.cancelled ? ' cs-pickable' : ''),
       role: onPick && !e.cancelled ? 'button' : null, tabindex: onPick && !e.cancelled ? '0' : null, title: onPick && !e.cancelled ? 'Assign coverage for this day' : null,
@@ -1771,7 +1838,7 @@
   }
   function csWeekTab(box) {
     api('GET', '/coachsched' + (csWeek ? '?week=' + csWeek : '')).then(function (o) {
-      csWeek = o.monday;
+      csWeek = o.monday; csMine = o.mineId;
       var pick = o.manager ? function (e) { csPick = { date: e.date, key: e.key }; csWeekTab(box); } : null;
       var editor = null;
       if (o.manager && csPick) { var pe = o.entries.find(function (e) { return e.date === csPick.date && e.key === csPick.key; }); editor = pe ? csAssignBox(pe, o, box) : null; }
@@ -1791,6 +1858,8 @@
       var sum = el('p', { class: 'cp-small' }, 'Week of ' + csd(o.monday) + '. ',
         holes.length ? el('strong', { class: 'fam-no' }, holes.length + ' practice' + (holes.length === 1 ? '' : 's') + ' with no coach. ') : 'Every practice has a coach. ',
         pend.length ? pend.length + ' with time off waiting for approval (⏳). ' : '',
+        o.entries.some(function (e) { return e.open && e.open.length; }) ? el('strong', { class: 'cs-opentext' }, o.entries.filter(function (e) { return e.open && e.open.length; }).length + ' open shift(s) anyone free can pick up (🙋). ') : '',
+        o.entries.some(function (e) { return e.offCount >= 2; }) ? el('strong', { class: 'fam-no' }, o.entries.filter(function (e) { return e.offCount >= 2; }).length + ' practice(s) with two or more coaches off (⚠). ') : '',
         o.entries.some(function (e) { return e.toAssign; }) ? el('strong', { class: 'cs-turntext' }, o.entries.filter(function (e) { return e.toAssign; }).length + ' alternating practice(s) still need whose turn. ') : '', '* = changed on the practice schedule. Dryland is shaded.');
       var body;
       if (csView === 'day') {
@@ -1837,26 +1906,41 @@
         }
       }
       box.replaceChildren.apply(box, [ctl, sum, editor, body,
-        el('p', { class: 'cp-small' }, (o.manager ? 'Click a practice to assign coverage for that day. ' : '') + 'Times come from the Practice Schedule. Who coaches what comes from the Coaching grid tab. Time off shows once JP approves it; ⏳ marks a request still waiting.')].filter(Boolean));
+        el('p', { class: 'cp-small' }, (o.manager ? 'Click a practice to assign coverage for that day. ' : '') + 'Click 🙋 to pick up an open shift. ⇄ marks a swapped shift. Times come from the Practice Schedule. Who coaches what comes from the Coaching grid tab. Time off shows once JP approves it; ⏳ marks a request still waiting.')].filter(Boolean));
     }).catch(function (e) { fail(box, e); });
   }
 
   // --- time off ---
   function csLineText(l, co) {
     var who = function (id) { var c = co.find(function (x) { return x.id === id; }); return c ? c.first : '?'; };
-    var cover = l.slot === 'day' ? '' : l.cover_how === 'coach' ? who(l.cover_id) + ' covering' + (l.cover_status === 'accepted' ? ' ✓' : l.cover_status === 'declined' ? ' – declined' : ' – not confirmed yet') : CS_HOW_SHORT[l.cover_how];
+    var cover = l.slot === 'day' ? '' : l.cover_how === 'coach' ? who(l.cover_id) + ' covering' + (l.cover_via === 'pickup' ? ' (picked it up) ✓' : (l.cover_via === 'arranged' ? ' (lined up ahead)' : '') + (l.cover_status === 'accepted' ? ' ✓' : l.cover_status === 'declined' ? ' – declined (open shift)' : ' – not confirmed yet')) : CS_HOW_SHORT[l.cover_how] + (l.cover_how === 'none' ? ' (open shift)' : '');
     return csd(l.date) + ' · ' + l.label + (l.part !== 'all' ? ' (' + CS_PART[l.part].toLowerCase() + ' ' + t12(l.at_time) + ')' : '') + (cover ? ' · ' + cover : '') + (l.cover_note ? ' · ' + l.cover_note : '');
   }
   function csTimeOff(box) {
     if (csEdit) return csForm(box, csEdit);
-    api('GET', '/coachsched/requests').then(function (o) {
+    if (csSwap) return csSwapForm(box);
+    Promise.all([api('GET', '/coachsched/requests'), api('GET', '/coachsched/open'), api('GET', '/coachsched/swaps')]).then(function (all) {
+      var o = all[0], op = all[1], sw = all[2];
       var out = [];
-      var newBtn = el('div', { class: 'cp-btns' }, btn('New time-off request', function () { csEdit = { lines: [] }; vCoachSched(); }));
+      var newBtn = el('div', { class: 'cp-btns' }, btn('New time-off request', function () { csEdit = { lines: [] }; vCoachSched(); }), o.mineId ? btn('Swap a shift', function () { csSwap = {}; vCoachSched(); }, 'ghost') : null);
+      // open shifts: anyone free can pick one up
+      out.push(el('div', { class: 'cp-panel', id: 'cs-open' }, el('h3', null, 'Open shifts' + (op.open.length ? ' (' + op.open.length + ')' : '')),
+        op.open.length ? op.open.map(function (x) {
+          var what = x.day + ' ' + x.label + (x.part === 'late' ? ' until ' + t12(x.at_time) : x.part === 'early' ? ' from ' + t12(x.at_time) : '');
+          return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, what), ' ' + x.text + ' · for ' + x.name + (x.status === 'approved' ? '' : ' (time off still waiting for JP)'),
+              el('p', { class: 'cp-small' }, (x.declined ? x.declined + ' couldn’t cover it. ' : '') + (x.onDeck.length ? 'On deck: ' + x.onDeck.join(', ') : 'No one else on deck') + (o.manager && x.free.length ? ' · free then: ' + x.free.map(function (id) { var c = op.coaches.find(function (y) { return y.id === id; }); return c ? c.first : '?'; }).join(', ') : ''))),
+            el('div', { class: 'cp-btns' }, x.canTake ? btn('🙋 I’ll cover it', function () { csPickUp(x.line_id, what, x.name); }) : el('span', { class: 'cp-small' }, x.mine ? 'Your time off' : 'You’re busy then'),
+              o.manager ? btn('Open request', function () { csOpen = x.request_id; csTimeOff(box); }, 'ghost') : null));
+        }) : el('p', { class: 'cp-empty' }, 'No open shifts. Every practice someone is missing has a cover lined up.')));
+      // swaps
+      var swaps = sw.swaps.filter(function (w) { return ['asked', 'agreed', 'approved'].indexOf(w.status) >= 0 || w.date_a >= sw.today; });
+      if (swaps.length) out.push(el('div', { class: 'cp-panel', id: 'cs-swaps' }, el('h3', null, 'Shift swaps'), swaps.map(function (w) { return csSwapRow(w, sw); })));
+      else out.push(el('div', { id: 'cs-swaps' }));
       // asked to cover
       var asks = [];
-      o.requests.forEach(function (r) { if (['pending', 'info', 'approved'].indexOf(r.status) < 0) return; r.lines.forEach(function (l) { if (l.cover_id === o.mineId && l.cover_how === 'coach' && l.date >= o.today) asks.push({ r: r, l: l }); }); });
+      o.requests.forEach(function (r) { if (['pending', 'info', 'approved'].indexOf(r.status) < 0) return; r.lines.forEach(function (l) { if (l.cover_id === o.mineId && l.cover_how === 'coach' && l.cover_via !== 'pickup' && l.cover_via !== 'jp' && l.date >= o.today) asks.push({ r: r, l: l }); }); });
       if (asks.length) out.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Asked to cover'), asks.map(function (a) {
-        return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, a.r.name), ' · ' + csLineText(a.l, o.coaches)),
+        return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, a.r.name), a.l.cover_via === 'arranged' ? ' says you agreed to cover' : ' asks if you can cover', ' · ' + csLineText(a.l, o.coaches)),
           el('div', { class: 'cp-btns' }, a.l.cover_status === 'accepted' ? el('span', { class: 'cp-small' }, 'You said yes. ') : btn('I can cover it', function () { api('POST', '/coachsched/lines/' + a.l.id + '/cover', { answer: 'accepted' }).then(function () { flash = 'Thanks, confirmed.'; vCoachSched(); }).catch(function (e) { alert(e.message); }); }),
             a.l.cover_status === 'declined' ? el('span', { class: 'cp-small' }, 'You said no.') : btn('I can’t', function () { var n = prompt('Optional: a note for ' + a.r.name.split(' ')[0] + ' and JP'); if (n === null) return; api('POST', '/coachsched/lines/' + a.l.id + '/cover', { answer: 'declined', note: n }).then(function () { flash = 'Declined. JP has been told.'; vCoachSched(); }).catch(function (e) { alert(e.message); }); }, 'ghost')));
       })));
@@ -1869,6 +1953,7 @@
       });
       box.replaceChildren.apply(box, [newBtn].concat(out, [el('p', { class: 'cp-small' }, 'Pending and approved time off goes on the Coaches Calendar. Anything in the next 7 days also posts to the coaches’ Chat. Editing an approved request sends it back to JP.')]));
       if (csOpen) { var t = document.getElementById('csreq-' + csOpen); if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('cs-hl'); } csOpen = null; }
+      if (csScroll) { var t2 = document.getElementById(csScroll); if (t2) t2.scrollIntoView({ block: 'start' }); csScroll = null; }
     }).catch(function (e) { fail(box, e); });
   }
   function csRequest(r, o) {
@@ -1881,10 +1966,13 @@
     };
     return el('div', { class: 'cp-row cs-req', id: 'csreq-' + r.id },
       el('div', null, el('strong', null, r.name), ' · ', el('span', { class: 'chip ' + (r.status === 'approved' ? 'new' : r.status === 'pending' || r.status === 'info' ? 'pull' : '') }, CS_STATUS[r.status]),
-        r.edited_after_ok ? el('span', { class: 'cp-small' }, ' · edited after approval') : null, r.source === 'import' ? el('span', { class: 'cp-small' }, ' · from the old Google Doc') : null,
+        r.edited_after_ok ? el('span', { class: 'cp-small' }, ' · edited after approval') : null,
+        r.lines.some(function (l) { return l.cover_via === 'arranged'; }) ? ' ' : null, r.lines.some(function (l) { return l.cover_via === 'arranged'; }) ? el('span', { class: 'chip new', title: 'The coach lined up a cover before asking' }, 'cover lined up') : null, r.source === 'import' ? el('span', { class: 'cp-small' }, ' · from the old Google Doc') : null,
         el('ul', { class: 'cs-lines' }, r.lines.map(function (l) {
           return el('li', null, csLineText(l, o.coaches), o.manager && l.cover_how === 'coach' && r.status === 'approved' ? el('label', { class: 'cp-small cs-captyn' }, ' ', el('input', { type: 'checkbox', checked: !!l.captyn, onchange: function (ev) { api('POST', '/coachsched/lines/' + l.id + '/captyn', { on: ev.target.checked }).catch(function (e) { alert(e.message); }); } }), ' noted in Captyn') : null,
             l.sched_change_id ? el('span', { class: 'cp-small' }, ' · in the Practice Schedule queue') : null,
+            l.alsoOff && l.alsoOff.length && live ? el('span', { class: 'cp-small fam-no' }, ' · ⚠ also off: ' + l.alsoOff.join(', ')) : null,
+            o.manager && l.cover_via === 'pickup' && live && l.date >= o.today ? el('button', { class: 'cp-link', type: 'button', onclick: function () { if (!confirm('Undo this pickup? The shift opens up again.')) return; api('POST', '/coachsched/lines/' + l.id + '/assign', { cover_how: 'none' }).then(function () { flash = 'Pickup undone; the shift is open again.'; vCoachSched(); }).catch(function (e) { alert(e.message); }); } }, ' Undo pickup') : null,
             o.manager && l.slot !== 'day' && live && l.date >= o.today ? el('select', { class: 'cs-assignsel', 'aria-label': 'Assign cover for ' + csd(l.date) + ' ' + l.label, onchange: function (ev) {
               var v = ev.target.value; if (!v) return;
               api('POST', '/coachsched/lines/' + l.id + '/assign', /^\d+$/.test(v) ? { cover_id: +v } : { cover_how: v }).then(function () { flash = 'Cover assigned.'; vCoachSched(); }).catch(function (e) { alert(e.message); vCoachSched(); });
@@ -1926,31 +2014,34 @@
               var on = el('input', { type: 'checkbox', checked: req.lines.length ? !!old : !sl.cancelled });
               var part = el('select', { 'aria-label': 'Whole practice or part' }, ['all', 'late', 'early'].map(function (p) { return el('option', { value: p, selected: old ? old.part === p : p === 'all' }, CS_PART[p]); }));
               var at = el('input', { type: 'time', value: old && old.at_time ? old.at_time : '', 'aria-label': 'Time you arrive or leave' });
-              var how = el('select', { 'aria-label': 'How it is covered' }, [el('option', { value: '' }, 'How is it covered?')].concat(Object.keys(CS_HOW).map(function (k) { return el('option', { value: k, selected: old ? old.cover_how === k : false }, CS_HOW[k]); })));
+              var oldHow = old ? (old.cover_how === 'coach' && old.cover_via === 'arranged' ? 'arranged' : old.cover_how) : 'arranged';
+              var how = el('select', { 'aria-label': 'How it is covered' }, [el('option', { value: '' }, 'How is it covered?')].concat(Object.keys(CS_HOW).map(function (k) { return el('option', { value: k, selected: oldHow === k }, CS_HOW[k]); })));
               var free = sl.free, others = o.coaches.filter(function (c) { return c.active && free.indexOf(c.id) < 0 && c.id !== s.coach_id; });
               var cover = el('select', { 'aria-label': 'Covering coach' }, [el('option', { value: '' }, 'Who covers?')].concat(free.map(function (id) { return el('option', { value: id, selected: old && old.cover_id === id }, coachName(id) + ' (free)'); }), others.map(function (c) { return el('option', { value: c.id, selected: old && old.cover_id === c.id }, c.first + ' (busy then)'); })));
               var cnote = el('input', { maxlength: 200, placeholder: 'Note (optional)', value: old ? old.cover_note || '' : '' });
-              var sync = function () { at.hidden = part.value === 'all'; cover.hidden = how.value !== 'coach'; };
+              var sync = function () { at.hidden = part.value === 'all'; cover.hidden = how.value !== 'coach' && how.value !== 'arranged'; hint.hidden = how.value !== 'none'; };
+              var hint = el('span', { class: 'cp-small cs-hint' }, 'Try to line someone up first. Otherwise every coach sees it as an open shift and anyone free can pick it up.');
               part.onchange = sync; how.onchange = sync; sync();
               rows.push({ date: d.date, slot: sl.key, on: on, part: part, at: at, how: how, cover: cover, note: cnote });
               return el('div', { class: 'cs-slot' + (sl.kind === 'dryland' ? ' cs-dry' : '') + (sl.cancelled ? ' cs-cancel' : '') },
                 el('label', { class: 'inline' }, on, ' ', el('strong', null, sl.label), ' ' + sl.text + (sl.others.length ? ' · also on deck: ' + sl.others.join(', ') : ' · no one else on deck')),
-                el('div', { class: 'cp-inline' }, part, at, how, cover, cnote));
+                sl.alsoOff && sl.alsoOff.length ? el('p', { class: 'cp-small fam-no cs-hint' }, '⚠ Also off this practice: ' + sl.alsoOff.join(', ') + '. JP will see two coaches out.') : null,
+                el('div', { class: 'cp-inline' }, part, at, how, cover, cnote), hint);
             }));
           });
           days.replaceChildren.apply(days, panels.length ? panels : [el('p', { class: 'cp-empty' }, 'No practices on those days. (Holiday practices only show once they are on the Practice Schedule.)')]);
           if (panels.length > 1) {
             var allHow = el('select', null, [el('option', { value: '' }, 'Set every practice to…')].concat(Object.keys(CS_HOW).map(function (k) { return el('option', { value: k }, CS_HOW[k]); })));
             var allCov = el('select', null, [el('option', { value: '' }, 'Covering coach…')].concat(o.coaches.filter(function (c) { return c.active && c.id !== s.coach_id; }).map(function (c) { return el('option', { value: c.id }, c.first); })));
-            days.insertBefore(el('div', { class: 'cp-inline' }, allHow, allCov, btn('Apply to all', function () { rows.forEach(function (r) { if (allHow.value) { r.how.value = allHow.value; r.how.onchange(); } if (allCov.value && r.how.value === 'coach') r.cover.value = allCov.value; }); }, 'ghost')), days.firstChild);
+            days.insertBefore(el('div', { class: 'cp-inline' }, allHow, allCov, btn('Apply to all', function () { rows.forEach(function (r) { if (allHow.value) { r.how.value = allHow.value; r.how.onchange(); } if (allCov.value && (r.how.value === 'coach' || r.how.value === 'arranged')) r.cover.value = allCov.value; }); }, 'ghost')), days.firstChild);
           }
         }).catch(function (e) { days.replaceChildren(msg('err', e.message)); });
       }
       from.onchange = function () { if (to.value < from.value) to.value = from.value; load(); }; to.onchange = load; if (coachSel) coachSel.onchange = load;
       load();
       var submit = btn(editing ? 'Save changes' : 'Send to JP', function () {
-        var lines = rows.filter(function (r) { return r.on.checked; }).map(function (r) { return { date: r.date, slot: r.slot, part: r.part.value, at_time: r.at.value, cover_how: r.how.value, cover_id: r.how.value === 'coach' ? r.cover.value : '', cover_note: r.note.value }; });
-        if (editing) req.lines.forEach(function (l) { if (!rows.some(function (r) { return r.date === l.date && r.slot === l.slot; }) && l.date >= from.value && l.date <= to.value) return; if (!rows.some(function (r) { return r.date === l.date && r.slot === l.slot; })) lines.push({ date: l.date, slot: l.slot, part: l.part, at_time: l.at_time, cover_how: l.cover_how, cover_id: l.cover_id, cover_note: l.cover_note }); });
+        var lines = rows.filter(function (r) { return r.on.checked; }).map(function (r) { return { date: r.date, slot: r.slot, part: r.part.value, at_time: r.at.value, cover_how: r.how.value, cover_id: r.how.value === 'coach' || r.how.value === 'arranged' ? r.cover.value : '', cover_note: r.note.value }; });
+        if (editing) req.lines.forEach(function (l) { if (!rows.some(function (r) { return r.date === l.date && r.slot === l.slot; }) && l.date >= from.value && l.date <= to.value) return; if (!rows.some(function (r) { return r.date === l.date && r.slot === l.slot; })) lines.push({ date: l.date, slot: l.slot, part: l.part, at_time: l.at_time, cover_how: l.cover_how, cover_via: l.cover_via, cover_id: l.cover_id, cover_note: l.cover_note }); });
         var b = { note: note.value, lines: lines, coach_id: coachSel ? coachSel.value : undefined };
         api('POST', editing ? '/coachsched/requests/' + req.id + '/edit' : '/coachsched/requests', b).then(function (r) {
           flash = r.status === 'approved' ? 'Saved and approved.' : editing ? 'Saved. JP will look at it again.' : 'Sent. JP gets an alert; it is on the Coaches Calendar as pending.'; csEdit = null; vCoachSched();
@@ -1958,9 +2049,113 @@
       });
       box.replaceChildren(el('div', { class: 'cp-panel' }, el('h3', null, editing ? 'Edit time-off request' : 'New time-off request'),
         el('p', { class: 'cp-small' }, 'Choose the days, then untick any practice you’ll still be at. For each one, say how it is covered. Changing the practice time or cancelling is the last resort.'),
+        el('p', { class: 'cp-msg ok cs-tip' }, el('strong', null, 'Best: line up your cover before you ask. '), 'Talk to a coach who is free, then choose “I’ve lined up a coach”. They get a note to confirm with one tap, and JP sees the cover is already sorted.'),
         el('div', { class: 'cp-inline' }, coachSel ? el('label', null, 'Coach ', coachSel) : null, el('label', null, 'From ', from), el('label', null, 'To ', to)),
         days, el('label', { class: 'cs-notelabel' }, 'Note', note), out,
         el('div', { class: 'cp-btns' }, submit, btn('Cancel', function () { csEdit = null; vCoachSched(); }, 'ghost'))));
+    }).catch(function (e) { fail(box, e); });
+  }
+
+  // --- shift swaps ---
+  var CS_SWAP = { asked: 'Waiting for the other coach', agreed: 'Waiting for JP', approved: 'Approved', declined: 'Declined', denied: 'Denied by JP', withdrawn: 'Called off' };
+  function csSwapRow(w, sw) {
+    var mineFrom = w.from_coach === sw.mineId, mineTo = w.to_coach === sw.mineId, live = ['asked', 'agreed', 'approved'].indexOf(w.status) >= 0;
+    var call = function (path, body, done) { api('POST', '/coachsched/swaps/' + w.id + '/' + path, body || {}).then(function () { flash = done; vCoachSched(); }).catch(function (e) { alert(e.message); }); };
+    return el('div', { class: 'cp-row' },
+      el('div', null, el('strong', null, w.from_name + ' ⇄ ' + w.to_name), ' · ', el('span', { class: 'chip ' + (w.status === 'approved' ? 'new' : live ? 'pull' : '') }, CS_SWAP[w.status]),
+        el('ul', { class: 'cs-lines' }, el('li', null, w.to_name + ' takes ' + w.from_name + '’s ' + w.label_a), w.date_b ? el('li', null, w.from_name + ' takes ' + w.to_name + '’s ' + w.label_b) : null),
+        w.note ? el('p', { class: 'cp-small' }, 'Note: ' + w.note) : null, w.reply ? el('p', { class: 'cp-small' }, 'Reply: ' + w.reply) : null),
+      el('div', { class: 'cp-btns' },
+        w.status === 'asked' && mineTo ? [btn('Yes, swap', function () { call('answer', { answer: 'accepted' }, 'Agreed.'); }), btn('No', function () { var n = prompt('Optional: a note for ' + w.from_name); if (n === null) return; call('answer', { answer: 'declined', note: n }, 'Declined.'); }, 'ghost')] : null,
+        sw.manager && w.status === 'agreed' ? [btn('Approve', function () { call('decide', { action: 'approve' }, 'Swap approved. The schedule shows it.'); }), btn('Deny', function () { var n = prompt('Reason (optional, both coaches see it)'); if (n === null) return; call('decide', { action: 'deny', reply: n }, 'Denied.'); }, 'ghost')] : null,
+        live && (mineFrom || mineTo || sw.manager) && w.date_a >= sw.today ? btn(w.status === 'approved' ? 'Call it off' : 'Withdraw', function () { if (!confirm(w.status === 'approved' ? 'Call off this swap? The schedule goes back to normal for those days.' : 'Withdraw this swap?')) return; call('withdraw', {}, 'Swap called off.'); }, 'ghost') : null));
+  }
+  function csSwapForm(box) {
+    box.replaceChildren(loading());
+    api('GET', '/coachsched').then(function (o) {
+      var out = el('div'), mineBox = el('div'), backBox = el('div');
+      var dA = el('input', { type: 'date', value: o.today, min: o.today, 'aria-label': 'Day of your practice' });
+      var who = el('select', { 'aria-label': 'Coach to swap with', disabled: true }, el('option', { value: '' }, 'Choose your practice first'));
+      var back = el('input', { type: 'checkbox' }), dB = el('input', { type: 'date', value: o.today, min: o.today, 'aria-label': 'Day of their practice' });
+      var note = el('input', { maxlength: 300, placeholder: 'Note (optional)', 'aria-label': 'Note' });
+      var pickA = null, pickB = null;
+      var name = function (id) { var c = o.coaches.find(function (x) { return x.id === id; }); return c ? c.first : '?'; };
+      function loadMine() {
+        pickA = null; who.replaceChildren(el('option', { value: '' }, 'Choose your practice first')); who.disabled = true; mineBox.replaceChildren(loading());
+        api('GET', '/coachsched/slots?from=' + dA.value + '&to=' + dA.value).then(function (sl) {
+          var list = sl.days[0] ? sl.days[0].slots.filter(function (x) { return !x.cancelled && !x.mineOff; }) : [];
+          mineBox.replaceChildren.apply(mineBox, list.length ? list.map(function (x) {
+            return el('label', { class: 'inline cs-swapopt' }, el('input', { type: 'radio', name: 'cs-swap-a', onchange: function () {
+              pickA = x; who.disabled = false;
+              who.replaceChildren.apply(who, [el('option', { value: '' }, x.free.length ? 'Who takes it?' : 'No coach is free then')].concat(x.free.map(function (id) { return el('option', { value: id }, name(id)); })));
+              loadBack();
+            } }), ' ', el('strong', null, x.label), ' ' + x.text);
+          }) : [el('p', { class: 'cp-empty' }, 'You aren’t on deck for any practice that day.')]);
+        }).catch(function (e) { mineBox.replaceChildren(msg('err', e.message)); });
+      }
+      function loadBack() {
+        pickB = null;
+        if (!back.checked || !who.value) { backBox.replaceChildren(back.checked ? el('p', { class: 'cp-small' }, 'Choose the coach first.') : ''); return; }
+        backBox.replaceChildren(loading());
+        api('GET', '/coachsched/slots?coach_id=' + who.value + '&from=' + dB.value + '&to=' + dB.value).then(function (sl) {
+          var list = sl.days[0] ? sl.days[0].slots.filter(function (x) { return !x.cancelled && !x.mineOff && x.free.indexOf(o.mineId) >= 0; }) : [];
+          backBox.replaceChildren.apply(backBox, list.length ? list.map(function (x) {
+            return el('label', { class: 'inline cs-swapopt' }, el('input', { type: 'radio', name: 'cs-swap-b', onchange: function () { pickB = x; } }), ' ', el('strong', null, x.label), ' ' + x.text);
+          }) : [el('p', { class: 'cp-empty' }, name(+who.value) + ' has no practice that day that you’re free for.')]);
+        }).catch(function (e) { backBox.replaceChildren(msg('err', e.message)); });
+      }
+      var backWrap = el('div', { class: 'cs-swapback', hidden: true }, el('label', null, 'Their practice on ', dB), backBox);
+      dA.onchange = function () { if (dB.value < dA.value) dB.value = dA.value; loadMine(); }; who.onchange = loadBack; back.onchange = function () { backWrap.hidden = !back.checked; loadBack(); }; dB.onchange = loadBack;
+      loadMine();
+      box.replaceChildren(el('div', { class: 'cp-panel' }, el('h3', null, 'Swap a shift'),
+        el('p', { class: 'cp-small' }, 'Give one of your practices to another coach, and take one of theirs in return if you like. They agree, then JP approves. It isn’t time off, so nothing counts in your tally; hours follow who actually coaches.'),
+        el('label', null, 'Your practice on ', dA), mineBox,
+        el('label', null, 'Swap with ', who),
+        el('p', null, el('label', { class: 'inline' }, back, ' I’ll take one of their practices in return')),
+        backWrap,
+        note, out,
+        el('div', { class: 'cp-btns' }, btn('Ask them', function () {
+          if (!pickA) return out.replaceChildren(msg('err', 'Choose your practice.'));
+          if (!who.value) return out.replaceChildren(msg('err', 'Choose the coach to swap with.'));
+          if (back.checked && !pickB) return out.replaceChildren(msg('err', 'Choose the practice you’ll take in return, or untick that box.'));
+          api('POST', '/coachsched/swaps', { date_a: dA.value, slot_a: pickA.key, to_coach: +who.value, date_b: back.checked ? dB.value : '', slot_b: back.checked ? pickB.key : '', note: note.value })
+            .then(function () { flash = 'Sent. ' + name(+who.value) + ' gets a note to agree, then JP approves.'; csSwap = null; csScroll = 'cs-swaps'; vCoachSched(); })
+            .catch(function (e) { out.replaceChildren(msg('err', e.message)); });
+        }), btn('Cancel', function () { csSwap = null; vCoachSched(); }, 'ghost'))));
+    }).catch(function (e) { fail(box, e); });
+  }
+
+  // --- my alerts: the bell, optional phone alerts, personal calendar feed ---
+  function csMyAlerts(box) {
+    api('GET', '/coachsched/me').then(function (p) {
+      var out = el('div');
+      var row = function (label, value) {
+        var inp = el('input', { readonly: true, value: value, 'aria-label': label, onfocus: function (e) { e.target.select(); }, style: 'flex:1 1 260px' });
+        return el('div', null, el('p', { class: 'cp-small', style: 'margin:8px 0 2px' }, label),
+          el('div', { class: 'cp-btns', style: 'align-items:center' }, inp, btn('Copy', function () { inp.select(); if (navigator.clipboard) navigator.clipboard.writeText(value); }, 'ghost')));
+      };
+      var save = function (b, done) { api('POST', '/coachsched/me', b).then(function (r) { if (b.test) { out.replaceChildren(msg(r.ok ? 'ok' : 'err', r.ok ? 'Sent. Check your phone.' : 'It didn’t go through. Check you subscribed to the topic in ntfy.')); return; } flash = done; vCoachSched(); }).catch(function (e) { out.replaceChildren(msg('err', e.message)); }); };
+      var webcal = p.feed.replace(/^https?:/, 'webcal:');
+      box.replaceChildren(
+        el('div', { class: 'cp-panel' }, el('h3', null, '🔔 On this page'),
+          el('p', null, 'The bell at the top of the admin console shows what’s new for you: someone asks you to cover, a shift opens up, your time off is decided, a swap, and reminders. A number on the bell and on “Coaching Schedule” in the menu means something is waiting.')),
+        el('div', { class: 'cp-panel' }, el('h3', null, '📱 Alerts on your phone (optional)'),
+          el('p', { class: 'cp-small' }, 'Get the same alerts as phone notifications through the free ntfy app. You don’t need an account.'),
+          p.push_on ? el('ol', { class: 'cs-lines' },
+            el('li', null, 'Install “ntfy” from the App Store or Google Play.'),
+            el('li', null, 'Tap +, type the topic below exactly, and leave the server as ntfy.sh. (On a computer you can open the topic link instead.)'),
+            el('li', null, 'Tap “Send a test” here to check it works.')) : null,
+          p.push_on ? row('Your topic (keep it private)', p.topic) : null,
+          p.push_on ? el('p', { class: 'cp-small' }, el('a', { href: 'https://ntfy.sh/' + p.topic, target: '_blank', rel: 'noopener' }, 'Open the topic in a browser')) : null,
+          out,
+          el('div', { class: 'cp-btns' }, p.push_on ? [btn('Send a test', function () { save({ test: true }); }, 'ghost'), btn('Turn off phone alerts', function () { save({ push_on: false }, 'Phone alerts off. You’ll still see the bell here.'); }, 'ghost'), btn('New topic', function () { if (!confirm('Make a new topic? You’ll need to subscribe to it again in ntfy.')) return; save({ new_topic: true }, 'New topic made. Subscribe to it in ntfy.'); }, 'ghost')]
+            : btn('Turn on phone alerts', function () { save({ push_on: true }, 'Phone alerts on. Now subscribe to your topic in ntfy.'); }))),
+        el('div', { class: 'cp-panel' }, el('h3', null, '📅 My practices in my own calendar (optional)'),
+          el('p', { class: 'cp-small' }, 'A calendar of just the practices you coach (including covers and swaps), kept up to date. Add it once and it refreshes by itself every few hours.'),
+          el('div', { class: 'cp-btns' }, el('a', { class: 'btn small', href: webcal }, 'Add to iPhone / Mac calendar')),
+          el('p', { class: 'cp-small' }, 'Google Calendar: on a computer, open calendar.google.com › Other calendars › + › From URL, and paste the link below.'),
+          row('Calendar link (keep it private)', p.feed),
+          el('div', { class: 'cp-btns' }, btn('Make a new link', function () { if (!confirm('Make a new link? The old one stops working, so you’ll need to add the calendar again.')) return; save({ new_feed: true }, 'New calendar link made.'); }, 'ghost'))));
     }).catch(function (e) { fail(box, e); });
   }
 
@@ -2158,8 +2353,8 @@
       api('GET', '/me').then(function (m) { me = m; }, function (e) { me = null; why = why || (e.status === 401 ? null : e.message); })
         .then(function () {
           if (!me) return signedOut(why);
-          var h = location.hash.match(/^#(timeoff-(\d+)|coachsched)$/);
-          if (h && me.modules.indexOf('coachsched') >= 0) { csTab = h[2] ? 'timeoff' : 'week'; csOpen = h[2] || null; history.replaceState(null, '', location.pathname); go('coachsched'); }
+          var h = location.hash.match(/^#(timeoff-(\d+)|coachsched|cs-(open|swaps|alerts))$/);
+          if (h && me.modules.indexOf('coachsched') >= 0) { var hh = location.hash; history.replaceState(null, '', location.pathname); openHash(hh); }
           else if (/^#reports/.test(location.hash) && me.modules.indexOf('reports') >= 0) go('reports');   // a report link (settings in the address)
           else go('overview');
         });

@@ -476,3 +476,184 @@ test('Chat messages: settings are checked, text is editable with fill-ins, Previ
   await call(e, JP, 'POST', '/coachsched/settings', { chat_webhook: '' });
   assert.deepEqual(await cs.runChatTick(e, fakeFetch(), at(mon, 6)), { skipped: true });
 });
+
+// ---------- Dec 2026 upgrades: cover lined up ahead, open shifts and pickups, the bell, phone alerts, swaps, reminders, feed ----------
+const DEVIN = { email: 'devin@nseaswim.com', roles: ['coach'] };
+const SOPHIE = { email: 'sophie@nseaswim.com', roles: ['coach'] };
+const unread = async (e, who) => (await call(e, who, 'GET', '/coachsched/notes')).json;
+async function later() {
+  const { etToday, addDays, mondayOf } = await import('../worker/schedule.mjs');
+  const mon = addDays(mondayOf(etToday()), 14);
+  return { mon, tue: addDays(mon, 1), wed: addDays(mon, 2), thu: addDays(mon, 3), addDays };
+}
+
+test('cover lined up ahead: preferred choice, still confirmed by the covering coach; the bell tells each side', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const { thu } = await later();
+  const r = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'dry:riptide-breakers', cover_how: 'arranged', cover_id: ids.D }] });
+  assert.equal(r.status, 200);
+  const l = e.db.prepare('SELECT * FROM co_lines WHERE request_id = ?').get(r.json.id);
+  assert.deepEqual([l.cover_how, l.cover_via, l.cover_status, l.cover_id], ['coach', 'arranged', 'asked', ids.D]);
+  assert.ok(l.asked_at);
+  // "arranged" still needs a coach named
+  assert.equal((await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'Riptide|PM', cover_how: 'arranged' }] })).status, 400);
+  // Devin's bell: please confirm; JP's bell: a request waiting
+  const dn = await unread(e, DEVIN);
+  assert.equal(dn.unread, 1); assert.match(dn.notes[0].title, /Andy says you agreed to cover: please confirm/); assert.equal(dn.notes[0].link, '#timeoff-' + r.json.id);
+  assert.match((await unread(e, JP)).notes[0].title, /Time off from Andy: waiting for you/);
+  assert.equal((await unread(e, RACHEL)).unread, 0);
+  // the list says it was lined up; Devin confirms and Andy hears back
+  const list = (await call(e, JP, 'GET', '/coachsched/requests')).json.requests;
+  assert.equal(list[0].lines[0].cover_via, 'arranged');
+  await call(e, DEVIN, 'POST', `/coachsched/lines/${l.id}/cover`, { answer: 'accepted' });
+  assert.match((await unread(e, ANDY)).notes[0].title, /Devin confirmed: covering for you/);
+  // editing without changing the cover keeps it lined up and confirmed
+  await call(e, ANDY, 'POST', `/coachsched/requests/${r.json.id}/edit`, { lines: [{ date: thu, slot: 'dry:riptide-breakers', cover_how: 'arranged', cover_id: ids.D }] });
+  const l2 = e.db.prepare('SELECT * FROM co_lines WHERE request_id = ?').get(r.json.id);
+  assert.deepEqual([l2.cover_via, l2.cover_status], ['arranged', 'accepted']);
+  // mark read: one, then all
+  assert.equal((await call(e, DEVIN, 'POST', '/coachsched/notes/read', { ids: [dn.notes[0].id] })).json.changed, 1);
+  assert.equal((await call(e, DEVIN, 'GET', '/coachsched/notes', { count: 1 })).json.unread, 0);
+  await call(e, JP, 'POST', '/coachsched/notes/read', { all: true });
+  assert.equal((await unread(e, JP)).unread, 0);
+});
+
+test('open shifts: every other coach hears about them, a free coach picks one up (counts at once), JP is told and can undo', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const { thu } = await later();
+  const r = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'Riptide|PM', cover_how: 'none' }] });
+  const line = e.db.prepare('SELECT * FROM co_lines WHERE request_id = ?').get(r.json.id);
+  for (const who of [DEVIN, RACHEL, SOPHIE]) assert.ok((await unread(e, who)).notes.some((n) => n.kind === 'open' && /Open shift: Andy needs a cover/.test(n.title)));
+  assert.ok(!(await unread(e, ANDY)).notes.some((n) => n.kind === 'open'), 'not the coach who is off');
+  // the week shows it as open; the Open shifts list says who can take it
+  const wk = (await call(e, RACHEL, 'GET', '/coachsched', { week: thu })).json;
+  assert.equal(by(wk.entries, thu, 'Riptide|PM').open[0].line_id, line.id);
+  const asR = (await call(e, RACHEL, 'GET', '/coachsched/open')).json.open;
+  assert.equal(asR.length, 1); assert.equal(asR[0].canTake, false, 'Rachel coaches Breakers at the same time');
+  assert.equal((await call(e, RACHEL, 'POST', `/coachsched/lines/${line.id}/pickup`)).status, 409);
+  assert.equal((await call(e, ANDY, 'POST', `/coachsched/lines/${line.id}/pickup`)).status, 400);
+  const asJP = (await call(e, JP, 'GET', '/coachsched/open')).json.open[0];
+  const freeId = asJP.free.find((id) => id !== ids.J);
+  assert.ok(freeId, 'someone is free then');
+  const FREE = { email: e.db.prepare('SELECT email FROM coach_authors WHERE id = ?').get(freeId).email, roles: ['coach'] };
+  // set up JP's push topic so the pickup alert can be seen
+  const f = fakeFetch();
+  const pk = await call(e, FREE, 'POST', `/coachsched/lines/${line.id}/pickup`, {}, f);
+  assert.equal(pk.status, 200);
+  const l2 = e.db.prepare('SELECT * FROM co_lines WHERE id = ?').get(line.id);
+  assert.deepEqual([l2.cover_how, l2.cover_id, l2.cover_status, l2.cover_via], ['coach', freeId, 'accepted', 'pickup']);
+  assert.equal(f.of('ntfy.sh/nsea-coaching-').length, 1);
+  assert.match(f.of('ntfy.sh/nsea-coaching-')[0].headers.Title, /Shift picked up/);
+  assert.ok((await unread(e, ANDY)).notes.some((n) => n.kind === 'pickup' && /is covering for you/.test(n.title)));
+  assert.ok((await unread(e, JP)).notes.some((n) => n.kind === 'pickup'));
+  assert.equal((await call(e, DEVIN, 'POST', `/coachsched/lines/${line.id}/pickup`)).status, 409, 'already taken');
+  assert.equal((await call(e, JP, 'GET', '/coachsched/open')).json.open.length, 0);
+  // JP undoes it: open again, the coach who picked it up is told
+  await call(e, JP, 'POST', `/coachsched/lines/${line.id}/assign`, { cover_how: 'none' });
+  assert.equal((await call(e, JP, 'GET', '/coachsched/open')).json.open.length, 1);
+  assert.ok((await unread(e, FREE)).notes.some((n) => /no longer covering/.test(n.title)));
+  assert.equal(e.db.prepare(`SELECT action FROM co_history WHERE request_id = ? ORDER BY id DESC`).get(r.json.id).action, 'pickup undone');
+  // a declined cover opens the shift too
+  const r2 = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'dry:riptide-breakers', cover_how: 'coach', cover_id: ids.D }] });
+  const l3 = e.db.prepare('SELECT * FROM co_lines WHERE request_id = ?').get(r2.json.id);
+  await call(e, DEVIN, 'POST', `/coachsched/lines/${l3.id}/cover`, { answer: 'declined' });
+  assert.equal((await call(e, JP, 'GET', '/coachsched/open')).json.open.length, 2);
+  assert.ok((await unread(e, ANDY)).notes.some((n) => /Devin can’t cover for you/.test(n.title)));
+});
+
+test('two coaches off the same practice: JP’s alert, the request list, the week and the form all warn', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const { thu } = await later();
+  await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'Riptide|PM', cover_how: 'already' }] });
+  const f = fakeFetch();
+  await call(e, SOPHIE, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'Riptide|PM', cover_how: 'none' }] }, f);
+  assert.match(f.of('ntfy.sh/nsea-coaching-')[0].body, /⚠ .*Riptide PM: Andy \(waiting\) also off/);
+  const reqs = (await call(e, JP, 'GET', '/coachsched/requests')).json.requests;
+  assert.deepEqual(reqs.find((r) => r.coach_id === ids.S).lines[0].alsoOff, ['Andy']);
+  assert.equal(by((await call(e, JP, 'GET', '/coachsched', { week: thu })).json.entries, thu, 'Riptide|PM').offCount, 2);
+  const slot = (await call(e, ANDY, 'GET', '/coachsched/slots', { from: thu, to: thu })).json.days[0].slots.find((s) => s.key === 'Riptide|PM');
+  assert.deepEqual(slot.alsoOff, ['Sophie (waiting)']);
+});
+
+test('shift swaps: the other coach agrees, JP approves, the schedule and hours follow; calling it off puts it back', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const { mon, wed } = await later();
+  // Andy gives Monday Riptide to Devin and takes Devin's Wednesday Riptide in return
+  assert.equal((await call(e, ANDY, 'POST', '/coachsched/swaps', { date_a: mon, slot_a: 'Riptide|PM', to_coach: ids.R })).status, 409, 'Rachel coaches Breakers then');
+  assert.equal((await call(e, ANDY, 'POST', '/coachsched/swaps', { date_a: mon, slot_a: 'Breakers|PM', to_coach: ids.D })).status, 400, 'not Andy’s practice');
+  const mk = await call(e, ANDY, 'POST', '/coachsched/swaps', { date_a: mon, slot_a: 'Riptide|PM', to_coach: ids.D, date_b: wed, slot_b: 'Riptide|PM', note: 'Dentist' });
+  assert.equal(mk.status, 200);
+  assert.equal((await call(e, ANDY, 'POST', '/coachsched/swaps', { date_a: mon, slot_a: 'Riptide|PM', to_coach: ids.D })).status, 409, 'one swap per practice');
+  assert.match((await unread(e, DEVIN)).notes[0].title, /Andy asks to swap a shift with you/);
+  assert.equal((await call(e, RACHEL, 'POST', `/coachsched/swaps/${mk.json.id}/answer`, { answer: 'accepted' })).status, 403);
+  assert.equal((await call(e, JP, 'POST', `/coachsched/swaps/${mk.json.id}/decide`, { action: 'approve' })).status, 400, 'Devin hasn’t agreed');
+  const f = fakeFetch();
+  assert.equal((await call(e, DEVIN, 'POST', `/coachsched/swaps/${mk.json.id}/answer`, { answer: 'accepted' }, f)).json.status, 'agreed');
+  assert.equal(f.of('ntfy.sh/nsea-coaching-').length, 1);
+  assert.match((await unread(e, JP)).notes[0].title, /Shift swap waiting for you/);
+  assert.equal((await call(e, ANDY, 'POST', `/coachsched/swaps/${mk.json.id}/decide`, { action: 'approve' })).status, 403);
+  await call(e, JP, 'POST', `/coachsched/swaps/${mk.json.id}/decide`, { action: 'approve' });
+  const names = async (d) => by((await call(e, JP, 'GET', '/coachsched', { week: d })).json.entries, d, 'Riptide|PM').coaches.map((c) => c.name + (c.swap ? '⇄' : '')).sort();
+  assert.deepEqual(await names(mon), ['Devin⇄', 'Sophie']);
+  assert.deepEqual(await names(wed), ['Andy⇄', 'Rachel']);
+  assert.match((await unread(e, ANDY)).notes[0].title, /Shift swap approved/);
+  // not time off: nothing in the tally
+  assert.equal((await call(e, JP, 'GET', '/coachsched/tally', {})).json.rows.find((x) => x.coach_id === ids.A).practices, 0);
+  // the swap list
+  const sw = (await call(e, DEVIN, 'GET', '/coachsched/swaps')).json.swaps;
+  assert.equal(sw.length, 1); assert.equal(sw[0].status, 'approved');
+  assert.equal((await call(e, SOPHIE, 'GET', '/coachsched/swaps')).json.swaps.length, 0);
+  // called off: back to the grid, the other coach is told
+  await call(e, ANDY, 'POST', `/coachsched/swaps/${mk.json.id}/withdraw`);
+  assert.deepEqual(await names(mon), ['Andy', 'Sophie']);
+  assert.deepEqual(await names(wed), ['Devin', 'Rachel']);
+  assert.equal(e.db.prepare(`SELECT COUNT(*) n FROM co_assign`).get().n, 0);
+  assert.match((await unread(e, DEVIN)).notes[0].title, /called off by Andy/);
+  // Devin can say no
+  const mk2 = await call(e, ANDY, 'POST', '/coachsched/swaps', { date_a: mon, slot_a: 'Riptide|PM', to_coach: ids.D });
+  await call(e, DEVIN, 'POST', `/coachsched/swaps/${mk2.json.id}/answer`, { answer: 'declined', note: 'Busy' });
+  assert.match((await unread(e, ANDY)).notes[0].title, /Devin can’t swap/);
+});
+
+test('phone alerts for a coach (optional), reminders for unanswered asks and tomorrow’s covers, and the personal calendar feed', { skip: !DatabaseSync }, async () => {
+  const { e, ids } = await setup(false);
+  const { thu, wed, addDays } = await later();
+  // Devin turns on phone alerts: his own topic, a test, then real alerts go there too
+  const on = await call(e, DEVIN, 'POST', '/coachsched/me', { push_on: true });
+  assert.match(on.json.topic, /^nsea-coach-[a-z0-9]{12}$/); assert.equal(on.json.push_on, true);
+  assert.match(on.json.feed, /^https:\/\/site\.test\/api\/coachfeed\/[a-z0-9]{24}\.ics$/);
+  const ft = fakeFetch();
+  assert.equal((await call(e, DEVIN, 'POST', '/coachsched/me', { test: true }, ft)).json.ok, true);
+  assert.equal(ft.of('ntfy.sh/' + on.json.topic).length, 1);
+  const f = fakeFetch();
+  const r = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'dry:riptide-breakers', cover_how: 'coach', cover_id: ids.D }] }, f);
+  assert.equal(f.of('ntfy.sh/' + on.json.topic).length, 1, 'Devin’s phone hears about the ask');
+  assert.equal((await call(e, PARENT, 'GET', '/coachsched/me')).status, 403);
+  // 24 hours unanswered -> one reminder (and only one); quiet at night
+  e.db.prepare(`UPDATE co_lines SET asked_at = '2000-01-01 00:00:00' WHERE request_id = ?`).run(r.json.id);
+  const morning = new Date(addDays(thu, -3) + 'T15:00:00Z'); // 10 AM Eastern
+  assert.deepEqual(await cs.runReminders(e, fakeFetch(), new Date(addDays(thu, -3) + 'T05:00:00Z')), { quiet: true });
+  assert.equal((await cs.runReminders(e, fakeFetch(), morning)).asked, 1);
+  assert.equal((await cs.runReminders(e, fakeFetch(), morning)).asked, 0);
+  assert.match((await unread(e, DEVIN)).notes[0].title, /Reminder: Andy is waiting for your answer/);
+  // Devin confirms, JP approves -> the evening before, Devin is reminded (once)
+  const l = e.db.prepare('SELECT id FROM co_lines WHERE request_id = ?').get(r.json.id);
+  await call(e, DEVIN, 'POST', `/coachsched/lines/${l.id}/cover`, { answer: 'accepted' });
+  await call(e, JP, 'POST', `/coachsched/requests/${r.json.id}/decide`, { action: 'approve' });
+  assert.match((await unread(e, DEVIN)).notes[0].title, /Approved: you’re covering for Andy/);
+  assert.equal((await cs.runReminders(e, fakeFetch(), new Date(wed + 'T15:00:00Z'))).eve, 0, 'not before 4 PM');
+  assert.equal((await cs.runReminders(e, fakeFetch(), new Date(wed + 'T22:00:00Z'))).eve, 1);
+  assert.equal((await cs.runReminders(e, fakeFetch(), new Date(wed + 'T23:00:00Z'))).eve, 0);
+  assert.match((await unread(e, DEVIN)).notes[0].title, /Tomorrow you’re covering for Andy/);
+  // the feed: Devin's practices, with the cover; a wrong token gives nothing
+  const token = on.json.feed.match(/coachfeed\/([a-z0-9]+)\.ics/)[1];
+  const ics = await cs.coachFeed(e, token);
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/); assert.match(ics, /X-WR-CALNAME:NSEA coaching · Devin/);
+  assert.match(ics, /SUMMARY:Splash PM/);
+  assert.match(ics, new RegExp(`DTSTART;TZID=America/New_York:${thu.replace(/-/g, '')}T181500\\r\\nDTEND;TZID=America/New_York:${thu.replace(/-/g, '')}T184500\\r\\nSUMMARY:Riptide & Breakers dryland \\(covering for Andy\\)`));
+  assert.equal(await cs.coachFeed(e, 'x'.repeat(24)), null);
+  // a new link replaces the old one
+  const nf = await call(e, DEVIN, 'POST', '/coachsched/me', { new_feed: true });
+  assert.notEqual(nf.json.feed, on.json.feed);
+  assert.equal(await cs.coachFeed(e, token), null);
+});
