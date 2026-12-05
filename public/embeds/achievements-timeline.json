@@ -1,0 +1,737 @@
+{
+ "built": "2026-12-05",
+ "seasons": [
+  {
+   "season": "2018-19",
+   "label": "Summer 2019 — Founding Season",
+   "start": "2019-06-01",
+   "end": "2019-08-31",
+   "events": [
+    {
+     "date": "2019-07-11",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2019 NC LC AG Championships",
+     "detail": "2 qualified · 3 swam · 1 top 8 finish"
+    },
+    {
+     "date": "2019-07-11",
+     "course": "LCM",
+     "kind": "selection",
+     "title": "NC Select Camp: 1 swimmer in the Top 5",
+     "detail": "Abby Forbes"
+    }
+   ]
+  },
+  {
+   "season": "2019-20",
+   "label": "2019–20",
+   "start": "2019-09-01",
+   "end": "2020-08-31",
+   "events": [
+    {
+     "date": "2020-02-13",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2020 NC SC AG Champs",
+     "detail": "5 qualified · 5 swam"
+    },
+    {
+     "date": "2020-02-20",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "NC Short Course Senior Championships",
+     "detail": "2 qualified"
+    }
+   ]
+  },
+  {
+   "season": "2020-21",
+   "label": "2020–21",
+   "start": "2020-09-01",
+   "end": "2021-08-31",
+   "events": [
+    {
+     "date": "2021-02-18",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2021 NC ATOM SC Senior Champs",
+     "detail": "8 qualified · 4 swam"
+    },
+    {
+     "date": "2021-02-25",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2021 NC TAC SC AG Champs",
+     "detail": "9 qualified · 9 swam · 8 top 8 finishes"
+    },
+    {
+     "date": "2021-02-25",
+     "course": "SCY",
+     "kind": "event_win",
+     "title": "Hance Mayo wins 10 & Under 50 Back",
+     "detail": "2021 NC TAC SC AG Champs"
+    },
+    {
+     "date": "2021-02-25",
+     "course": "SCY",
+     "kind": "selection",
+     "title": "NC Select Camp: 2 swimmers in the Top 5",
+     "detail": "Taylor Crane, Hance Mayo"
+    },
+    {
+     "date": "2021-03-04",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2021 NC TAC ESSZ SC Sectional",
+     "detail": "3 qualified · 2 swam"
+    },
+    {
+     "date": "2021-03-04",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Liza Murtagh: national cut (SCY)",
+     "detail": "Futures"
+    },
+    {
+     "date": "2021-03-11",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2021 NC TAC ESSZ SC AG Sectional",
+     "detail": "8 qualified · 7 swam · 11 top 8 finishes"
+    },
+    {
+     "date": "2021-03-11",
+     "course": "SCY",
+     "kind": "event_win",
+     "title": "Hance Mayo wins 10 & Under 50 Back",
+     "detail": "2021 NC TAC ESSZ SC AG Sectional"
+    },
+    {
+     "date": "2021-03-11",
+     "course": "SCY",
+     "kind": "event_win",
+     "title": "Hance Mayo wins 10 & Under 50 Fly",
+     "detail": "2021 NC TAC ESSZ SC AG Sectional"
+    },
+    {
+     "date": "2021-07-15",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2021 NC NCS LC AG Champs",
+     "detail": "5 qualified · 5 swam · 6 top 8 finishes"
+    },
+    {
+     "date": "2021-07-15",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ Senior Sectionals (long course)",
+     "detail": "3 qualified"
+    },
+    {
+     "date": "2021-07-15",
+     "course": "LCM",
+     "kind": "event_win",
+     "title": "Hance Mayo wins 10 & Under 100 Back",
+     "detail": "2021 NC NCS LC AG Champs"
+    },
+    {
+     "date": "2021-07-15",
+     "course": "LCM",
+     "kind": "selection",
+     "title": "NC Select Camp: 1 swimmer in the Top 5",
+     "detail": "Hance Mayo"
+    },
+    {
+     "date": "2021-07-22",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "NC Long Course Senior Championships",
+     "detail": "8 qualified"
+    },
+    {
+     "date": "2021-07-27",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2021-NT Southern Zone Senior Champs",
+     "detail": "1 swam · 3 top 8 finishes"
+    }
+   ]
+  },
+  {
+   "season": "2021-22",
+   "label": "2021–22",
+   "start": "2021-09-01",
+   "end": "2022-08-31",
+   "events": [
+    {
+     "date": "2022-02-17",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2022 NC SC AG CHAMPS",
+     "detail": "7 qualified · 7 swam · 2 top 8 finishes"
+    },
+    {
+     "date": "2022-02-24",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2022 NC SC SR Champs",
+     "detail": "6 qualified · 2 swam"
+    },
+    {
+     "date": "2022-03-10",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2022 Speedo ESSZ Spring SC Champs - 2 Pools",
+     "detail": "3 qualified · 3 swam"
+    },
+    {
+     "date": "2022-03-11",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Will Sterrett: national cut (SCY)",
+     "detail": "Futures"
+    },
+    {
+     "date": "2022-03-17",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2022 NC TAC ESSZ AG Sectionals",
+     "detail": "6 qualified · 6 swam"
+    },
+    {
+     "date": "2022-07-14",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2022 NC LC AG CHAMPS",
+     "detail": "5 qualified · 5 swam · 3 top 8 finishes"
+    },
+    {
+     "date": "2022-07-14",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ Senior Sectionals (long course)",
+     "detail": "2 qualified"
+    },
+    {
+     "date": "2022-07-14",
+     "course": "LCM",
+     "kind": "selection",
+     "title": "NC Select Camp: 2 swimmers in the Top 5",
+     "detail": "Hance Mayo, Behr Petroff"
+    },
+    {
+     "date": "2022-07-21",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2022 NC LC SR CHAMPS",
+     "detail": "5 qualified · 4 swam · 1 top 8 finish"
+    },
+    {
+     "date": "2022-07-23",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Cole Witmer: national cut (LCM)",
+     "detail": "Futures"
+    },
+    {
+     "date": "2022-07-27",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2022 Futures - Cary",
+     "detail": "1 swam"
+    },
+    {
+     "date": "2022-07-28",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Madi Joy: national cut (LCM)",
+     "detail": "Futures"
+    }
+   ]
+  },
+  {
+   "season": "2022-23",
+   "label": "2022–23",
+   "start": "2022-09-01",
+   "end": "2023-08-31",
+   "events": [
+    {
+     "date": "2023-02-16",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2023 NC NCS 14U AG Short Course Champs (MSA)",
+     "detail": "7 qualified · 7 swam · 11 top 8 finishes"
+    },
+    {
+     "date": "2023-02-16",
+     "course": "SCY",
+     "kind": "selection",
+     "title": "NC Select Camp: 2 swimmers in the Top 5",
+     "detail": "Hance Mayo, Gentry Witmer"
+    },
+    {
+     "date": "2023-02-23",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2023 NC NCS Senior Short Course Champs (ATOM)",
+     "detail": "10 qualified · 7 swam"
+    },
+    {
+     "date": "2023-03-09",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2023 NC Senior SC Sectional (TAC)",
+     "detail": "6 qualified · 6 swam · 2 top 8 finishes"
+    },
+    {
+     "date": "2023-03-09",
+     "course": "SCY",
+     "kind": "event_win",
+     "title": "Cole Witmer wins 200 Back",
+     "detail": "2023 NC Senior SC Sectional (TAC)"
+    },
+    {
+     "date": "2023-03-10",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Cole Witmer: national cuts (SCY)",
+     "detail": "Toyota US Open, Speedo Winter Juniors, Speedo Junior Nationals, Futures, Pro Swim Series"
+    },
+    {
+     "date": "2023-03-11",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Madi Joy: national cut (SCY)",
+     "detail": "Futures"
+    },
+    {
+     "date": "2023-03-16",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2023 NC Age Group SC Sectional Meet (TAC)",
+     "detail": "4 qualified · 4 swam · 7 top 8 finishes"
+    },
+    {
+     "date": "2023-03-16",
+     "course": "SCY",
+     "kind": "event_win",
+     "title": "Hance Mayo wins 11-12 50 Fly",
+     "detail": "2023 NC Age Group SC Sectional Meet (TAC)"
+    },
+    {
+     "date": "2023-07-13",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2023 NC LC Age Group Champs (TAC2)",
+     "detail": "5 qualified · 5 swam · 4 top 8 finishes"
+    },
+    {
+     "date": "2023-07-13",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ Senior Sectionals (long course)",
+     "detail": "3 qualified"
+    },
+    {
+     "date": "2023-07-13",
+     "course": "LCM",
+     "kind": "selection",
+     "title": "NC Select Camp: 1 swimmer in the Top 5",
+     "detail": "Hance Mayo"
+    },
+    {
+     "date": "2023-07-20",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2023 NC NCS LC SR Champs (STAR2)",
+     "detail": "10 qualified · 8 swam"
+    },
+    {
+     "date": "2023-07-26",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2023 Futures Championships - OCALA",
+     "detail": "1 swam"
+    },
+    {
+     "date": "2023-07-27",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Madi Joy: national cuts (LCM)",
+     "detail": "Speedo Winter Juniors, Futures, Pro Swim Series"
+    },
+    {
+     "date": "2023-07-31",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2023 Speedo Junior National Championships",
+     "detail": "1 swam"
+    },
+    {
+     "date": "2023-08-01",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Cole Witmer: national cuts (LCM)",
+     "detail": "Toyota US Open, Speedo Winter Juniors, Speedo Junior Nationals, Futures, Pro Swim Series"
+    }
+   ]
+  },
+  {
+   "season": "2023-24",
+   "label": "2023–24",
+   "start": "2023-09-01",
+   "end": "2024-08-31",
+   "events": [
+    {
+     "date": "2023-11-29",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2023 Toyota US Open Championships",
+     "detail": "1 swam"
+    },
+    {
+     "date": "2023-12-06",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2023 Speedo Winter Junior Championships - East",
+     "detail": "1 swam"
+    },
+    {
+     "date": "2023-12-08",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Madi Joy: national cuts (SCY)",
+     "detail": "18 & Under Spring Cup, Futures (18 & Under)"
+    },
+    {
+     "date": "2023-12-17",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Cole Witmer: national cuts (SCY)",
+     "detail": "Toyota US Open, Speedo Winter Juniors, Speedo Summer Championships (18 & Under), 18 & Under Spring Cup, Futures (18 & Under), Pro Swim Series"
+    },
+    {
+     "date": "2024-02-15",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2024 NC SC Age Group Championships",
+     "detail": "6 qualified · 4 swam · 3 top 8 finishes"
+    },
+    {
+     "date": "2024-02-15",
+     "course": "SCY",
+     "kind": "selection",
+     "title": "NC Select Camp: 1 swimmer in the Top 5",
+     "detail": "Eliza Amin"
+    },
+    {
+     "date": "2024-02-22",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2024 NC SC Senior Championships",
+     "detail": "12 qualified · 11 swam · 4 top 8 finishes"
+    },
+    {
+     "date": "2024-03-07",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "2024 NC STAR ESSZ Spg SR Sectionals",
+     "detail": "8 qualified · 2 swam · 1 top 8 finish"
+    },
+    {
+     "date": "2024-03-07",
+     "course": "LCM",
+     "kind": "event_win",
+     "title": "Cole Witmer wins 100 Back",
+     "detail": "2024 NC STAR ESSZ Spg SR Sectionals"
+    },
+    {
+     "date": "2024-03-09",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Cole Witmer: national cuts (LCM)",
+     "detail": "Toyota US Open, Speedo Winter Juniors, Speedo Summer Championships (18 & Under), 18 & Under Spring Cup, Futures (18 & Under), Pro Swim Series"
+    },
+    {
+     "date": "2024-03-14",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ 14 & Under Sectionals (short course)",
+     "detail": "5 qualified"
+    },
+    {
+     "date": "2024-03-16",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Ryker Eder: national cuts (SCY)",
+     "detail": "18 & Under Spring Cup, Futures (18 & Under)"
+    },
+    {
+     "date": "2024-07-11",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2024 NC LC Age Group Championships",
+     "detail": "2 qualified · 1 swam · 1 top 8 finish"
+    },
+    {
+     "date": "2024-07-18",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2024 NC LC Senior Championships",
+     "detail": "13 qualified · 7 swam · 1 top 8 finish"
+    },
+    {
+     "date": "2024-07-24",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2024 Futures Championships - Austin",
+     "detail": "4 swam"
+    },
+    {
+     "date": "2024-07-25",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Clem Camacho: national cuts (LCM)",
+     "detail": "Toyota US Open, Speedo Winter Juniors, Speedo Summer Championships (18 & Under), 18 & Under Spring Cup, Futures (18 & Under), Pro Swim Series"
+    },
+    {
+     "date": "2024-07-25",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Madi Joy: national cuts (LCM)",
+     "detail": "18 & Under Spring Cup, Futures (18 & Under)"
+    }
+   ]
+  },
+  {
+   "season": "2024-25",
+   "label": "2024–25",
+   "start": "2024-09-01",
+   "end": "2025-08-31",
+   "events": [
+    {
+     "date": "2024-12-04",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2024 Toyota US Open",
+     "detail": "1 swam"
+    },
+    {
+     "date": "2024-12-05",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Clem Camacho: national cuts (SCY)",
+     "detail": "Toyota US Open, Speedo Winter Juniors, Speedo Junior Nationals, Futures (18 & Under), Pro Swim Series"
+    },
+    {
+     "date": "2025-02-13",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2025 NC SC Age Group Championships",
+     "detail": "5 qualified · 3 swam · 6 top 8 finishes"
+    },
+    {
+     "date": "2025-02-13",
+     "course": "SCY",
+     "kind": "selection",
+     "title": "NC Select Camp: 1 swimmer in the Top 5",
+     "detail": "Gentry Witmer"
+    },
+    {
+     "date": "2025-02-20",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2025 NC SC Senior Championships",
+     "detail": "13 qualified · 10 swam · 5 top 8 finishes"
+    },
+    {
+     "date": "2025-03-06",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ Senior Sectionals (short course)",
+     "detail": "7 qualified"
+    },
+    {
+     "date": "2025-03-13",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ 14 & Under Sectionals (short course)",
+     "detail": "4 qualified"
+    },
+    {
+     "date": "2025-06-13",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Clem Camacho: national cuts (LCM)",
+     "detail": "Toyota US Open, Speedo Winter Juniors, Speedo Junior Nationals, Futures (18 & Under), Pro Swim Series"
+    },
+    {
+     "date": "2025-07-10",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2025 NC NCS LC Senior Championships",
+     "detail": "13 qualified · 12 swam · 3 top 8 finishes"
+    },
+    {
+     "date": "2025-07-10",
+     "course": "LCM",
+     "kind": "event_win",
+     "title": "Sami Rydzewski wins 200 Back",
+     "detail": "2025 NC NCS LC Senior Championships"
+    },
+    {
+     "date": "2025-07-12",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Sami Rydzewski: national cuts (LCM)",
+     "detail": "Futures, Pro Swim Series"
+    },
+    {
+     "date": "2025-07-13",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Bryson Edwards: national cut (LCM)",
+     "detail": "Futures (18 & Under)"
+    },
+    {
+     "date": "2025-07-17",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "NC Long Course Age Group Championships",
+     "detail": "4 qualified"
+    },
+    {
+     "date": "2025-07-23",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2025 Futures Championships - Ocala",
+     "detail": "2 swam"
+    }
+   ]
+  },
+  {
+   "season": "2025-26",
+   "label": "2025–26",
+   "start": "2025-09-01",
+   "end": "2026-08-31",
+   "events": [
+    {
+     "date": "2026-02-19",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2026 NC NCS SC Senior Championships",
+     "detail": "13 qualified · 8 swam · 3 top 8 finishes"
+    },
+    {
+     "date": "2026-02-20",
+     "course": "SCY",
+     "kind": "national_cut",
+     "title": "Ryker Eder: national cut (SCY)",
+     "detail": "Futures (18 & Under)"
+    },
+    {
+     "date": "2026-02-26",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2026 NC NCS SC Age Group Championships",
+     "detail": "5 qualified · 5 swam"
+    },
+    {
+     "date": "2026-03-12",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ Senior Sectionals (short course)",
+     "detail": "11 qualified"
+    },
+    {
+     "date": "2026-03-19",
+     "course": "SCY",
+     "kind": "champ_meet",
+     "level": "zone",
+     "title": "ESSZ 14 & Under Sectionals (short course)",
+     "detail": "3 qualified"
+    },
+    {
+     "date": "2026-07-09",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2026 NC LC SR Championships",
+     "detail": "12 qualified · 10 swam · 1 top 8 finish"
+    },
+    {
+     "date": "2026-07-12",
+     "course": "LCM",
+     "kind": "national_cut",
+     "title": "Behr Petroff: national cut (LCM)",
+     "detail": "Futures (18 & Under)"
+    },
+    {
+     "date": "2026-07-16",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "lsc",
+     "title": "2026 NC NCS LC Age Group Championships",
+     "detail": "3 qualified · 1 swam"
+    },
+    {
+     "date": "2026-07-29",
+     "course": "LCM",
+     "kind": "champ_meet",
+     "level": "national",
+     "title": "2026 Futures Championship - Knoxville",
+     "detail": "3 swam"
+    }
+   ]
+  }
+ ]
+}
