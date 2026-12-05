@@ -6,6 +6,7 @@ import { publicSpotlights, publicRecognition, handleRecognitionAdmin } from './r
 import { publicSchedule, publicScheduleICS } from './schedule.mjs';
 import { publicStaff, publicStaffPhoto } from './staff.mjs';
 import { publicThanks } from './thanks.mjs';
+import { publicAchievements, handleAchievementsAdmin } from './achievements.mjs';
 
 export const ART = ['path', 'lanes', 'steps', 'wave', 'clock', 'star'];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -23,6 +24,7 @@ export async function handleContent(req, env, url) {
   { const m = path.match(/^\/staff\/photo\/(\d+)$/); if (m) return publicStaffPhoto(env, Number(m[1])); }
   if (path === '/thanks') return publicThanks(env, url);
   if (path === '/alumni') return publicAlumni(env);
+  if (path === '/achievements') return publicAchievements(env, url);
   if (path === '/spotlights') return publicSpotlights(env);
   if (path === '/recognition') return publicRecognition(env);
   if (path === '/schedule') return publicSchedule(env, url);
@@ -103,6 +105,8 @@ export async function handleContentAdmin(env, me, method, path, body, audit) {
   if (al) return al;
   const rc = await handleRecognitionAdmin(env, me, method, path, body, audit);
   if (rc) return rc;
+  const ac = await handleAchievementsAdmin(env, me, method, path, body, audit);
+  if (ac) return ac;
   if (method === 'GET' && path === '/content/thoughts') {
     const { results } = await env.DB.prepare(`SELECT month, quote, emphasis, author, tags, art, updated_at, updated_by FROM thoughts ORDER BY month DESC`).all();
     return json({ thoughts: results.map((r) => ({ ...row(r), updated_at: r.updated_at, updated_by: r.updated_by })), art: ART, now: new Date().toISOString().slice(0, 7) });

@@ -592,6 +592,86 @@
     }).catch(function (e) { fail(box, e); });
   }
 
+  // ---------- season achievements (Content) ----------
+  // Hand-entered season achievements: team finishes, camps, team selections, Scholastic All-Americans, Age Group Top 10,
+  // attendance, highlights and milestones. Swim results (qualifiers, top 8, event winners, NC Select Camp, records) come
+  // from the results database and are built into the season pages, so they are not entered here.
+  var achSeason = '', achKind = '', achEdit = null;
+  function seasonLabel(s) { return s === '2018-19' ? 'Summer 2019 (founding season)' : s.slice(0, 4) + '–' + s.slice(5); }
+  function vAchievements(box) {
+    api('GET', '/content/achievements').then(function (o) {
+      function post(path, body, okMsg) { api('POST', path, body || {}).then(function () { flash = okMsg; vContent(); }).catch(function (e) { alert(e.message); }); }
+      var seasons = []; for (var y = Number(o.current.slice(0, 4)); y >= 2018; y--) seasons.push(y + '-' + String((y + 1) % 100).padStart(2, '0'));
+      var kindOf = {}; o.kinds.forEach(function (k) { kindOf[k.id] = k; });
+      var cur = achEdit, out = el('div', { class: 'cp-out' });
+      var f = {
+        season: el('select', { required: true }, seasons.map(function (s) { return el('option', { value: s, selected: s === ((cur && cur.season) || achSeason || o.current) ? 'selected' : null }, seasonLabel(s)); })),
+        kind: el('select', { required: true }, el('option', { value: '' }, 'Choose a kind'), o.kinds.map(function (k) { return el('option', { value: k.id, selected: String(k.id) === String((cur && cur.kind_id) || achKind) ? 'selected' : null }, k.name + (k.active ? '' : ' (off)')); })),
+        title: el('input', { maxlength: 120, placeholder: 'e.g. 3rd Place — Small Team · Fall 70% & Above · 5 years of NSEA Swim' }),
+        meet: el('input', { maxlength: 120, placeholder: 'Meet, camp or program, e.g. 2026 NC SC Senior Championships' }),
+        date: el('input', { type: 'date' }),
+        course: el('select', null, el('option', { value: '' }, 'Work it out from the date'), el('option', { value: 'SCY' }, 'Short course (SCY)'), el('option', { value: 'LCM' }, 'Long course (LCM)')),
+        names: el('textarea', { rows: 6, placeholder: 'One swimmer per line (leave blank for a team entry)' }),
+        detail: el('input', { maxlength: 400 }),
+        link: el('input', { maxlength: 300, placeholder: 'https://… (optional)' }),
+        headline: el('input', { type: 'checkbox' }),
+        timeline: el('input', { type: 'checkbox' })
+      };
+      if (cur) { f.title.value = cur.title; f.meet.value = cur.meet; f.date.value = cur.date || ''; f.course.value = cur.course || ''; f.names.value = cur.names; f.detail.value = cur.detail; f.link.value = cur.link; f.headline.checked = cur.headline; f.timeline.checked = cur.timeline; }
+      else if (f.kind.value && kindOf[f.kind.value]) f.timeline.checked = kindOf[f.kind.value].timeline;
+      f.kind.addEventListener('change', function () { if (!cur && kindOf[f.kind.value]) f.timeline.checked = kindOf[f.kind.value].timeline; });
+      var form = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault();
+        achSeason = f.season.value; achKind = f.kind.value;
+        api('POST', '/content/achievements', { id: cur ? cur.id : null, season: f.season.value, kind_id: f.kind.value, title: f.title.value, meet: f.meet.value, date: f.date.value,
+          course: f.course.value, names: f.names.value, detail: f.detail.value, link: f.link.value, headline: f.headline.checked, timeline: f.timeline.checked })
+          .then(function () { achEdit = null; flash = 'Saved. It shows on the season page within about a minute.'; vContent(); }).catch(function (err) { out.replaceChildren(msg('err', err.message)); });
+      } }, el('label', null, 'Season', f.season), el('label', null, 'Kind', f.kind), el('label', null, 'Title (optional)', f.title), el('label', null, 'Meet, camp or program (optional)', f.meet),
+        el('label', null, 'Date (needed for the timeline)', f.date), el('label', null, 'Course', f.course), el('label', null, 'Swimmers', f.names), el('label', null, 'More detail (optional)', f.detail),
+        el('label', null, 'Link (optional)', f.link), el('label', { class: 'inline' }, f.headline, ' Banner at the top of the season page'), el('label', { class: 'inline' }, f.timeline, ' Show on the all-seasons timeline'), out,
+        el('div', { class: 'cp-btns' }, el('button', { class: 'btn', type: 'submit' }, cur ? 'Save changes' : 'Add entry'), cur ? btn('Cancel', function () { achEdit = null; vContent(); }, 'ghost') : null));
+      // --- kinds ---
+      var kCur = null, kOut = el('div', { class: 'cp-out' });
+      var kf = { name: el('input', { required: true, maxlength: 80 }), description: el('input', { maxlength: 240 }), icon: el('input', { maxlength: 4, value: '★', style: 'width:5em' }),
+        sort: el('input', { type: 'number', min: 0, max: 999, value: '150' }), timeline: el('input', { type: 'checkbox' }), active: el('input', { type: 'checkbox' }) };
+      kf.active.checked = true;
+      function loadKind(k) { kCur = k; kf.name.value = k ? k.name : ''; kf.description.value = k ? k.description : ''; kf.icon.value = k ? k.icon : '★'; kf.sort.value = k ? k.sort : 150; kf.timeline.checked = k ? k.timeline : false; kf.active.checked = k ? k.active : true; kForm.scrollIntoView({ behavior: 'smooth', block: 'center' }); kf.name.focus(); }
+      var kForm = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault();
+        api('POST', '/content/achievements/kinds', { id: kCur ? kCur.id : null, name: kf.name.value, description: kf.description.value, icon: kf.icon.value, sort: kf.sort.value, timeline: kf.timeline.checked, active: kf.active.checked })
+          .then(function () { flash = 'Kind saved.'; vContent(); }).catch(function (err) { kOut.replaceChildren(msg('err', err.message)); });
+      } }, el('label', null, 'Name (the heading on the season page)', kf.name), el('label', null, 'Short description (optional)', kf.description), el('label', null, 'Icon (an emoji or 1–2 letters)', kf.icon),
+        el('label', null, 'Order on the page (lowest first)', kf.sort), el('label', { class: 'inline' }, kf.timeline, ' New entries go on the timeline by default'), el('label', { class: 'inline' }, kf.active, ' Show on the site'), kOut,
+        el('div', { class: 'cp-btns' }, el('button', { class: 'btn', type: 'submit' }, 'Save kind'), btn('Clear', function () { loadKind(null); }, 'ghost')));
+      // --- browse ---
+      var fSeason = el('select', { 'aria-label': 'Season', onchange: function (e) { achSeason = e.target.value; vContent(); } }, el('option', { value: '' }, 'All seasons'), seasons.map(function (s) { return el('option', { value: s, selected: s === achSeason ? 'selected' : null }, seasonLabel(s)); }));
+      var fKind = el('select', { 'aria-label': 'Kind', onchange: function (e) { achKind = e.target.value; vContent(); } }, el('option', { value: '' }, 'All kinds'), o.kinds.map(function (k) { return el('option', { value: k.id, selected: String(k.id) === String(achKind) ? 'selected' : null }, k.name); }));
+      var shown = o.items.filter(function (i) { return (!achSeason || i.season === achSeason) && (!achKind || String(i.kind_id) === String(achKind)); });
+      var bySeason = []; shown.forEach(function (i) { if (bySeason.indexOf(i.season) < 0) bySeason.push(i.season); });
+      box.replaceChildren(
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Season Achievements'),
+          el('p', { class: 'cp-small' }, 'Everything the swim results can’t show: team finishes, camps and team selections, Scholastic All-Americans, Age Group Top 10, attendance, highlights and team milestones. Qualifiers, top 8 finishes, event winners, NC Select Camp (Top 5 at NC Age Groups) and records come from the results database, so they are not entered here. Entries show on the season page straight away; tick “timeline” to put one on the all-seasons timeline on the main Achievements page.')),
+        el('div', { class: 'cp-panel' }, el('h3', null, cur ? 'Edit entry' : 'Add an entry'), form),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Entries (' + shown.length + ')'), el('div', { class: 'cp-filters' }, fSeason, fKind),
+          bySeason.length ? bySeason.map(function (s) {
+            return el('div', null, el('h4', null, seasonLabel(s)), shown.filter(function (i) { return i.season === s; }).map(function (i) {
+              var k = kindOf[i.kind_id] || { name: '?' }, n = i.names ? i.names.split('\n') : [];
+              return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, k.name), ' · ' + (i.title || i.meet || '') + (i.hidden ? ' (hidden)' : ''),
+                  el('p', { class: 'cp-small' }, [i.date, i.course, i.title && i.meet ? i.meet : '', n.length ? n.length + ' swimmer' + (n.length === 1 ? '' : 's') + ': ' + n.slice(0, 6).join(', ') + (n.length > 6 ? '…' : '') : '', i.headline ? 'banner' : '', i.timeline ? 'timeline' : ''].filter(Boolean).join(' · '))),
+                el('div', { class: 'cp-btns' }, btn('Edit', function () { achEdit = i; vContent(); window.scrollTo(0, 0); }),
+                  btn(i.hidden ? 'Show' : 'Hide', function () { post('/content/achievements/' + i.id + '/' + (i.hidden ? 'show' : 'hide'), {}, i.hidden ? 'Showing again.' : 'Hidden from the site.'); }, 'ghost'),
+                  btn('Delete', function () { if (confirm('Delete this entry?')) post('/content/achievements/' + i.id + '/delete', {}, 'Deleted.'); }, 'ghost')));
+            }));
+          }) : el('p', { class: 'cp-empty' }, 'Nothing entered yet for this choice.')),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Kinds (' + o.kinds.length + ')'),
+          el('p', { class: 'cp-small' }, 'Add a kind for anything new (a new camp, a new honor). Each kind becomes its own list on the season page, in the order below.'),
+          o.kinds.map(function (k) {
+            return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, k.icon + ' ' + k.name), k.active ? '' : ' (off)', el('p', { class: 'cp-small' }, (k.description ? k.description + ' · ' : '') + k.entries + ' entries · order ' + k.sort + (k.timeline ? ' · timeline' : ''))),
+              el('div', { class: 'cp-btns' }, btn('Edit', function () { loadKind(k); }), k.entries ? null : btn('Delete', function () { if (confirm('Delete the kind “' + k.name + '”?')) post('/content/achievements/kinds/' + k.id + '/delete', {}, 'Kind deleted.'); }, 'ghost')));
+          }), kForm));
+    }).catch(function (e) { fail(box, e); });
+  }
+
   // ---------- family walls (Content) ----------
   // Walls are set up here: a Thanksgiving thank-you wall, a good-luck wall for a meet, and so on. Families write at
   // /embeds/wall-form.html; nothing is public until approved here. Approved notes show on /embeds/wall.html. Those two
@@ -728,11 +808,11 @@
   var ctab = 'thoughts';
   function vContent() {
     var box = el('div', null, loading());
-    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['spotlights', 'Athlete Spotlights'], ['recognition', 'Recognition'], ['thanks', 'Family Walls'], ['alumni', 'Alumni results']];
+    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['spotlights', 'Athlete Spotlights'], ['recognition', 'Recognition'], ['achievements', 'Season Achievements'], ['thanks', 'Family Walls'], ['alumni', 'Alumni results']];
     shell(el('div', null, el('h2', null, 'Content'),
       el('div', { class: 'cp-tabs' }, tabs.map(function (t) { return el('button', { type: 'button', 'aria-current': ctab === t[0] ? 'page' : 'false', onclick: function () { ctab = t[0]; vContent(); } }, t[1]); })),
       box));
-    ({ thoughts: vThoughts, fees: vFees, programs: vPrograms, spotlights: vSpotlights, recognition: vRecognition, thanks: vThanks, alumni: vAlumni })[ctab](box);
+    ({ thoughts: vThoughts, fees: vFees, programs: vPrograms, spotlights: vSpotlights, recognition: vRecognition, achievements: vAchievements, thanks: vThanks, alumni: vAlumni })[ctab](box);
   }
   function siteSave(key, payload, out, okMsg) {
     api('POST', '/content/site/' + encodeURIComponent(key), payload).then(function () { flash = okMsg; vContent(); })

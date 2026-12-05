@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSEA Swim Timeline | Achievements by Season</title>
+<!-- All-seasons timeline for /times/achievements/ (Dec 5 2026).
+     Data: achievements-timeline.json (season highlights from the results database, built by nsea-results-db
+     season_achievements/build_timeline.py), plus Admin Console entries marked "timeline" (/api/content/achievements) and
+     team milestones (founding season, every 5 years), added here in the browser. Each season shows its short course
+     (SCY, September to March) and long course (LCM, April to August) highlights. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#008675;--teal-dark:#006A5C;--coral:#ee492f;--coral-light:#FCE7E3;--gold:#E8B400;--gold-light:#FFF6D6;--gray:#676d70;--line:#E4E7E8;--ink:#1B2325;--panel:#FAFBFB;--col:300px}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font-family:Inter,Arial,sans-serif;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px;margin:0 auto;padding:4px 0 24px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.chip{font-family:'Space Mono',monospace;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;border:1px solid var(--line);background:#fff;color:var(--teal-dark);border-radius:999px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.sep{flex:1}
+.nav{display:flex;gap:6px}
+.nav button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--teal-dark);font-size:16px;cursor:pointer}
+.nav button:hover{background:var(--teal);color:#fff;border-color:var(--teal)}
+.track{overflow-x:auto;scroll-behavior:smooth;border:1px solid var(--line);border-radius:14px;background:var(--panel);scroll-snap-type:x proximity}
+.grid{display:grid;grid-auto-flow:column;grid-auto-columns:var(--col);grid-template-rows:auto auto auto auto;position:relative;min-width:min-content}
+.cell{padding:10px 12px;border-left:1px solid var(--line);scroll-snap-align:start}
+.cell:first-child{border-left:0}
+.head{padding:16px 14px 6px;background:#fff}
+.head a{font-family:Oswald,Arial,sans-serif;font-weight:600;font-size:19px;color:var(--ink);text-decoration:none}
+.head a:hover{color:var(--teal-dark);text-decoration:underline}
+.head .rng{display:block;font-family:'Space Mono',monospace;font-size:10.5px;color:var(--gray);text-transform:uppercase;letter-spacing:.05em}
+.axis{position:relative;background:#fff;padding:6px 12px 12px;min-height:46px}
+.axis:before{content:'';position:absolute;left:0;right:0;top:20px;height:3px;background:var(--teal)}
+.axis .yr{position:absolute;left:12px;top:13px;width:17px;height:17px;border-radius:50%;background:#fff;border:4px solid var(--teal)}
+.ms{position:relative;margin:30px 0 0;padding:8px 10px 8px 30px;background:var(--ink);color:#fff;border-radius:10px;font-size:13px}
+.ms:before{content:'';position:absolute;left:11px;top:12px;width:10px;height:10px;background:var(--gold);transform:rotate(45deg)}
+.ms b{display:block;font-family:Oswald,Arial,sans-serif;font-weight:500;font-size:14.5px;letter-spacing:.02em}
+.ms .d{font-family:'Space Mono',monospace;font-size:10px;color:#C9D1D3;text-transform:uppercase}
+.ms + .ms{margin-top:8px}
+.lane{min-height:60px}
+.lane h4{margin:2px 0 8px;font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-dark);display:flex;align-items:center;gap:6px}
+.lane h4 .n{font-weight:400;color:var(--gray)}
+.lane.lcm{background:#F3F8F7}
+.ev{background:#fff;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:8px;padding:7px 10px;margin:0 0 7px;font-size:13px}
+.ev .d{display:block;font-family:'Space Mono',monospace;font-size:10px;color:var(--gray);text-transform:uppercase;letter-spacing:.04em}
+.ev b{display:block;font-weight:600;font-size:13.5px}
+.ev .x{display:block;color:var(--gray);font-size:12px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.ev.k-team{border-left-color:var(--coral);background:var(--coral-light)}
+.ev.k-win{border-left-color:var(--gold);background:var(--gold-light)}
+.ev.k-honor{border-left-color:#7A5AA6}
+.ev.k-cut{border-left-color:var(--teal-dark)}
+.ev.k-champ{border-left-color:var(--teal)}
+.none{color:var(--gray);font-size:12px;font-style:italic;margin:0}
+.legend-team{background:var(--coral)}.legend-win{background:var(--gold)}.legend-honor{background:#7A5AA6}.legend-champ{background:var(--teal)}.legend-cut{background:var(--teal-dark)}.legend-milestone{background:var(--ink)}
+.foot{font-size:12.5px;color:var(--gray);margin:10px 2px 0}
+@media (max-width:560px){:root{--col:260px}.sep{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar" id="bar" role="group" aria-label="Show"></div>
+  <div class="track" id="track" tabindex="0" aria-label="Team timeline, scroll sideways"><div class="grid" id="grid"></div></div>
+  <p class="foot">Each season runs September to August: short course (SCY) is fall to spring, long course (LCM) is summer. Open a season for the full list.</p>
+</div>
+<script>
+(function () {
+  var FOUNDED = '2019-06-01';   // NSEA's club code starts 06/01/2019 (Summer 2019, the founding season)
+  var GROUPS = [['team', 'Team finishes'], ['champ', 'Championships'], ['win', 'Event wins'], ['honor', 'Selections & honors'], ['cut', 'National cuts'], ['milestone', 'Milestones']];
+  var on = {}; GROUPS.forEach(function (g) { on[g[0]] = true; });
+  var course = 'both', data = null, entered = { kinds: [], items: [] };
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nice(d) { var p = d.split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; }
+  function seasonOf(d) { var y = +d.slice(0, 4), m = +d.slice(5, 7), s = m >= 9 ? y : y - 1; return s + '-' + String((s + 1) % 100).padStart(2, '0'); }
+  function courseOf(d) { var m = +d.slice(5, 7); return m >= 4 && m <= 8 ? 'LCM' : 'SCY'; }
+  function label(s) { return s === '2018-19' ? 'Summer 2019 — Founding Season' : s.slice(0, 4) + '–' + s.slice(5); }
+  function groupOf(kind) {
+    if (kind === 'team_finish') return 'team';
+    if (kind === 'champ_meet') return 'champ';
+    if (kind === 'event_win') return 'win';
+    if (kind === 'national_cut') return 'cut';
+    if (kind === 'milestone') return 'milestone';
+    return 'honor';   // NC Select Camp, camps, team selections, SAA, Age Group Top 10, highlights, any new console kind
+  }
+
+  // ---- filter bar
+  var bar = document.getElementById('bar');
+  GROUPS.forEach(function (g) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', 'true');
+    b.innerHTML = '<span class="dot legend-' + g[0] + '"></span>' + esc(g[1]);
+    b.onclick = function () { on[g[0]] = !on[g[0]]; b.setAttribute('aria-pressed', on[g[0]] ? 'true' : 'false'); draw(); };
+    bar.appendChild(b);
+  });
+  var sep = document.createElement('span'); sep.className = 'sep'; bar.appendChild(sep);
+  [['both', 'SCY + LCM'], ['SCY', 'SCY'], ['LCM', 'LCM']].forEach(function (c) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip crs'; b.textContent = c[1]; b.setAttribute('aria-pressed', c[0] === course ? 'true' : 'false');
+    b.onclick = function () { course = c[0]; [].forEach.call(document.querySelectorAll('.chip.crs'), function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); draw(); };
+    bar.appendChild(b);
+  });
+  var nav = document.createElement('span'); nav.className = 'nav';
+  nav.innerHTML = '<button type="button" aria-label="Earlier seasons">‹</button><button type="button" aria-label="Later seasons">›</button>';
+  bar.appendChild(nav);
+  var track = document.getElementById('track');
+  nav.children[0].onclick = function () { track.scrollBy({ left: -track.clientWidth * 0.8 }); };
+  nav.children[1].onclick = function () { track.scrollBy({ left: track.clientWidth * 0.8 }); };
+
+  // ---- build the season list: database highlights + console entries + milestones
+  function seasons() {
+    var by = {}, today = new Date().toISOString().slice(0, 10);
+    function S(s) { return by[s] || (by[s] = { season: s, label: label(s), events: [], milestones: [] }); }
+    (data ? data.seasons : []).forEach(function (s) { var x = S(s.season); x.label = s.label; s.events.forEach(function (e) { x.events.push(e); }); });
+    var kname = {}; entered.kinds.forEach(function (k) { kname[k.key] = k.name; });
+    entered.items.forEach(function (i) {
+      if (!i.timeline || !i.date) return;
+      var e = { date: i.date, course: i.course || courseOf(i.date), kind: i.kind, title: i.title || i.meet || kname[i.kind] || '',
+                detail: [i.title && i.meet ? i.meet : '', i.names.length ? i.names.join(', ') : '', i.detail].filter(Boolean).join(' · ') };
+      if (i.kind === 'milestone') S(i.season).milestones.push(e); else S(i.season).events.push(e);
+    });
+    S('2018-19').milestones.push({ date: FOUNDED, title: 'NSEA Swim is founded', detail: 'First season as a USA Swimming club' });
+    for (var n = 5; ; n += 5) {
+      var d = (2019 + n) + '-06-01'; if (d > today) break;
+      S(seasonOf(d)).milestones.push({ date: d, title: n + ' years of NSEA Swim', detail: 'Since June 1, 2019' });
+    }
+    return Object.keys(by).sort().map(function (k) { by[k].events.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); by[k].milestones.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); return by[k]; });
+  }
+  function card(e) {
+    var g = groupOf(e.kind);
+    return '<div class="ev k-' + g + '"><span class="d">' + esc(nice(e.date)) + '</span><b>' + (g === 'win' ? '🥇 ' : g === 'team' ? '🏆 ' : '') + esc(e.title) + '</b>' + (e.detail ? '<span class="x">' + esc(e.detail) + '</span>' : '') + '</div>';
+  }
+  function draw() {
+    var list = seasons(), html = '', grid = document.getElementById('grid');
+    grid.style.gridTemplateRows = 'auto auto' + (course !== 'LCM' ? ' auto' : '') + (course !== 'SCY' ? ' auto' : '');
+    list.forEach(function (s, i) {
+      var col = i + 1, row = 1;
+      html += '<div class="cell head" style="grid-column:' + col + ';grid-row:' + (row++) + '"><a href="/times/achievements/' + esc(s.season) + '/" target="_top">' + esc(s.label) + '</a><span class="rng">' + (s.season === '2018-19' ? 'Jun – Aug 2019' : 'Sep ' + s.season.slice(0, 4) + ' – Aug ' + (+s.season.slice(0, 4) + 1)) + '</span></div>';
+      html += '<div class="cell axis" style="grid-column:' + col + ';grid-row:' + (row++) + '"><span class="yr"></span>' + (on.milestone ? s.milestones.map(function (m) { return '<div class="ms"><span class="d">' + esc(nice(m.date)) + '</span><b>' + esc(m.title) + '</b>' + (m.detail ? esc(m.detail) : '') + '</div>'; }).join('') : '') + '</div>';
+      ['SCY', 'LCM'].forEach(function (c) {
+        if (course !== 'both' && course !== c) return;
+        var evs = s.events.filter(function (e) { return e.course === c && on[groupOf(e.kind)]; });
+        html += '<div class="cell lane ' + c.toLowerCase() + '" style="grid-column:' + col + ';grid-row:' + (row++) + '"><h4>' + (c === 'SCY' ? 'Short course · SCY' : 'Long course · LCM') + ' <span class="n">' + evs.length + '</span></h4>' +
+          (evs.length ? evs.map(card).join('') : '<p class="none">' + (s.season === '2018-19' && c === 'SCY' ? 'NSEA began in June 2019.' : 'Nothing to show for this choice.') + '</p>') + '</div>';
+      });
+    });
+    grid.innerHTML = html;
+  }
+  var first = true;
+  function ready() { draw(); if (first) { first = false; track.scrollLeft = track.scrollWidth; } }
+  fetch('achievements-timeline.json').then(function (r) { return r.json(); }).then(function (d) { data = d; ready(); }).catch(function () { ready(); });
+  fetch('/api/content/achievements').then(function (r) { return r.ok ? r.json() : null; }).then(function (o) { if (o && o.items) { entered = o; if (data) draw(); } }).catch(function () {});
+})();
+</script>
+</body>
+</html>
