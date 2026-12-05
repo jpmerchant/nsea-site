@@ -11,7 +11,7 @@ import { handleHub } from './hub.mjs';
 import { runCheck } from './schedule.mjs';
 import { handleThanksPublic } from './thanks.mjs';
 import { handleRoads } from './roads.mjs';
-import { runDaily as coachDaily, runChatTick } from './coachsched.mjs';
+import { runDaily as coachDaily, runChatTick, runReminders, coachFeed } from './coachsched.mjs';
 
 export default {
   async fetch(req, env) {
@@ -25,6 +25,11 @@ export default {
     if (url.pathname.startsWith('/api/admin/')) return handleAdmin(req, env, url);
     if (url.pathname.startsWith('/api/hub/')) return handleHub(req, env, url);
     if (url.pathname.startsWith('/api/roads/')) return handleRoads(req, env, url);
+    // A coach's personal calendar feed (Coaching Schedule › My alerts). The token in the URL is the only key.
+    if (url.pathname.startsWith('/api/coachfeed/')) {
+      const ics = await coachFeed(env, url.pathname.slice('/api/coachfeed/'.length).replace(/\.ics$/, ''));
+      return ics ? new Response(ics, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'private, max-age=900' } }) : fail(404, 'Not found');
+    }
     return fail(404, 'Not found');
   },
   // Crons (see wrangler.jsonc): daily alumni roster refresh; Wednesday night practice schedule check
@@ -34,6 +39,8 @@ export default {
     if (event.cron === '* * * * *') {
       ctx.waitUntil(runFamilyAlerts(env).catch((e) => console.error('family alerts', e && e.message)));
       ctx.waitUntil(runChatTick(env).catch((e) => console.error('coach chat', e && e.message)));
+      // Coaching reminders (unanswered cover asks, tomorrow's covers and swaps): every 15 minutes is plenty
+      if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 15 === 7) ctx.waitUntil(runReminders(env).catch((e) => console.error('coach reminders', e && e.message)));
     }
     else if (event.cron === '0 2 * * 4') ctx.waitUntil(runCheck(env, 'cron').catch((e) => console.error('schedule check', e && e.message)));
     else {
