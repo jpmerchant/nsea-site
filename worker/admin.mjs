@@ -209,7 +209,7 @@ export async function handleAdmin(req, env, url) {
     // ----- practice schedule -----
     if (path.startsWith('/schedule')) {
       if (!can(me, 'schedule')) return fail(403, 'You do not have access to the Practice Schedule module.');
-      const r = await handleScheduleAdmin(env, me, method, path, body, (m, a, d) => audit(env, me, m, a, d));
+      const r = await handleScheduleAdmin(env, me, method, path, method === 'GET' ? Object.fromEntries(url.searchParams) : body, (m, a, d) => audit(env, me, m, a, d));
       if (r) return r;
     }
 

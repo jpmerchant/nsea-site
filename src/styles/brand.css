@@ -347,6 +347,12 @@ main{padding:28px 0 64px;min-height:50vh}
 .sched-table.edit tbody th label{display:inline-flex;align-items:center;white-space:nowrap;font-weight:600}
 .sched-week{margin:0 0 24px}
 .sched-week h3{margin:0 0 6px}
+.sched-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 16px}
+.sched-nav select{font:inherit;padding:6px 8px;margin-left:6px;border-radius:6px;border:1px solid #9BA0A3}
+.sched-nav button[disabled]{opacity:.4;cursor:default}
+.sched-ahead{background:#FFF8E6;border-left:4px solid #CA8A04;border-radius:6px;padding:6px 10px;font-size:14px;margin:0 0 8px}
+.sched-ahead.far{background:#FFF1D6;border-left-color:#B45309}
+.sched-legend span.pc-cancel,.sched-legend span.pc-time,.sched-legend span.pc-replace,.sched-legend span.pc-dryland{background:var(--pc-bg);color:var(--pc-fg)}
 .sched-legend{font-size:13px;color:var(--gray);margin:4px 0 16px}
 .sched-legend span{background:var(--coral-light);color:#a02a17;font-weight:600;padding:1px 6px;border-radius:4px}
 
@@ -366,6 +372,43 @@ main{padding:28px 0 64px;min-height:50vh}
 .mc-grid td input{margin-left:6px;width:18px;height:18px;vertical-align:middle}
 .mc-json{width:100%;font-family:var(--f-mono);font-size:12px}
 .mc-day{margin:0 0 14px}.mc-day .cp-inline{margin:0 0 6px}.mc-days h4{margin:14px 0 2px}
+
+/* Practice Schedule calendar (admin) and change colours (admin + public) */
+.pc-cancel{--pc-bg:var(--coral-light);--pc-fg:#a02a17}
+.pc-time{--pc-bg:#FFF1D6;--pc-fg:#8a5a00}
+.pc-replace{--pc-bg:#E0F2FE;--pc-fg:#075985}
+.pc-dryland{--pc-bg:#EDE9FE;--pc-fg:#5B21B6}
+.pc-legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;margin:4px 0 10px}
+.pc-legend span,.pc-chips span{background:var(--pc-bg,#fff);color:var(--pc-fg,inherit);border-radius:4px;padding:1px 7px;font-weight:600}
+.pc-legend .pc-wait,.pc-chips .pc-wait{background:#fff;border:1px dashed #8a5a00;color:#8a5a00}
+.pc-legend .pc-captyn,.pc-chips .pc-captyn{background:#fff;border:1px solid #a02a17;color:#a02a17}
+.pc-chips .pc-fyi{background:#F1F5F9;color:#334155}
+.pc-grid td.pc-cell{cursor:pointer;min-width:104px;background:var(--pc-bg,#fff)}
+.pc-grid td.pc-cell:hover,.pc-grid td.pc-cell:focus{outline:2px solid var(--teal);outline-offset:-2px}
+.pc-grid td.pc-picked{box-shadow:inset 0 0 0 3px var(--teal)}
+.pc-grid td.pc-off .pc-text{color:var(--gray-light)}
+.pc-grid td[class*="pc-cancel"] .pc-text,.pc-grid td.pc-time .pc-text,.pc-grid td.pc-replace .pc-text,.pc-grid td.pc-dryland .pc-text{font-weight:700;color:var(--pc-fg)}
+.pc-cell span,.pc-cell small{display:block}
+.pc-cell .pc-base{white-space:nowrap;font-size:11px;color:var(--gray);text-decoration:line-through}
+.pc-cell small{font-size:11px;color:var(--gray)}
+.pc-cell .pc-wait{margin-top:3px;font-size:12px;color:#8a5a00;border:1px dashed #8a5a00;border-radius:4px;padding:0 4px;background:#fff}
+.pc-cell .pc-captyn{margin-top:3px;font-size:11px;color:#a02a17;border:1px solid #a02a17;border-radius:4px;padding:0 4px;background:#fff;width:max-content}
+.pc-grid td.pc-haswait{box-shadow:inset 0 0 0 2px #E8C77A}
+.pc-grid td.pc-haswait.pc-picked{box-shadow:inset 0 0 0 3px var(--teal)}
+.pc-info{display:block;margin:3px auto 0;font:600 11px var(--f-body,inherit);background:#F1F5F9;color:#334155;border:0;border-radius:4px;padding:1px 6px;cursor:pointer}
+.pc-detail h4{margin:12px 0 4px}
+.pc-detail details summary{cursor:pointer;font-size:13px;color:var(--teal-dark)}
+.pc-month{table-layout:fixed;width:100%;min-width:640px}
+.pc-month td.pc-day{vertical-align:top;text-align:left;height:86px;white-space:normal;cursor:pointer;padding:4px 6px}
+.pc-month td.pc-day:hover,.pc-month td.pc-day:focus{outline:2px solid var(--teal);outline-offset:-2px}
+.pc-month td.pc-out{background:#FAFAFA;color:#aaa}.pc-month td.pc-out .pc-chips{opacity:.6}
+.pc-month td.pc-past{opacity:.7}
+.pc-month td.pc-todaycell{box-shadow:inset 0 0 0 2px var(--teal)}
+.pc-dnum{font-weight:700;font-size:13px}
+.pc-chips{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin-top:4px;font-size:12px}
+.pc-chips span{font-weight:600;padding:0 6px}
+/* Public weekly tables: changes coloured by type */
+.sched-table td.changed.pc-time,.sched-table td.changed.pc-replace,.sched-table td.changed.pc-dryland{background:var(--pc-bg);color:var(--pc-fg)}
 
 /* Coaching Schedule */
 .cs-ctl{align-items:end;gap:8px}

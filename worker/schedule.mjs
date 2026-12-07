@@ -408,6 +408,18 @@ export function practiceOn(sched, dryland, d, group, session, changes) {
   return out;
 }
 
+// Does a change apply to this practice? (A change for 'All' applies to every group.)
+const hits = (x, d, g, s) => x.date === d && x.session === s && (x.group_name === g || x.group_name === 'All') && x.kind !== 'info';
+// What a changed practice shows as, for colouring on the calendars: cancel | replace | time | dryland ('' = unchanged).
+export function changeKind(p, mine) {
+  if (!p.changed) return '';
+  if (p.cancelled) return 'cancel';
+  const pool = mine.filter((x) => (x.part || 'pool') === 'pool' && x.kind !== 'cancel');
+  if (pool.some((x) => x.kind === 'replace' || x.kind === 'add')) return 'replace';
+  if (pool.length) return 'time';
+  return 'dryland';
+}
+
 // Returns one week (Mon..Sun) as rows of cells. Approved changes only.
 export function weekView(cfg, monday, changes) {
   const days = datesBetween(monday, addDays(monday, 6));
@@ -421,12 +433,64 @@ export function weekView(cfg, monday, changes) {
       if (!ss.has(s)) continue;
       rows.push({ group: g, session: s, cells: days.map((d) => {
         const p = practiceOn(cfg, cfg.dryland, d, g, s, approved);
-        return { text: p.text, changed: p.changed, note: p.note };
+        return { text: p.text, changed: p.changed, note: p.note, kind: changeKind(p, approved.filter((x) => hits(x, d, g, s))) };
       }) });
     }
   }
   const s = seasonFor(cfg, days[0]) || seasonFor(cfg, days[6]);
   return { start: days[0], end: days[6], days: days.map((d) => ({ date: d, label: DAYS[dow(d)], short: short(d) })), season: s ? s.label : '', note: s ? s.note || '' : '', rows };
+}
+
+// The admin calendar: one week with approved changes applied and, on each practice, the ids of the approved changes
+// behind it, how many of them are not posted in Captyn yet, and the suggestions still waiting (with what the practice
+// would become if each were approved). FYI suggestions are listed on their day.
+export function calendarWeek(cfg, day, changes) {
+  const monday = mondayOf(day);
+  const days = datesBetween(monday, addDays(monday, 6));
+  const inWeek = (changes || []).filter((x) => x.date >= days[0] && x.date <= days[6]);
+  const approved = inWeek.filter((x) => x.status === 'approved' && x.kind !== 'info');
+  const pending = inWeek.filter((x) => x.status === 'suggested' && x.kind !== 'info');
+  const rows = [];
+  for (const g of SCHED_GROUPS) {
+    const ss = new Set();
+    days.forEach((d) => sessionsOf(cfg, d, g).forEach((x) => ss.add(x)));
+    [...approved, ...pending].forEach((x) => { if (x.group_name === g || x.group_name === 'All') ss.add(x.session); });
+    for (const s of SESSIONS) {
+      if (!ss.has(s)) continue;
+      rows.push({ group: g, session: s, cells: days.map((d) => {
+        const mine = approved.filter((x) => hits(x, d, g, s));
+        const p = practiceOn(cfg, cfg.dryland, d, g, s, approved);
+        const wait = pending.filter((x) => hits(x, d, g, s)).map((x) => {
+          // Approving a change retires the approved one for the same practice and part.
+          const keep = approved.filter((y) => !(y.date === x.date && y.group_name === x.group_name && y.session === x.session && (y.part || 'pool') === (x.part || 'pool')));
+          const q = practiceOn(cfg, cfg.dryland, d, g, s, [...keep, { ...x, status: 'approved' }]);
+          return x.kind === 'time' && !x.value ? { id: x.id, text: q.text, needsTime: true } : { id: x.id, text: q.text };
+        });
+        return { date: d, text: p.text, base: p.base || 'Off', changed: p.changed, cancelled: p.cancelled, note: p.note,
+          kind: changeKind(p, mine), dry: p.dry ? { start: p.dry.start, end: p.dry.end, cancelled: p.dry.cancelled } : null,
+          ids: mine.map((x) => x.id), notInCaptyn: mine.filter((x) => !x.captyn).length, pending: wait };
+      }) });
+    }
+  }
+  const s = seasonFor(cfg, days[0]) || seasonFor(cfg, days[6]);
+  return { start: days[0], end: days[6], season: s ? s.label : '', rows,
+    days: days.map((d) => ({ date: d, label: DAYS[dow(d)], short: short(d), info: inWeek.filter((x) => x.date === d && x.status === 'suggested' && x.kind === 'info').map((x) => x.id) })) };
+}
+// Admin: up to 6 weeks of the calendar from the Monday of `start`, with every change behind them.
+export const CAL_MAX_WEEKS = 6;
+async function adminCalendar(env, q) {
+  const cfg = await loadConfig(env);
+  const today = etToday();
+  const start = mondayOf(DATE.test(q.start || '') ? q.start : today);
+  const n = Math.max(1, Math.min(CAL_MAX_WEEKS, parseInt(q.weeks, 10) || 1));
+  const end = addDays(start, n * 7 - 1);
+  const { results } = await env.DB.prepare(`SELECT * FROM sched_changes WHERE status IN ('approved', 'suggested') AND date >= ? AND date <= ? ORDER BY date, group_name, session, id`).bind(start, end).all();
+  const weeks = [];
+  for (let i = 0; i < n; i++) weeks.push(calendarWeek(cfg, addDays(start, i * 7), results));
+  const changes = {};
+  for (const x of results) changes[x.id] = x;
+  return json({ today, start, end, groups: SCHED_GROUPS, weeks, changes,
+    lastChange: (await env.DB.prepare(`SELECT MAX(date) AS d FROM sched_changes WHERE status IN ('approved', 'suggested') AND kind != 'info'`).first() || {}).d || null });
 }
 
 // ---------- storage ----------
@@ -715,6 +779,7 @@ export async function handleScheduleAdmin(env, me, method, path, body, audit, fe
     return json({ today, config: cfg, groups: SCHED_GROUPS, queue: queue.results, decided: decided.results, runs: runs.results,
       weeks: [weekView(cfg, thisMon, all), weekView(cfg, nextMon, all)] });
   }
+  if (method === 'GET' && path === '/schedule/calendar') return adminCalendar(env, body || {});
   if (method === 'POST' && path === '/schedule/run') {
     const r = await runCheck(env, me.email, fetchImpl);
     await audit('schedule', 'run check', `${r.added} new, ${r.removed} cleared`);

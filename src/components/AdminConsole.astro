@@ -262,7 +262,7 @@
   }
 
   // ---------- practice schedule ----------
-  var stab = 'queue';
+  var stab = 'calendar';
   var KIND_LABEL = { cancel: 'No practice', time: 'Time change', replace: 'Replaced by', add: 'Added', info: 'FYI' };
   var DRY_LABEL = { cancel: 'No dryland', time: 'Dryland moved to' };
   function kindLabel(q) { return q.part === 'dryland' ? DRY_LABEL[q.kind] || KIND_LABEL[q.kind] : KIND_LABEL[q.kind]; }
@@ -273,11 +273,12 @@
   function sday(d) { var t = new Date(d + 'T12:00:00Z'); return DOW[t.getUTCDay()] + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); }
   function vSchedule() {
     var box = el('div', null, loading());
-    var tabs = [['queue', 'Pending changes'], ['week', 'This week & next'], ['settings', 'Base schedule & settings']];
+    var tabs = [['calendar', 'Calendar'], ['queue', 'Pending changes'], ['settings', 'Base schedule & settings']];
     shell(el('div', null, el('h2', null, 'Practice Schedule'),
       el('div', { class: 'cp-tabs' }, tabs.map(function (t) { return el('button', { type: 'button', 'aria-selected': stab === t[0] ? 'true' : 'false', 'aria-current': stab === t[0] ? 'page' : 'false', onclick: function () { stab = t[0]; vSchedule(); } }, t[1]); })),
       box));
-    api('GET', '/schedule').then(function (o) { ({ queue: sQueue, week: sWeek, settings: sSettings })[stab](box, o); }).catch(function (e) { fail(box, e); });
+    if (stab === 'calendar') return sCalendar(box);
+    api('GET', '/schedule').then(function (o) { ({ queue: sQueue, settings: sSettings })[stab](box, o); }).catch(function (e) { fail(box, e); });
   }
   function sPost(path, body, okMsg) {
     return api('POST', path, body || {}).then(function (r) { flash = typeof okMsg === 'function' ? okMsg(r) : okMsg; vSchedule(); }).catch(function (e) { alert(e.message); vSchedule(); });
@@ -364,16 +365,196 @@
                 : btn('Delete', function () { if (confirm('Delete this change?')) sPost('/schedule/changes/' + q.id + '/delete', {}, 'Deleted.'); }, 'ghost')));
         }) : el('p', { class: 'cp-empty' }, 'None.')));
   }
-  function weekTable(w) {
-    return el('div', { class: 'cp-panel' }, el('h3', null, 'Week of ' + sday(w.start) + (w.season ? ' · ' + w.season : '')),
-      el('div', { class: 'table-wrap' }, el('table', { class: 'sched-table' },
-        el('thead', null, el('tr', null, el('th', null, 'Group'), w.days.map(function (d) { return el('th', null, d.short); }))),
-        el('tbody', null, w.rows.map(function (r) {
-          return el('tr', null, el('th', { scope: 'row' }, r.group + ' ' + r.session), r.cells.map(function (c) { return el('td', { class: c.changed ? 'changed' : (c.text === 'Off' ? 'off' : '') }, c.text, c.note ? el('small', null, ' ' + c.note) : null); }));
-        })))),
-      el('p', { class: 'cp-small' }, 'Shaded cells are changes. Newsletter version: ', el('a', { href: '/embeds/practice-week.html?start=' + w.start, target: '_blank', rel: 'noopener' }, 'open the week table'), '.'));
+  // ---- Calendar: every change on a week grid or a month at a glance, any distance ahead ----
+  var calStart = null, calView = 'week', calMonth = null, calGroup = '', calPick = null, calPending = true;
+  var CAL_KIND = { cancel: 'No practice', time: 'Time change', replace: 'Replaced or added', dryland: 'Dryland change' };
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function etNow() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); }
+  function monOf(d) { var t = new Date(d + 'T12:00:00Z'); return addD(d, -((t.getUTCDay() + 6) % 7)); }
+  function calLegend() {
+    return el('p', { class: 'pc-legend' }, Object.keys(CAL_KIND).map(function (k) { return el('span', { class: 'pc-' + k }, CAL_KIND[k]); }),
+      calPending ? el('span', { class: 'pc-wait' }, '⏳ Suggested, not approved') : null, el('span', { class: 'pc-captyn' }, 'Not in Captyn yet'));
   }
-  function sWeek(box, o) { box.replaceChildren(el('p', { class: 'cp-small' }, 'Approved changes only. This is what families see on the website and in the newsletter.'), weekTable(o.weeks[0]), weekTable(o.weeks[1])); }
+  function sCalendar(box) {
+    var start, weeks;
+    if (calView === 'month') {
+      calMonth = calMonth || etNow().slice(0, 7);
+      var first = calMonth + '-01', last = addD(addD(first, 32).slice(0, 7) + '-01', -1);
+      start = monOf(first); weeks = Math.round((Date.parse(monOf(last)) - Date.parse(start)) / 864e5 / 7) + 1;
+    } else { start = calStart || monOf(etNow()); weeks = 1; }
+    box.replaceChildren(loading());
+    api('GET', '/schedule/calendar?start=' + start + '&weeks=' + weeks).then(function (o) {
+      calStart = calView === 'week' ? o.start : calStart;
+      (calView === 'month' ? calMonthView : calWeekView)(box, o);
+    }).catch(function (e) { fail(box, e); });
+  }
+  function calRows(w) { return w.rows.filter(function (r) { return !calGroup || r.group === calGroup; }); }
+  function calControls(box, o) {
+    var sel = function (val, opts, fn, label) { return el('label', null, label, el('select', { onchange: function (ev) { fn(ev.target.value); sCalendar(box); } }, opts.map(function (x) { return el('option', { value: x[0], selected: x[0] === val }, x[1]); }))); };
+    var nav = calView === 'month'
+      ? [btn('‹ Prev month', function () { calMonth = addD(calMonth + '-01', -1).slice(0, 7); sCalendar(box); }, 'ghost'), btn('This month', function () { calMonth = null; sCalendar(box); }, 'ghost'), btn('Next month ›', function () { calMonth = addD(calMonth + '-01', 32).slice(0, 7); sCalendar(box); }, 'ghost')]
+      : [btn('‹ Prev', function () { calStart = addD(o.start, -7); calPick = null; sCalendar(box); }, 'ghost'), btn('This week', function () { calStart = null; calPick = null; sCalendar(box); }, 'ghost'), btn('Next ›', function () { calStart = addD(o.start, 7); calPick = null; sCalendar(box); }, 'ghost')];
+    return el('div', { class: 'cp-inline cs-ctl' }, nav,
+      el('label', null, 'Go to ', el('input', { type: 'date', value: calView === 'week' ? o.start : '', onchange: function (e) { if (!e.target.value) return; calStart = monOf(e.target.value); calMonth = e.target.value.slice(0, 7); calPick = null; sCalendar(box); } })),
+      sel(calView, [['week', 'Week'], ['month', 'Month']], function (v) { calView = v; if (v === 'month') calMonth = (calStart || etNow()).slice(0, 7); else calStart = calMonth && calMonth !== etNow().slice(0, 7) ? monOf(calMonth + '-01') : null; calPick = null; }, 'View '),
+      sel(calGroup, [['', 'All groups']].concat(o.groups.map(function (g) { return [g, g]; })), function (v) { calGroup = v; }, 'Group '),
+      el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: calPending, onchange: function (e) { calPending = e.target.checked; sCalendar(box); } }), ' Show suggestions'));
+  }
+  function calTally(cells) {
+    var t = { cancel: 0, time: 0, replace: 0, dryland: 0, wait: 0, captyn: 0 };
+    cells.forEach(function (c) { if (c.kind) t[c.kind]++; t.wait += c.pending.length; t.captyn += c.notInCaptyn ? 1 : 0; });
+    return t;
+  }
+  function calTallyText(t) {
+    var parts = [];
+    if (t.cancel) parts.push(t.cancel + ' cancelled');
+    if (t.time) parts.push(t.time + ' time change' + (t.time === 1 ? '' : 's'));
+    if (t.replace) parts.push(t.replace + ' replaced or added');
+    if (t.dryland) parts.push(t.dryland + ' dryland change' + (t.dryland === 1 ? '' : 's'));
+    return parts;
+  }
+  function calCell(c, r, box, o) {
+    var picked = calPick && !calPick.info && calPick.date === c.date && calPick.group === r.group && calPick.session === r.session;
+    var wait = calPending ? c.pending : [];
+    var open = function () { calPick = picked ? null : { date: c.date, group: r.group, session: r.session }; calWeekView(box, o); };
+    return el('td', { class: 'pc-cell' + (c.kind ? ' pc-' + c.kind : c.text === 'Off' ? ' pc-off' : '') + (wait.length ? ' pc-haswait' : '') + (picked ? ' pc-picked' : ''),
+      tabindex: '0', role: 'button', 'aria-label': r.group + ' ' + r.session + ' ' + sday(c.date) + ': ' + c.text + (c.changed ? ' (changed)' : '') + (wait.length ? ', suggestion waiting' : ''),
+      onclick: open, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } },
+      el('span', { class: 'pc-text' }, c.text),
+      c.changed && c.base !== c.text ? el('span', { class: 'pc-base' }, 'usually ' + c.base) : null,
+      c.note ? el('small', null, c.note) : null,
+      wait.map(function (p) { return el('span', { class: 'pc-wait' }, '⏳ ' + (p.needsTime ? 'new time?' : p.text + '?')); }),
+      c.notInCaptyn ? el('span', { class: 'pc-captyn' }, 'Not in Captyn') : null);
+  }
+  function calWeekView(box, o) {
+    var w = o.weeks[0], rows = calRows(w), today = o.today;
+    var all = []; rows.forEach(function (r) { all = all.concat(r.cells); });
+    var t = calTally(all), parts = calTallyText(t);
+    var head = el('thead', null, el('tr', null, el('th', null, ''), w.days.map(function (d) {
+      var info = calPending ? d.info : [];
+      return el('th', { scope: 'col', class: d.date === today ? 'cs-today' : '' }, d.short,
+        info.length ? el('button', { type: 'button', class: 'pc-info', title: 'FYI from the weekly check', onclick: function () { calPick = { date: d.date, info: true }; calWeekView(box, o); } }, 'ℹ ' + info.length) : null);
+    })));
+    var body = el('tbody', null, rows.map(function (r) { return el('tr', null, el('th', { scope: 'row' }, r.group + ' ' + r.session), r.cells.map(function (c) { return calCell(c, r, box, o); })); }));
+    var ahead = Math.round((Date.parse(w.start) - Date.parse(monOf(today))) / 864e5 / 7);
+    box.replaceChildren(
+      calControls(box, o),
+      el('p', { class: 'cp-small' }, 'Week of ' + sday(w.start) + (w.season ? ' · ' + w.season : '') + (ahead > 0 ? ' · ' + ahead + ' week' + (ahead === 1 ? '' : 's') + ' ahead' : ahead === 0 ? ' · this week' : '') + '. ',
+        parts.length ? el('strong', null, parts.join(', ') + '. ') : 'No changes from the usual schedule. ',
+        calPending && t.wait ? el('strong', { class: 'cs-turntext' }, t.wait + ' suggestion' + (t.wait === 1 ? '' : 's') + ' waiting. ') : '',
+        t.captyn ? el('strong', { class: 'fam-no' }, t.captyn + ' change' + (t.captyn === 1 ? '' : 's') + ' not posted in Captyn yet. ') : '',
+        o.lastChange ? 'The furthest change so far is on ' + sday(o.lastChange) + '. ' : '',
+        'Click a practice to see or change it.'),
+      calLegend(),
+      rows.length ? el('div', { class: 'cs-scroll' }, el('table', { class: 'mc-grid cs-grid pc-grid' }, head, body)) : el('p', { class: 'cp-empty' }, 'No practices this week.'),
+      el('div', null, calPick ? calDetail(box, o) : null),
+      el('p', { class: 'cp-small' }, 'Families see approved changes only. Newsletter version: ', el('a', { href: '/embeds/practice-week.html?start=' + w.start, target: '_blank', rel: 'noopener' }, 'open this week’s table'), '.'));
+  }
+  function calRefresh(box, okMsg) { return function () { flash = okMsg || ''; vSchedule(); }; }
+  function calErr(out) { return function (e) { out.replaceChildren(msg('err', e.message)); }; }
+  function calDetail(box, o) {
+    var out = el('div');
+    var close = btn('Close', function () { calPick = null; calWeekView(box, o); }, 'ghost');
+    if (calPick.info) {
+      var w0 = o.weeks[0], day = w0.days.filter(function (d) { return d.date === calPick.date; })[0];
+      return el('div', { class: 'cp-panel pc-detail' }, el('h3', null, sday(calPick.date) + ' · FYI from the weekly check'),
+        (day ? day.info : []).map(function (id) {
+          var q = o.changes[id];
+          return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, q.group_name === 'All' ? 'All groups' : q.group_name), el('p', { class: 'cp-small' }, (SRC_LABEL[q.source] || q.source) + ': ' + q.reason)),
+            el('div', { class: 'cp-btns' }, btn('Got it', function () { api('POST', '/schedule/changes/' + id + '/approve', {}).then(calRefresh(box)).catch(calErr(out)); }), btn('Dismiss', function () { api('POST', '/schedule/changes/' + id + '/reject', {}).then(calRefresh(box)).catch(calErr(out)); }, 'ghost')));
+        }), out, el('div', { class: 'cp-btns' }, close));
+    }
+    var row = o.weeks[0].rows.filter(function (r) { return r.group === calPick.group && r.session === calPick.session; })[0];
+    var c = row && row.cells.filter(function (x) { return x.date === calPick.date; })[0];
+    if (!c) { calPick = null; return null; }
+    function editor(q, approve) {
+      var val = el('input', { value: q.value || '', maxlength: 60, 'aria-label': 'New time or label', placeholder: q.kind === 'time' ? 'New time, e.g. 4:30 - 6:00' : 'Label' });
+      var note = el('input', { value: q.note || '', maxlength: 140, 'aria-label': 'Note for families', placeholder: 'Note for families (optional)' });
+      var kind = el('select', { 'aria-label': 'Change', onchange: function () { val.hidden = kind.value === 'cancel'; } }, kindOptions(q.part || 'pool', q.kind));
+      val.hidden = q.kind === 'cancel';
+      return { node: el('div', { class: 'cp-inline' }, kind, val, note), body: function () { return { kind: kind.value, value: val.value, note: note.value }; } };
+    }
+    function who(q) { return (q.group_name === 'All' ? 'All groups' : q.group_name) + ' ' + q.session + ' · ' + kindLabel(q) + (q.value && q.kind !== 'cancel' ? ' ' + q.value : ''); }
+    var approved = c.ids.map(function (id) {
+      var q = o.changes[id], ed = editor(q);
+      return el('div', { class: 'cp-row' },
+        el('div', null, el('strong', null, who(q)),
+          el('p', { class: 'cp-small' }, (SRC_LABEL[q.source] || q.source) + (q.reason ? ': ' + q.reason : '') + (q.note ? ' · Note: ' + q.note : '') + (q.decided_by ? ' · approved by ' + q.decided_by : '') + (q.group_name === 'All' && calPick.group !== 'All' ? ' · applies to every group' : '')),
+          el('details', null, el('summary', null, 'Edit'), ed.node, el('div', { class: 'cp-btns' }, btn('Save', function () { api('POST', '/schedule/changes/' + id + '/edit', ed.body()).then(calRefresh(box, 'Saved. Remember to update Captyn.')).catch(calErr(out)); })))),
+        el('div', { class: 'cp-btns' },
+          el('label', { class: 'inline' }, el('input', { type: 'checkbox', checked: !!q.captyn, onchange: function (e) { api('POST', '/schedule/changes/' + id + '/captyn', { on: e.target.checked }).then(calRefresh(box)).catch(calErr(out)); } }), ' Posted in Captyn'),
+          q.source_ref ? btn('Undo', function () { api('POST', '/schedule/changes/' + id + '/reopen', {}).then(calRefresh(box, 'Moved back to the suggestions.')).catch(calErr(out)); }, 'ghost')
+            : btn('Delete', function () { if (confirm('Delete this change?')) api('POST', '/schedule/changes/' + id + '/delete', {}).then(calRefresh(box, 'Deleted.')).catch(calErr(out)); }, 'ghost')));
+    });
+    var waiting = c.pending.map(function (p) {
+      var q = o.changes[p.id], ed = editor(q);
+      return el('div', { class: 'cp-row pc-waitrow' },
+        el('div', null, el('strong', null, '⏳ ' + who(q)), ' ', chip(q.confidence),
+          el('p', { class: 'cp-small' }, (q.reason.indexOf(SRC_LABEL[q.source]) === 0 ? '' : (SRC_LABEL[q.source] || q.source) + ': ') + q.reason + (p.needsTime ? ' · Enter the new time to approve it.' : ' · Would show: ' + p.text)), ed.node),
+        el('div', { class: 'cp-btns' },
+          btn('Approve', function () { api('POST', '/schedule/changes/' + p.id + '/approve', ed.body()).then(calRefresh(box, 'Approved. Remember to post it in Captyn.')).catch(calErr(out)); }),
+          btn('Reject', function () { api('POST', '/schedule/changes/' + p.id + '/reject', {}).then(calRefresh(box)).catch(calErr(out)); }, 'ghost')));
+    });
+    // Add a change to this practice only.
+    var kindSel = el('select', { name: 'kind', 'aria-label': 'Change' }, kindOptions('pool'));
+    var valIn = el('input', { name: 'value', maxlength: 60, placeholder: '4:30 - 6:00  or  Rock Gym', 'aria-label': 'New time or label' });
+    var partSel = c.dry ? el('select', { name: 'part', 'aria-label': 'What', onchange: function () { kindSel.replaceChildren.apply(kindSel, kindOptions(partSel.value)); } }, el('option', { value: 'pool' }, 'Practice (its dryland follows)'), el('option', { value: 'dryland' }, 'Dryland only (' + t12(c.dry.start) + ' – ' + t12(c.dry.end) + ')')) : null;
+    var noteIn = el('input', { name: 'note', maxlength: 140, placeholder: 'Note for families (optional)', 'aria-label': 'Note for families' });
+    var whyIn = el('input', { name: 'reason', maxlength: 300, placeholder: 'Why (coaches only)', 'aria-label': 'Why (coaches only)' });
+    var add = el('form', { class: 'cp-inline', onsubmit: function (e) {
+      e.preventDefault();
+      api('POST', '/schedule/changes', { date: c.date, group_name: calPick.group, session: calPick.session, part: partSel ? partSel.value : 'pool', kind: kindSel.value, value: valIn.value, note: noteIn.value, reason: whyIn.value })
+        .then(calRefresh(box, 'Change added and approved. Remember to post it in Captyn.')).catch(calErr(out));
+    } }, partSel, kindSel, valIn, noteIn, whyIn, el('button', { class: 'btn small', type: 'submit' }, c.ids.length ? 'Replace with this change' : 'Add change'));
+    return el('div', { class: 'cp-panel pc-detail' },
+      el('h3', null, sday(c.date) + ' · ' + calPick.group + ' ' + calPick.session),
+      el('p', null, 'Usually ' + c.base + '. ', c.changed ? el('strong', null, 'Now ' + c.text + (c.note ? ' (' + c.note + ')' : '') + '.') : 'No change approved.', c.dry ? ' Dryland ' + t12(c.dry.start) + ' – ' + t12(c.dry.end) + (c.dry.cancelled ? ' (off)' : '') + '.' : ''),
+      approved.length ? el('div', null, el('h4', null, 'Approved'), approved) : null,
+      waiting.length ? el('div', null, el('h4', null, 'Suggested, waiting for you'), waiting) : null,
+      el('h4', null, c.ids.length ? 'Change it again' : 'Add a change for this practice'), add,
+      c.date < o.today ? el('p', { class: 'cp-small' }, 'This date has passed.') : null,
+      out, el('div', { class: 'cp-btns' }, close));
+  }
+  function calMonthView(box, o) {
+    var first = calMonth + '-01', today = o.today;
+    var days = [];
+    o.weeks.forEach(function (w) {
+      var rows = calRows(w);
+      w.days.forEach(function (d, i) {
+        var cells = rows.map(function (r) { return r.cells[i]; });
+        var practising = cells.filter(function (c) { return c.base !== 'Off' || c.changed; });
+        days.push({ date: d.date, t: calTally(cells), info: d.info.length, allOff: practising.length > 0 && practising.every(function (c) { return c.cancelled; }) && practising.some(function (c) { return c.changed; }) });
+      });
+    });
+    var mt = { cancel: 0, time: 0, replace: 0, dryland: 0, wait: 0, captyn: 0 };
+    days.forEach(function (d) { if (d.date.slice(0, 7) !== calMonth) return; for (var k in mt) mt[k] += d.t[k]; });
+    var parts = calTallyText(mt);
+    var weeks = []; for (var i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+    var y = +calMonth.slice(0, 4), m = +calMonth.slice(5, 7);
+    box.replaceChildren(
+      calControls(box, o),
+      el('p', { class: 'cp-small' }, el('strong', null, MONTHS[m - 1] + ' ' + y + ': '), parts.length ? parts.join(', ') + '. ' : 'no changes from the usual schedule. ',
+        calPending && mt.wait ? el('strong', { class: 'cs-turntext' }, mt.wait + ' suggestion' + (mt.wait === 1 ? '' : 's') + ' waiting. ') : '',
+        mt.captyn ? el('strong', { class: 'fam-no' }, mt.captyn + ' not posted in Captyn yet. ') : '',
+        'Click a day to open its week.'),
+      calLegend(),
+      el('div', { class: 'cs-scroll' }, el('table', { class: 'mc-grid pc-month' },
+        el('thead', null, el('tr', null, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return el('th', { scope: 'col' }, d); }))),
+        el('tbody', null, weeks.map(function (wk) {
+          return el('tr', null, wk.map(function (d) {
+            var t = d.t, go = function () { calView = 'week'; calStart = monOf(d.date); calPick = null; sCalendar(box); };
+            var chips = [];
+            if (d.allOff) chips.push(el('span', { class: 'pc-cancel' }, 'No practice'));
+            else ['cancel', 'time', 'replace', 'dryland'].forEach(function (k) { if (t[k]) chips.push(el('span', { class: 'pc-' + k }, t[k] + ' ' + { cancel: 'cancelled', time: t[k] === 1 ? 'new time' : 'new times', replace: 'replaced', dryland: 'dryland' }[k])); });
+            if (calPending && t.wait) chips.push(el('span', { class: 'pc-wait' }, '⏳ ' + t.wait));
+            if (calPending && d.info) chips.push(el('span', { class: 'pc-fyi' }, 'ℹ ' + d.info));
+            if (t.captyn) chips.push(el('span', { class: 'pc-captyn' }, t.captyn + ' not in Captyn'));
+            return el('td', { class: 'pc-day' + (d.date.slice(0, 7) !== calMonth ? ' pc-out' : '') + (d.date === today ? ' pc-todaycell' : '') + (d.date < today ? ' pc-past' : ''), tabindex: '0', role: 'button',
+              'aria-label': sday(d.date) + (chips.length ? ': ' + chips.map(function (x) { return x.textContent; }).join(', ') : ': no changes'), onclick: go, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } } },
+              el('span', { class: 'pc-dnum' }, String(+d.date.slice(8, 10))), el('div', { class: 'pc-chips' }, chips));
+          }));
+        })))));
+  }
   function sSettings(box, o) {
     var cfg = JSON.parse(JSON.stringify(o.config)), c = cfg.check;
     var DAYS6 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
