@@ -405,9 +405,10 @@ test('dryland: follows the pool practice unless changed on its own', () => {
   // 3c. both moved
   p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', kind: 'time', value: '3:30 - 5:00' }), ch({ group_name: 'Tidepool', part: 'dryland', kind: 'time', value: '5:00 - 5:30' })]);
   assert.deepEqual([p.text, p.dry.start], ['3:30 - 5:30', '17:00']);
-  // pool moved and dryland cancelled -> the moved pool part only
+  // pool moved and dryland cancelled -> the new time stands as entered (JP, 2026-12-07)
   p = practiceOn(dcfg, DRY, TUE, 'Tidepool', 'PM', [ch({ group_name: 'Tidepool', kind: 'time', value: '3:30 - 5:00' }), ch({ group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })]);
-  assert.equal(p.text, '3:30 - 4:30');
+  assert.equal(p.text, '3:30 - 5:00');
+  assert.equal(p.dry.cancelled, true);
   // the public week shows it as a shaded time change
   const w = weekView(dcfg, '2026-12-07', [ch({ group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })]);
   const cell = w.rows.find((r) => r.group === 'Tidepool').cells[1];
@@ -433,7 +434,7 @@ test('dryland changes through the console: added, checked, and kept apart from p
   const r = await publicSchedule(env, new URL('https://x.test/api/content/schedule?start=2026-12-07&weeks=1'));
   const rows = (await r.json()).weeks[0].rows;
   const tue = (g) => rows.find((x) => x.group === g && x.session === 'PM').cells[1].text;
-  assert.deepEqual([tue('Tidepool'), tue('Riptide'), tue('Breakers'), tue('Splash')], ['4:00 - 5:00', '5:00 - 6:30', '5:15 - 7:15', '4:30 - 5:15']);
+  assert.deepEqual([tue('Tidepool'), tue('Riptide'), tue('Breakers'), tue('Splash')], ['4:00 - 5:30', '5:00 - 6:30', '5:15 - 7:15', '4:30 - 5:15']); // Tidepool: its new time stands with no dryland
   assert.equal((await admin(env, 'POST', '/schedule/changes', { date: TUE, group_name: 'Tidepool', part: 'dryland', kind: 'time', value: '5:30 - 6:00' })).status, 200);
   live = (await env.DB.prepare(`SELECT part, kind FROM sched_changes WHERE status = 'approved' AND group_name = 'Tidepool' ORDER BY id`).all()).results;
   assert.deepEqual(live.map((x) => x.part + ':' + x.kind), ['pool:time', 'dryland:time']);
