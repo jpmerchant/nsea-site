@@ -1913,7 +1913,7 @@
   // --- time off ---
   function csLineText(l, co) {
     var who = function (id) { var c = co.find(function (x) { return x.id === id; }); return c ? c.first : '?'; };
-    var cover = l.slot === 'day' ? '' : l.cover_how === 'coach' ? who(l.cover_id) + ' covering' + (l.cover_via === 'pickup' ? ' (picked it up) ✓' : (l.cover_via === 'arranged' ? ' (lined up ahead)' : '') + (l.cover_status === 'accepted' ? ' ✓' : l.cover_status === 'declined' ? ' – declined (open shift)' : ' – not confirmed yet')) : CS_HOW_SHORT[l.cover_how] + (l.cover_how === 'none' ? ' (open shift)' : '');
+    var cover = l.slot === 'day' ? '' : l.cover_how === 'coach' ? who(l.cover_id) + ' covering' + (l.cover_via === 'pickup' ? ' (picked it up) ✓' : (l.cover_via === 'arranged' ? ' (lined up ahead)' : '') + (l.cover_status === 'accepted' ? ' ✓' : l.cover_status === 'declined' ? ' – declined' + (l.openNow ? ' (open shift)' : l.onDeck && l.onDeck.length ? '; on deck: ' + l.onDeck.join(', ') : '') : ' – not confirmed yet')) : l.cover_how === 'none' && l.onDeck && l.onDeck.length ? 'covered: ' + l.onDeck.join(', ') + ' on deck' : CS_HOW_SHORT[l.cover_how] + (l.openNow ? ' (open shift)' : '');
     return csd(l.date) + ' · ' + l.label + (l.part !== 'all' ? ' (' + CS_PART[l.part].toLowerCase() + ' ' + t12(l.at_time) + ')' : '') + (cover ? ' · ' + cover : '') + (l.cover_note ? ' · ' + l.cover_note : '');
   }
   function csTimeOff(box) {

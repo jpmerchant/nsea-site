@@ -40,6 +40,9 @@ const DAY3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // ---------- small helpers ----------
 // A time-off line nobody is lined up for yet (or whose named cover said no): an open shift anyone free can pick up.
 export const isOpen = (l) => l.slot !== 'day' && (l.cover_how === 'none' || (l.cover_how === 'coach' && l.cover_status === 'declined'));
+// ...and it is only an open shift while nobody else is on deck for that practice: another grid coach, a coach JP put on
+// for the day (co_assign), a swap, or a cover from another request all count as covered (jp, 2026-12-07).
+export const othersOnDeck = (e, coachId) => e.coaches.filter((c) => c.id !== coachId && c.status !== 'out').length;
 export const toMin = (hm) => (HM.test(hm || '') ? +hm.slice(0, 2) * 60 + +hm.slice(3) : null);
 const hm4 = (s) => s.slice(0, 2) + ':' + s.slice(2);
 export function fmt12(hm) { const m = toMin(hm); if (m == null) return ''; const h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); }
@@ -188,8 +191,7 @@ export function buildDays(sched, cfg, coaches, changes, lines, dates, assigns = 
       if (ln.id && isOpen(ln)) (e.open = e.open || []).push({ line_id: ln.id, request_id: ln.request_id, coach_id: ln.coach_id, name, part: ln.part, at: ln.at_time || '', status: ln.status });
     }
     for (const e of todays) {
-      if (e.cancelled) e.open = [];
-      e.open = e.open || [];
+      e.open = e.cancelled ? [] : (e.open || []).filter((op) => othersOnDeck(e, op.coach_id) === 0);
       // two or more coaches off the same practice that day (approved or still waiting): JP should see it
       e.offCount = new Set([...e.coaches.filter((c) => c.role === 'regular' && c.status !== 'on').map((c) => c.id), ...e.pending.map((p) => p.coach_id)]).size;
       e.onDeck = e.coaches.filter((c) => c.status !== 'out').length;
@@ -583,7 +585,10 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
   // New open shifts go to every other coach who can sign in.
   const announceOpen = async (req, before = [], skip = null) => {
     if (!['pending', 'info', 'approved'].includes(req.status)) return;
-    const fresh = req.lines.filter((l) => isOpen(l) && l.date >= today && !before.some((o) => o.date === l.date && o.slot === l.slot && isOpen(o)));
+    let fresh = req.lines.filter((l) => isOpen(l) && l.date >= today && !before.some((o) => o.date === l.date && o.slot === l.slot && isOpen(o)));
+    if (!fresh.length) return;
+    const { entries } = await scheduleFor(env, fresh[0].date, fresh[fresh.length - 1].date, ctx);
+    fresh = fresh.filter((l) => { const e = entries.find((x) => x.date === l.date && x.key === l.slot); return e && !e.cancelled && !othersOnDeck(e, req.coach_id); });
     if (!fresh.length) return;
     for (const c of coaches.filter((x) => current(x) && x.email && x.id !== req.coach_id && x.id !== skip))
       await tell(c.id, { kind: 'open', link: '#cs-open', title: `Open shift${fresh.length === 1 ? '' : 's'}: ${first(req.coach_id)} needs a cover`, body: fresh.map(lineWhat).join(', ') + '. Pick it up on the Schedule or Time off tab.' });
@@ -699,11 +704,16 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
     const lines = ids.length ? (await env.DB.prepare(`SELECT * FROM co_lines WHERE request_id IN (${ids.map(() => '?').join(',')}) ORDER BY date, id`).bind(...ids).all()).results : [];
     const posts = ids.length ? (await env.DB.prepare(`SELECT * FROM co_posts WHERE request_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
     const hist = ids.length ? (await env.DB.prepare(`SELECT * FROM co_history WHERE request_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`).bind(...ids).all()).results : [];
+    // Which lines are open shifts right now (nobody else on deck), and who is on deck for the others
+    const liveOpen = lines.filter((l) => l.date >= today && isOpen(l) && LIVE.includes((rows.find((y) => y.id === l.request_id) || {}).status)).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const openEnts = liveOpen.length ? (await scheduleFor(env, liveOpen[0].date, liveOpen[liveOpen.length - 1].date, ctx)).entries : [];
+    const deckOf = (l, cid) => { const e = openEnts.find((x) => x.date === l.date && x.key === l.slot); return e && !e.cancelled ? e.coaches.filter((c) => c.id !== cid && c.status !== 'out').map((c) => c.name) : null; };
     const visible = rows.filter((r) => manager || r.coach_id === myId || lines.some((l) => l.request_id === r.id && l.cover_id === myId))
       .map((r) => ({ ...r, name: byId[r.coach_id] ? byId[r.coach_id].name : '?', lines: lines.filter((l) => l.request_id === r.id).map((l) => ({ ...l, label: slotLabel(cfg, l.slot),
           // other coaches off the same practice that day (live requests), so JP sees two out at once
           alsoOff: l.slot === 'day' ? [] : [...new Set(lines.filter((x) => x.date === l.date && x.slot === l.slot && x.request_id !== r.id && LIVE.includes((rows.find((y) => y.id === x.request_id) || {}).status)
-            && (rows.find((y) => y.id === x.request_id) || {}).coach_id !== r.coach_id).map((x) => first((rows.find((y) => y.id === x.request_id) || {}).coach_id)))] })),
+            && (rows.find((y) => y.id === x.request_id) || {}).coach_id !== r.coach_id).map((x) => first((rows.find((y) => y.id === x.request_id) || {}).coach_id)))],
+          ...(liveOpen.includes(l) ? (() => { const d = deckOf(l, r.coach_id); return { openNow: !!d && !d.length, onDeck: d || [] }; })() : {}) })),
         posts: manager ? posts.filter((p) => p.request_id === r.id) : [], history: hist.filter((h) => h.request_id === r.id) }));
     return json({ manager, mineId: myId, today, requests: visible, coaches: pubCoaches });
   }
@@ -846,6 +856,7 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       const { entries } = await scheduleFor(env, l.date, l.date, ctx);
       const e = entries.find((x) => x.key === l.slot);
       if (!e || e.cancelled) return fail(400, 'That practice isn’t on the schedule any more.');
+      if (othersOnDeck(e, l.coach_id)) return fail(409, 'Someone is already on deck for that practice, so it’s covered.');
       if (!freeFor(entries.filter((x) => x.date === l.date), e, pubCoaches, l.coach_id).includes(myId)) return fail(409, 'You’re coaching or off at that time, so you can’t take it.');
       const res = await env.DB.prepare(`UPDATE co_lines SET cover_how = 'coach', cover_id = ?, cover_status = 'accepted', cover_via = 'pickup' WHERE id = ? AND (cover_how = 'none' OR (cover_how = 'coach' AND cover_status = 'declined'))`).bind(myId, l.id).run();
       if (!res.meta.changes) return fail(409, 'Someone just picked it up.');
@@ -933,6 +944,7 @@ export async function handleCoachSchedAdmin(env, me, method, path, body, audit, 
       const e = entries.find((x) => x.date === l.date && x.key === l.slot);
       if (!e || e.cancelled) return null;
       if (e.rotation && !e.coaches.some((c) => c.id === l.coach_id)) return null; // not their turn: nothing to cover
+      if (othersOnDeck(e, l.coach_id)) return null; // someone else is on deck: covered
       const free = freeFor(entries.filter((x) => x.date === l.date), e, pubCoaches, l.coach_id);
       return { line_id: l.id, request_id: l.request_id, coach_id: l.coach_id, name: first(l.coach_id), date: l.date, day: shortDay(l.date), slot: l.slot, label: e.label, text: e.text,
         part: l.part, at_time: l.at_time, status: l.status, declined: l.cover_how === 'coach' ? first(l.cover_id) : '', onDeck: e.coaches.filter((c) => c.status === 'on').map((c) => c.name),
