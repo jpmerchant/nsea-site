@@ -9,12 +9,12 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "astro": "^7.4.13"
+    "astro": "^7.4.14"
   },
   "private": true,
   "type": "module",
   "devDependencies": {
     "pdfjs-dist": "^6.5.438",
-    "wrangler": "^4.169.0"
+    "wrangler": "^4.171.0"
   }
 }
