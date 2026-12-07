@@ -518,25 +518,35 @@ test('cover lined up ahead: preferred choice, still confirmed by the covering co
   assert.equal((await unread(e, JP)).unread, 0);
 });
 
-test('open shifts: every other coach hears about them, a free coach picks one up (counts at once), JP is told and can undo', { skip: !DatabaseSync }, async () => {
+test('open shifts: only when nobody else is on deck; a free coach picks one up (counts at once), JP is told and can undo', { skip: !DatabaseSync }, async () => {
   const { e, ids } = await setup(false);
-  const { thu } = await later();
-  const r = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'Riptide|PM', cover_how: 'none' }] });
-  const line = e.db.prepare('SELECT * FROM co_lines WHERE request_id = ?').get(r.json.id);
-  for (const who of [DEVIN, RACHEL, SOPHIE]) assert.ok((await unread(e, who)).notes.some((n) => n.kind === 'open' && /Open shift: Andy needs a cover/.test(n.title)));
+  const { thu, addDays } = await later();
+  // Andy is alone on Thursday's Riptide & Breakers dryland: open. Sophie is still on Riptide PM: covered, not open.
+  const r = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'dry:riptide-breakers', cover_how: 'none' }, { date: thu, slot: 'Riptide|PM', cover_how: 'none' }] });
+  const line = e.db.prepare(`SELECT * FROM co_lines WHERE request_id = ? AND slot = 'dry:riptide-breakers'`).get(r.json.id);
+  const rip = e.db.prepare(`SELECT * FROM co_lines WHERE request_id = ? AND slot = 'Riptide|PM'`).get(r.json.id);
+  for (const who of [DEVIN, RACHEL, SOPHIE]) {
+    const n = (await unread(e, who)).notes.filter((x) => x.kind === 'open');
+    assert.equal(n.length, 1); assert.match(n[0].title, /Open shift: Andy needs a cover/); assert.doesNotMatch(n[0].body, /Riptide PM/);
+  }
   assert.ok(!(await unread(e, ANDY)).notes.some((n) => n.kind === 'open'), 'not the coach who is off');
-  // the week shows it as open; the Open shifts list says who can take it
+  // the week shows only the dryland as open; the Open shifts list says who can take it
   const wk = (await call(e, RACHEL, 'GET', '/coachsched', { week: thu })).json;
-  assert.equal(by(wk.entries, thu, 'Riptide|PM').open[0].line_id, line.id);
+  assert.equal(by(wk.entries, thu, 'dry:riptide-breakers').open[0].line_id, line.id);
+  assert.deepEqual(by(wk.entries, thu, 'Riptide|PM').open, []);
   const asR = (await call(e, RACHEL, 'GET', '/coachsched/open')).json.open;
-  assert.equal(asR.length, 1); assert.equal(asR[0].canTake, false, 'Rachel coaches Breakers at the same time');
+  assert.deepEqual(asR.map((x) => x.line_id), [line.id]); assert.equal(asR[0].canTake, false, 'Rachel coaches Breakers at the same time');
   assert.equal((await call(e, RACHEL, 'POST', `/coachsched/lines/${line.id}/pickup`)).status, 409);
   assert.equal((await call(e, ANDY, 'POST', `/coachsched/lines/${line.id}/pickup`)).status, 400);
+  assert.equal((await call(e, DEVIN, 'POST', `/coachsched/lines/${rip.id}/pickup`)).status, 409, 'Riptide already has Sophie');
+  // the request list says who is on deck instead of calling it open
+  const rl = (await call(e, JP, 'GET', '/coachsched/requests')).json.requests[0].lines;
+  assert.deepEqual([rl.find((x) => x.slot === 'Riptide|PM').openNow, rl.find((x) => x.slot === 'Riptide|PM').onDeck], [false, ['Sophie']]);
+  assert.equal(rl.find((x) => x.slot === 'dry:riptide-breakers').openNow, true);
   const asJP = (await call(e, JP, 'GET', '/coachsched/open')).json.open[0];
   const freeId = asJP.free.find((id) => id !== ids.J);
   assert.ok(freeId, 'someone is free then');
   const FREE = { email: e.db.prepare('SELECT email FROM coach_authors WHERE id = ?').get(freeId).email, roles: ['coach'] };
-  // set up JP's push topic so the pickup alert can be seen
   const f = fakeFetch();
   const pk = await call(e, FREE, 'POST', `/coachsched/lines/${line.id}/pickup`, {}, f);
   assert.equal(pk.status, 200);
@@ -553,11 +563,16 @@ test('open shifts: every other coach hears about them, a free coach picks one up
   assert.equal((await call(e, JP, 'GET', '/coachsched/open')).json.open.length, 1);
   assert.ok((await unread(e, FREE)).notes.some((n) => /no longer covering/.test(n.title)));
   assert.equal(e.db.prepare(`SELECT action FROM co_history WHERE request_id = ? ORDER BY id DESC`).get(r.json.id).action, 'pickup undone');
-  // a declined cover opens the shift too
-  const r2 = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu, slot: 'dry:riptide-breakers', cover_how: 'coach', cover_id: ids.D }] });
+  // JP putting a coach on that practice for the day (Coverage for this day) covers it too
+  await call(e, JP, 'POST', '/coachsched/assign', { date: thu, slot: 'dry:riptide-breakers', coaches: [ids.A, ids.D] });
+  assert.equal((await call(e, JP, 'GET', '/coachsched/open')).json.open.length, 0);
+  assert.deepEqual(by((await call(e, JP, 'GET', '/coachsched', { week: thu })).json.entries, thu, 'dry:riptide-breakers').open, []);
+  // a declined cover opens the shift when nobody else is there
+  const thu2 = addDays(thu, 7);
+  const r2 = await call(e, ANDY, 'POST', '/coachsched/requests', { lines: [{ date: thu2, slot: 'dry:riptide-breakers', cover_how: 'coach', cover_id: ids.D }] });
   const l3 = e.db.prepare('SELECT * FROM co_lines WHERE request_id = ?').get(r2.json.id);
   await call(e, DEVIN, 'POST', `/coachsched/lines/${l3.id}/cover`, { answer: 'declined' });
-  assert.equal((await call(e, JP, 'GET', '/coachsched/open')).json.open.length, 2);
+  assert.deepEqual((await call(e, JP, 'GET', '/coachsched/open')).json.open.map((x) => x.line_id), [l3.id]);
   assert.ok((await unread(e, ANDY)).notes.some((n) => /Devin can’t cover for you/.test(n.title)));
 });
 
