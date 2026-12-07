@@ -1,6 +1,7 @@
 ---
 // Practice schedule. The base schedules render at build time from src/data/schedule-defaults.mjs, then the page loads
-// the live data (/api/content/schedule): this week and next with approved changes marked, and the current base schedules.
+// the live data (/api/content/schedule): upcoming weeks two at a time (up to 26 weeks ahead) with approved changes
+// coloured by type, and the current base schedules.
 // Edited in the admin console (Practice Schedule). Captyn messages are still where changes are announced first.
 // "Add to your calendar" links to the practice feed (/api/content/schedule.ics?group=…): this week + the next 4, changes applied.
 import { SEASONS, SCHED_GROUPS } from '../data/schedule-defaults.mjs';
@@ -24,9 +25,16 @@ const fmt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { mont
     <p class="cp-small">Or copy this link into your calendar app's "subscribe" / "from URL" option: <code data-feed-url></code></p>
   </section>
   <section data-sched-weeks hidden>
-    <h2>This week &amp; next</h2>
-    <p class="sched-legend"><span>Shaded</span> times are changes from the usual schedule. Captyn messages always have the latest.</p>
-    <div data-sched-weeklist></div>
+    <h2>Upcoming weeks</h2>
+    <p class="sched-legend">Shaded times are changes from the usual schedule:
+      <span class="pc-cancel">no practice</span> <span class="pc-time">new time</span> <span class="pc-replace">replaced or added</span> <span class="pc-dryland">dryland change</span>.
+      Captyn messages always have the latest.</p>
+    <div class="sched-nav" data-sched-nav>
+      <button type="button" class="btn" data-sched-prev>‹ Earlier</button>
+      <label>Jump to <select data-sched-jump></select></label>
+      <button type="button" class="btn" data-sched-next>Later ›</button>
+    </div>
+    <div data-sched-weeklist aria-live="polite"></div>
   </section>
   <div data-sched-base>
     {SEASONS.map((s, si) => (
@@ -74,22 +82,51 @@ const fmt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { mont
     rows.forEach(function (r) {
       var row = el('tr'), h = el('th', null, r.label); h.scope = 'row'; row.appendChild(h);
       if (r.id) row.id = r.id;
-      r.cells.forEach(function (c) { var td = el('td', c.changed ? 'changed' : (c.text === 'Off' ? 'off' : ''), c.text); if (c.note) td.appendChild(el('small', null, c.note)); row.appendChild(td); });
+      r.cells.forEach(function (c) { var td = el('td', c.changed ? 'changed' + (c.kind ? ' pc-' + c.kind : '') : (c.text === 'Off' ? 'off' : ''), c.text); if (c.note) td.appendChild(el('small', null, c.note)); row.appendChild(td); });
       tb.appendChild(row);
     });
     t.appendChild(tb); wrap.appendChild(t); return wrap;
   }
-  fetch('/api/content/schedule?weeks=2').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-    if (!d) return;
+  // Upcoming weeks: two at a time, paging up to MAX_AHEAD weeks past this one (JP, 2026-12-07: families can look
+  // further ahead, Captyn stays the source of truth, and the further ahead a week is, the more likely it changes).
+  var MAX_AHEAD = 26, SURE = 2, thisMon = null, offset = 0;
+  function addDays(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  function md(d) { return (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); }
+  function heading(n, w) { return (n === 0 ? 'This week' : n === 1 ? 'Next week' : 'In ' + n + ' weeks') + ': ' + w.days[0].short + ' – ' + w.days[6].short; }
+  function caution(n) {
+    if (n <= SURE) return null;
+    return el('p', 'sched-ahead' + (n > 8 ? ' far' : ''), n > 8
+      ? 'This far ahead you are seeing the usual schedule plus the changes planned so far (like holiday breaks). Expect more changes before then. Captyn messages always have the latest.'
+      : 'Changes are usually set about three weeks ahead, so this week may still change. Captyn messages always have the latest.');
+  }
+  function showWeeks(weeks) {
     var wl = root.querySelector('[data-sched-weeklist]'); wl.replaceChildren();
-    d.weeks.forEach(function (w, i) {
-      if (!w.rows.length) return;
-      var s = el('div', 'sched-week');
-      s.appendChild(el('h3', null, (i === 0 ? 'This week' : 'Next week') + ': ' + w.days[0].short + ' – ' + w.days[6].short));
-      s.appendChild(table(['Group'].concat(w.days.map(function (x) { return x.short; })), w.rows.map(function (r) { return { label: r.group + ' ' + r.session, cells: r.cells }; })));
+    weeks.forEach(function (w, i) {
+      var s = el('div', 'sched-week'), n = offset + i;
+      s.appendChild(el('h3', null, heading(n, w)));
+      var c = caution(n); if (c) s.appendChild(c);
+      if (w.rows.length) s.appendChild(table(['Group'].concat(w.days.map(function (x) { return x.short; })), w.rows.map(function (r) { return { label: r.group + ' ' + r.session, cells: r.cells }; })));
+      else s.appendChild(el('p', 'cp-small', 'No practices scheduled.'));
       wl.appendChild(s);
     });
-    root.querySelector('[data-sched-weeks]').hidden = !wl.children.length;
+    root.querySelector('[data-sched-prev]').disabled = offset <= 0;
+    root.querySelector('[data-sched-next]').disabled = offset >= MAX_AHEAD - 1;
+    root.querySelector('[data-sched-jump]').value = String(offset);
+  }
+  function page(to) {
+    offset = Math.max(0, Math.min(MAX_AHEAD - 1, to));
+    fetch('/api/content/schedule?weeks=2&start=' + addDays(thisMon, offset * 7)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) showWeeks(d.weeks); }).catch(function () {});
+  }
+  fetch('/api/content/schedule?weeks=2').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    if (!d) return;
+    thisMon = d.weeks[0].start;
+    var jump = root.querySelector('[data-sched-jump]');
+    for (var k = 0; k < MAX_AHEAD; k++) { var o = el('option', null, (k === 0 ? 'This week' : k === 1 ? 'Next week' : 'Week of ' + md(addDays(thisMon, k * 7)))); o.value = String(k); jump.appendChild(o); }
+    jump.addEventListener('change', function () { page(+jump.value); });
+    root.querySelector('[data-sched-prev]').addEventListener('click', function () { page(offset - 2); });
+    root.querySelector('[data-sched-next]').addEventListener('click', function () { page(offset + 2); });
+    showWeeks(d.weeks);
+    root.querySelector('[data-sched-weeks]').hidden = false;
     var base = root.querySelector('[data-sched-base]'); base.replaceChildren();
     var anchored = {};
     d.seasons.filter(function (s) { return s.end >= d.today; }).forEach(function (s) {

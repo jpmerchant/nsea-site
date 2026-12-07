@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { suggest, parseICS, weekView, practiceOn, baseTime, schoolDayKind, hsSchools, mondayOf, dow, etToday, runCheck, handleScheduleAdmin, publicSchedule } from '../worker/schedule.mjs';
+import { suggest, parseICS, weekView, calendarWeek, practiceOn, baseTime, schoolDayKind, hsSchools, mondayOf, dow, etToday, runCheck, handleScheduleAdmin, publicSchedule } from '../worker/schedule.mjs';
 import { scheduleDefaults } from '../src/data/schedule-defaults.mjs';
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node: skip DB tests */ }
@@ -114,6 +114,44 @@ test('weekView applies approved changes only and marks them', () => {
   assert.equal(w.days[0].short, 'Mon 11/16');
 });
 
+test('weekView marks what kind of change each practice shows', () => {
+  const w = weekView(cfg, '2026-11-16', [
+    { date: '2026-11-16', group_name: 'All', session: 'PM', kind: 'cancel', status: 'approved' },
+    { date: '2026-11-20', group_name: 'Splash', session: 'PM', kind: 'replace', value: 'Nerf', status: 'approved' },
+    { date: '2026-11-18', group_name: 'Senior', session: 'PM', kind: 'time', value: '3:00 - 5:00', status: 'approved' },
+  ]);
+  const kind = (g, s, i) => w.rows.find((r) => r.group === g && r.session === s).cells[i].kind;
+  assert.equal(kind('Tidepool', 'PM', 0), 'cancel');
+  assert.equal(kind('Splash', 'PM', 4), 'replace');
+  assert.equal(kind('Senior', 'PM', 2), 'time');
+  assert.equal(kind('Senior', 'PM', 3), '');
+});
+
+test('calendarWeek: approved changes applied, Captyn gaps counted, suggestions shown with what they would do', () => {
+  const w = calendarWeek(cfg, '2026-11-18', [ // any day: the week starts on its Monday
+    { id: 1, date: '2026-11-16', group_name: 'All', session: 'PM', kind: 'cancel', status: 'approved', captyn: 1 },
+    { id: 2, date: '2026-11-18', group_name: 'Senior', session: 'PM', kind: 'time', value: '3:00 - 5:00', status: 'approved', captyn: 0 },
+    { id: 3, date: '2026-11-18', group_name: 'Senior', session: 'PM', kind: 'cancel', status: 'suggested' },
+    { id: 4, date: '2026-11-19', group_name: 'Splash', session: 'PM', kind: 'replace', value: 'Nerf', status: 'suggested' },
+    { id: 5, date: '2026-11-20', group_name: 'All', session: 'PM', kind: 'info', status: 'suggested' },
+    { id: 6, date: '2026-11-17', group_name: 'Surge', session: 'PM', kind: 'time', value: '1:00 - 2:00', status: 'rejected' },
+  ].map((x) => ({ part: 'pool', value: '', ...x })));
+  assert.equal(w.start, '2026-11-16');
+  const cell = (g, s, i) => w.rows.find((r) => r.group === g && r.session === s).cells[i];
+  assert.deepEqual(cell('Tidepool', 'PM', 0).ids, [1]);
+  assert.equal(cell('Tidepool', 'PM', 0).kind, 'cancel');
+  assert.equal(cell('Tidepool', 'PM', 0).notInCaptyn, 0);
+  const sr = cell('Senior', 'PM', 2);
+  assert.equal(sr.text, '3:00 - 5:00');
+  assert.equal(sr.kind, 'time');
+  assert.equal(sr.notInCaptyn, 1);
+  assert.deepEqual(sr.pending, [{ id: 3, text: 'Off' }]);
+  assert.deepEqual(cell('Splash', 'PM', 3).pending, [{ id: 4, text: 'Nerf' }]);
+  assert.equal(cell('Splash', 'PM', 3).text, '4:30 - 5:15'); // not approved yet
+  assert.equal(cell('Surge', 'PM', 1).changed, false); // rejected changes are ignored
+  assert.deepEqual(w.days[4].info, [5]);
+});
+
 // ---------- end to end against the real migrations ----------
 function d1() {
   const db = new DatabaseSync(':memory:');
@@ -178,6 +216,19 @@ test('weekly check -> queue -> approve -> public week', { skip: !DatabaseSync },
   const view = await admin(env, 'GET', '/schedule');
   assert.equal(view.status, 200);
   assert.equal(view.json.runs.length, 3);
+  // the calendar: any number of weeks up to 6, starting on the Monday of the date asked for
+  const cal = await admin(env, 'GET', '/schedule/calendar', { start: '2026-12-16', weeks: '2' });
+  assert.equal(cal.status, 200);
+  assert.equal(cal.json.start, '2026-12-14');
+  assert.equal(cal.json.weeks.length, 2);
+  const cc = cal.json.weeks[0].rows.find((r) => r.group === 'Senior' && r.session === 'PM').cells[2];
+  assert.equal(cc.text, '3:30 - 5:30');
+  assert.equal(cc.notInCaptyn, 0); // ticked above
+  assert.equal(cal.json.changes[cc.ids[0]].note, 'HS meet night');
+  assert.equal((await admin(env, 'GET', '/schedule/calendar', { weeks: '40' })).json.weeks.length, 6);
+  // the public schedule reaches as far ahead as asked
+  const far = await (await publicSchedule(env, new URL('https://x.test/api/content/schedule?start=2027-03-01&weeks=2'))).json();
+  assert.equal(far.weeks[0].start, '2027-03-01');
 });
 
 test('settings: bad season dates and bad links are refused', { skip: !DatabaseSync }, async () => {
@@ -360,7 +411,7 @@ test('dryland: follows the pool practice unless changed on its own', () => {
   // the public week shows it as a shaded time change
   const w = weekView(dcfg, '2026-12-07', [ch({ group_name: 'Tidepool', part: 'dryland', kind: 'cancel' })]);
   const cell = w.rows.find((r) => r.group === 'Tidepool').cells[1];
-  assert.deepEqual(cell, { text: '4:30 - 5:30', changed: true, note: 'No dryland' });
+  assert.deepEqual(cell, { text: '4:30 - 5:30', changed: true, note: 'No dryland', kind: 'dryland' });
 });
 
 test('dryland changes through the console: added, checked, and kept apart from pool changes', { skip: !DatabaseSync }, async () => {
