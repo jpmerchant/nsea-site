@@ -400,7 +400,10 @@ export function practiceOn(sched, dryland, d, group, session, changes) {
     if (dryX.note) out.note = dryX.note;
     if (dryX.kind === 'cancel') dryCancelled = true;
     else { const r = rangeM(dryX.value, 'PM'); if (r) dr = r; }
-    const win = dryCancelled ? pool : [Math.min(pool[0], dr[0]), Math.max(pool[1], dr[1])];
+    // A practice given its own new time keeps that whole time when its dryland is cancelled (JP, 2026-12-07: the
+    // time entered is the practice, e.g. holiday Breakers 4:00 - 5:30 with no dryland). Only a practice at its usual
+    // time loses the dryland part.
+    const win = dryCancelled ? (moved ? cur : pool) : [Math.min(pool[0], dr[0]), Math.max(pool[1], dr[1])];
     if (win[0] !== cur[0] || win[1] !== cur[1]) out.text = clock(win[0]) + ' - ' + clock(win[1]);
     if (!out.note && dryCancelled) out.note = 'No dryland';
   }
