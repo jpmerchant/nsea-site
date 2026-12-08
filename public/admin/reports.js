@@ -73,6 +73,9 @@
     + '.rw-table tr.rw-sprow td{border-bottom:1px solid var(--line,#E4E7E8);padding-top:0;white-space:normal}.rw-drop{color:var(--teal-dark,#006A5C);font-weight:600}.rw-add{color:var(--coral,#ee492f)}'
     + '.rw-meetpick .rw-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rw-meetlist{max-height:180px;overflow:auto;border:1px solid #c5cfd1;border-radius:6px;background:#fff;padding:6px 8px;margin-top:4px;display:flex;flex-direction:column;gap:2px}'
     + '.rw-meetpick input[type=search]{font:14px var(--f-body,Arial);padding:6px 8px;border:1px solid #c5cfd1;border-radius:6px;min-width:180px}.rw-mark{color:var(--teal-dark,#006A5C);font-weight:600}.rw-near{color:var(--gray,#676d70)}'
+    + '.rw-table tr.rw-click{cursor:pointer}.rw-table tr.rw-click:hover td{background:#F4F9F8}.rw-table tr.rw-click:focus-visible{outline:2px solid var(--teal,#009983);outline-offset:-2px}'
+    + '.rw-score{font-weight:700}.rw-x{color:var(--gray,#676d70);font-size:12px}.rw-bd{display:flex;flex-wrap:wrap;gap:8px 28px;padding:6px 0 10px}.rw-bd table{border-collapse:collapse;font-size:13px}'
+    + '.rw-bd td{padding:2px 10px 2px 0;border:0;white-space:nowrap}.rw-bd td.n{text-align:right;font-variant-numeric:tabular-nums}.rw-bd tr.sum td{border-top:1px solid var(--ink,#1B2325);font-weight:700}.rw-bd h4{margin:0 0 4px;font-size:14px}'
     + '.rw-printhead{display:none}'
     + '@media print{body.rw-printing header,body.rw-printing footer,body.rw-printing .ac-nav,body.rw-printing .ac-top,body.rw-printing h1,'
     + 'body.rw-printing .rw-filters,body.rw-printing .rw-tools,body.rw-printing .rw-head .btn,body.rw-printing .cp-msg{display:none!important}'
@@ -254,12 +257,20 @@
   }
   function changeClass(sw) { return sw.prior_best != null && sw.time_cs && sw.status === 'OK' ? (sw.time_cs < sw.prior_best ? 'rw-drop' : 'rw-add') : ''; }
   function timeText(sw) { return sw.status === 'OK' ? K.fmtTime(sw.time_cs) : sw.status === 'DQ' ? (sw.time_cs ? K.fmtTime(sw.time_cs) + ' DQ' : 'DQ') : sw.status; }
+  // A starting level on the motivational ladder (B = 1 ... AAAA = 6), e.g. 3.4 -> "A +40%".
+  function levelText(lv) {
+    if (lv == null) return 'no standard';
+    if (lv < 1) return 'below B';
+    if (lv >= 6) return 'AAAA';
+    var i = Math.floor(lv), f = Math.round((lv - i) * 10) * 10;
+    return ['B', 'BB', 'A', 'AA', 'AAA'][i - 1] + (f ? ' +' + f + '%' : '');
+  }
   function ROUNDNAME(r) { return { P: 'Prelim', F: 'Final', S: 'Swim-off', T: 'Time trial' }[r] || ''; }
 
   // ---------- a sortable table (name columns sort Last, First) ----------
   function table(cols, rows, opts) {
     opts = opts || {};
-    var sortKey = opts.sort || cols[0].key, dir = opts.dir || 1;
+    var sortKey = opts.sort || cols[0].key, dir = opts.dir || 1, open = new Set();
     var wrap = h('div', { class: 'rw-out' });
     function cmp(a, b) {
       var c = cols.filter(function (x) { return x.key === sortKey; })[0] || cols[0];
@@ -278,7 +289,15 @@
       })() : [[null, sorted]];
       groups.forEach(function (gr) {
         if (gr[0] !== null) body.push(h('tr', { class: 'grp' }, h('td', { colspan: cols.length }, groupLabel(gr[0]) + ' (' + gr[1].length + ')')));
-        gr[1].forEach(function (r) { body.push(h('tr', null, cols.map(function (c) { return h('td', { class: c.num ? 'n' : null }, c.show ? c.show(r) : (r[c.key] == null ? '' : r[c.key])); }))); });
+        gr[1].forEach(function (r) {
+          var cells = cols.map(function (c) { return h('td', { class: c.num ? 'n' : null }, c.show ? c.show(r) : (r[c.key] == null ? '' : r[c.key])); });
+          if (!opts.detail) { body.push(h('tr', null, cells)); return; }
+          // opts.detail(row): a breakdown that opens under the row when it is clicked (or Enter / Space on it)
+          var toggle = function () { if (open.has(r)) open.delete(r); else open.add(r); draw(); };
+          body.push(h('tr', { class: 'rw-click', tabindex: '0', 'aria-expanded': open.has(r) ? 'true' : 'false', title: 'Show the breakdown', onclick: toggle,
+            onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } }, cells));
+          if (open.has(r)) body.push(h('tr', { class: 'rw-sprow rw-detail' }, h('td', { colspan: cols.length }, opts.detail(r))));
+        });
         if (opts.totals && gr[0] !== null) body.push(h('tr', { class: 'tot' }, opts.totals(gr[1], 'Total ' + groupLabel(gr[0]))));
       });
       if (opts.totals) body.push(h('tr', { class: 'tot' }, opts.totals(rows, 'Total')));
@@ -587,6 +606,82 @@
         });
       },
     },
+    {
+      id: 'improvement-score', title: 'Improvement Score', group: 'Performance reports',
+      blurb: 'Ranks swims by how meaningful the drop was, not just how big: the drop against the typical drop for that age and event, weighed by the starting level, experience in the event and time since the last swim of it. Testing: coaches only.',
+      filters: ['season', 'meets', 'status', 'groups', 'sex', 'course', 'age', 'leadoffs'],
+      defaults: { basis: 'L', pb: '1', status: 'current' },
+      extra: [
+        { key: 'basis', label: 'Score against', options: [['L', 'Lifetime best'], ['S', 'Season best']] },
+        { key: 'pb', label: 'Swims', options: [['1', 'Faster than a best (lifetime or season)'], ['0', 'Every swim with an earlier swim']] },
+      ],
+      run: function (state) {
+        var q = query(state, { report: 'Improvement Score', pb: state.pb });
+        var model = get('/rpt/page', { name: 'improve_model' }).catch(function () { return null; });
+        return Promise.all([get('/rpt/improve', q), model]).then(function (a) {
+          var B = state.basis === 'S' ? 'S' : 'L', O = B === 'L' ? 'S' : 'L', M = a[1];
+          var BASIS = { L: 'lifetime best', S: 'season best' };
+          var rows = a[0].swims.filter(function (r) { return r[B]; });
+          rows.forEach(function (r) { r.name = K.name(r); r.sc = r[B]; });
+          var ev = function (r) { return r.distance + ' ' + K.STROKE[r.stroke] + ' ' + K.COURSE[r.course]; };
+          var x2 = function (m) { return '×' + (m == null ? '—' : m.toFixed(2)); };
+          var mult = function (txt, m) { return h('span', null, txt, ' ', h('span', { class: 'rw-x' }, x2(m))); };
+          var gapText = function (d) { return d < 60 ? d + ' days' : d < 730 ? Math.round(d / 30.4) + ' months' : (d / 365.25).toFixed(1) + ' years'; };
+          var expText = function (n) { return n + (n === 1 ? ' earlier swim' : ' earlier swims'); };
+          var flags = function (r) { return [r.champ ? 'championship meet' : '', r.backed === 'yes' ? 'backed up' : r.backed === 'not yet' ? 'not backed up yet' : '', r.kind === 'L' ? 'lead-off' : ''].filter(Boolean).join(' · '); };
+          var cols = [
+            { key: 'score', label: 'Score', num: true, desc: true, sortValue: function (r) { return r.sc.score; }, show: function (r) { return h('span', { class: 'rw-score' }, String(r.sc.score)); } },
+            { key: 'other', label: (O === 'L' ? 'Lifetime' : 'Season') + ' score', num: true, desc: true, sortValue: function (r) { return r[O] ? r[O].score : null; }, show: function (r) { return r[O] ? String(r[O].score) : '—'; } },
+            { key: 'name', label: 'Swimmer', name: true },
+            { key: 'age', label: 'Age', num: true },
+            { key: 'ev', label: 'Event', show: ev, sortValue: function (r) { return (r.course === 'L' ? 1e6 : 0) + r.stroke * 10000 + r.distance; } },
+            { key: 'time_cs', label: 'Time', num: true, show: function (r) { return K.fmtTime(r.time_cs); } },
+            { key: 'ref', label: 'From (' + BASIS[B] + ')', num: true, sortValue: function (r) { return r.sc.ref_time; }, show: function (r) { return K.fmtTime(r.sc.ref_time); } },
+            { key: 'drop', label: 'Drop', num: true, desc: true, sortValue: function (r) { return r.sc.drop_pct; }, show: function (r) { return h('span', { class: r.sc.drop_pct > 0 ? 'rw-drop' : 'rw-add' }, K.fmtPct(r.sc.drop_pct)); } },
+            { key: 'norm', label: 'Age & event norm', num: true, sortValue: function (r) { return r.sc.norm_pct; }, show: function (r) { return h('span', { title: 'Typical best-time drop at ' + r.sc.age_band + ' in the ' + ev(r) }, r.sc.norm_pct.toFixed(2) + '%'); } },
+            { key: 'base', label: 'Drop points', num: true, desc: true, sortValue: function (r) { return r.sc.base_pts; }, show: function (r) { return String(Math.round(r.sc.base_pts)); } },
+            { key: 'level', label: 'Starting level', desc: true, sortValue: function (r) { return r.sc.level == null ? -9 : r.sc.level; }, show: function (r) { return mult(levelText(r.sc.level), r.sc.m_level); } },
+            { key: 'exp', label: 'Experience', desc: true, sortValue: function (r) { return r.n_prior; }, show: function (r) { return mult(r.n_prior + ' swims', r.sc.m_exp); } },
+            { key: 'gap', label: 'Since last swim', sortValue: function (r) { return r.gap_days; }, show: function (r) { return mult(gapText(r.gap_days), r.sc.m_gap); } },
+            { key: 'flags', label: 'Flags', sortValue: function (r) { return (r.champ ? 2 : 0) + (r.backed === 'yes' ? 1 : 0); }, desc: true, show: flags },
+            { key: 'meet', label: 'Meet' },
+            { key: 'swim_date', label: 'Date', show: function (r) { return K.fmtDate(r.swim_date); } },
+          ];
+          function breakdown(r) {
+            var side = function (b) {
+              var x = r[b]; if (!x) return h('div', null, h('h4', null, 'Against the ' + BASIS[b]), h('p', { class: 'cp-small' }, b === 'S' ? 'No earlier swim of this event this season.' : 'No earlier swim of this event.'));
+              var run = x.base_pts, line = function (label, m, note) { run *= m; return h('tr', null, h('td', null, label), h('td', { class: 'rw-x' }, note), h('td', { class: 'n' }, x2(m)), h('td', { class: 'n' }, String(Math.round(run)))); };
+              var faster = x.drop_pct > 0;
+              return h('div', null, h('h4', null, 'Against the ' + BASIS[b] + ': ' + x.score + ' points'),
+                h('p', { class: 'cp-small', style: 'margin:0 0 4px' }, K.fmtTime(r.time_cs) + ' from ' + K.fmtTime(x.ref_time) + ' (' + K.fmtDate(x.ref_date) + (x.ref_meet ? ', ' + x.ref_meet : '') + ')'),
+                h('table', null, h('tbody', null,
+                  h('tr', null, h('td', null, 'Drop'), h('td', { class: 'rw-x' }, faster ? K.fmtPct(x.drop_pct) + ' faster vs a typical ' + x.norm_pct.toFixed(2) + '% at ' + x.age_band + ' in this event' : 'not faster: no points'),
+                    h('td', { class: 'n' }), h('td', { class: 'n' }, String(Math.round(x.base_pts)))),
+                  faster ? [line('Starting level', x.m_level, levelText(x.level) + (x.level_band === 'no standard' ? '' : ' (' + x.level_band + ' band)')),
+                    line('Experience', x.m_exp, expText(r.n_prior) + ' (' + x.exp_band + ')'),
+                    line('Since last swim', x.m_gap, gapText(r.gap_days) + ' (' + x.gap_band + ')')] : null,
+                  h('tr', { class: 'sum' }, h('td', null, 'Score'), h('td'), h('td'), h('td', { class: 'n' }, String(x.score))))));
+            };
+            return h('div', null, h('div', { class: 'rw-bd' }, side(B), side(O)),
+              flags(r) ? h('p', { class: 'cp-small', style: 'margin:0 0 8px' }, 'Flags (not scored): ' + flags(r) + '.') : null);
+          }
+          var calib = M && M.calibrated ? ' Calibrated ' + K.fmtDate(M.calibrated) + ' on ' + (((M.models || {})[B] || {}).n_fit || '').toLocaleString() + ' best times.' : '';
+          var csv = [['Score (' + BASIS[B] + ')', (O === 'L' ? 'Lifetime' : 'Season') + ' score', 'Swimmer', 'Group', 'Age', 'Event', 'Time', 'From', 'From date', 'Drop %', 'Age & event norm %', 'Drop points',
+            'Starting level', 'Level multiplier', 'Earlier swims', 'Experience multiplier', 'Days since last swim', 'Gap multiplier', 'Championship meet', 'Backed up', 'Meet', 'Date']].concat(
+            rows.slice().sort(function (x, y) { return y.sc.score - x.sc.score || K.byName(x, y); }).map(function (r) {
+              var x = r.sc; return [x.score, r[O] ? r[O].score : '', r.name, groupLabel(r.practice_group), r.age, ev(r), K.fmtTime(r.time_cs), K.fmtTime(x.ref_time), x.ref_date, x.drop_pct, x.norm_pct, Math.round(x.base_pts),
+                levelText(x.level), x.m_level, r.n_prior, x.m_exp, r.gap_days, x.m_gap, r.champ ? 'Y' : '', r.backed, r.meet, r.swim_date];
+            }));
+          var node = rows.length ? h('div', null, table(cols, rows, { sort: 'score', dir: -1, detail: breakdown }),
+            a[0].more ? h('p', { class: 'cp-msg err' }, 'Only the first 40,000 rows came back: narrow the settings.') : null,
+            h('p', { class: 'rw-note' }, 'Click a swim for its breakdown. Drop points = the drop against the typical best-time drop at that age in that event, with diminishing returns for bigger drops. ',
+              'Each multiplier is how much smaller (above 1) or bigger (below 1) drops usually are in that situation, from our own results history: starting level (where the time being beaten stands on the B–AAAA motivational ladder for the swimmer\'s age), experience (earlier swims of the event) and time since the last swim of it. ',
+              '1.00 is an A-level swimmer with 10+ swims of the event who last swam it 1–3 months ago. A typical best time scores about 500; about 1 in 20 passes 1,000. Same course only. "Backed up" = another swim within 1% at the same meet or in the next 90 days. College swims are left out.' + calib))
+            : h('p', { class: 'cp-empty' }, 'No swims for these settings.');
+          return { node: node, csv: csv, count: rows.length + ' swims' };
+        });
+      },
+    },
   ];
   // Planned next (Phase 3 / 5 of the reports plan, project doc claude/reports-platform-plan.md): shown so coaches can see what is coming.
   // The report pages moved into the console in Phase 3 (Dec 2 2026): each is public/admin/reports/pages/<id>.html (code
@@ -722,6 +817,6 @@
   window.NSEAReports = {
     // box: the console's main area; c: { api, date } from the console
     mount: function (box, c) { ctx = c; ensureCss(); start(box); },
-    _test: { REPORTS: REPORTS, stateFrom: stateFrom, query: query, readHash: readHash },
+    _test: { REPORTS: REPORTS, stateFrom: stateFrom, query: query, readHash: readHash, levelText: levelText },
   };
 })();
