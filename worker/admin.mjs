@@ -10,6 +10,7 @@ import { handleRptAdmin } from './rpt.mjs';
 import { handleMeetdayAdmin, canMeetday } from './meetday.mjs';
 import { eventsApp, eventsProxy, configured as eventsConfigured } from './events.mjs';
 import { handleScheduleAdmin } from './schedule.mjs';
+import { handlePlannerAdmin } from './planner.mjs';
 import { handleStaffAdmin, isManager, linkedCoach } from './staff.mjs';
 import { handleCoachingAdmin } from './coaching.mjs';
 import { handleCoachSchedAdmin, pendingTimeOff } from './coachsched.mjs';
@@ -210,6 +211,13 @@ export async function handleAdmin(req, env, url) {
     if (path.startsWith('/schedule')) {
       if (!can(me, 'schedule')) return fail(403, 'You do not have access to the Practice Schedule module.');
       const r = await handleScheduleAdmin(env, me, method, path, method === 'GET' ? Object.fromEntries(url.searchParams) : body, (m, a, d) => audit(env, me, m, a, d));
+      if (r) return r;
+    }
+
+    // ----- pool planner: a sandbox for practice-group setups (never reaches families or Captyn) -----
+    if (path.startsWith('/planner')) {
+      if (!can(me, 'schedule')) return fail(403, 'You do not have access to the Pool Planner.');
+      const r = await handlePlannerAdmin(env, me, method, path, body, (m, a, d) => audit(env, me, m, a, d));
       if (r) return r;
     }
 
