@@ -11,6 +11,7 @@ import { handleMeetdayAdmin, canMeetday } from './meetday.mjs';
 import { eventsApp, eventsProxy, configured as eventsConfigured } from './events.mjs';
 import { handleScheduleAdmin } from './schedule.mjs';
 import { handlePlannerAdmin } from './planner.mjs';
+import { handleSeasonAdmin } from './season.mjs';
 import { handleStaffAdmin, isManager, linkedCoach } from './staff.mjs';
 import { handleCoachingAdmin } from './coaching.mjs';
 import { handleCoachSchedAdmin, pendingTimeOff } from './coachsched.mjs';
@@ -218,6 +219,13 @@ export async function handleAdmin(req, env, url) {
     if (path.startsWith('/planner')) {
       if (!can(me, 'schedule')) return fail(403, 'You do not have access to the Pool Planner.');
       const r = await handlePlannerAdmin(env, me, method, path, body, (m, a, d) => audit(env, me, m, a, d));
+      if (r) return r;
+    }
+
+    // ----- season planner: plan meets and team events, then publish them to the events calendar (role: events) -----
+    if (path === '/season' || path.startsWith('/season/')) {
+      if (!can(me, 'events')) return fail(403, 'You do not have access to the Season Planner.');
+      const r = await handleSeasonAdmin(env, me, method, path, body, (m, a, d) => audit(env, me, m, a, d));
       if (r) return r;
     }
 
