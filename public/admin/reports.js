@@ -614,6 +614,7 @@
       extra: [
         { key: 'basis', label: 'Score against', options: [['L', 'Lifetime best'], ['S', 'Season best']] },
         { key: 'pb', label: 'Swims', options: [['1', 'Faster than a best (lifetime or season)'], ['0', 'Every swim with an earlier swim']] },
+        { key: 'minpts', label: 'Performance Points', options: [['', 'Any'], ['420', '420+ (about B)'], ['525', '525+ (about BB)'], ['670', '670+ (about A)'], ['760', '760+ (about AA)'], ['870', '870+ (about AAA)']] },
       ],
       run: function (state) {
         var q = query(state, { report: 'Improvement Score', pb: state.pb });
@@ -621,7 +622,8 @@
         return Promise.all([get('/rpt/improve', q), model]).then(function (a) {
           var B = state.basis === 'S' ? 'S' : 'L', O = B === 'L' ? 'S' : 'L', M = a[1];
           var BASIS = { L: 'lifetime best', S: 'season best' };
-          var rows = a[0].swims.filter(function (r) { return r[B]; });
+          var minpts = +state.minpts || 0;
+          var rows = a[0].swims.filter(function (r) { return r[B] && (!minpts || (r.perf_pts != null && r.perf_pts >= minpts)); });
           rows.forEach(function (r) { r.name = K.name(r); r.sc = r[B]; });
           var ev = function (r) { return r.distance + ' ' + K.STROKE[r.stroke] + ' ' + K.COURSE[r.course]; };
           var x2 = function (m) { return '×' + (m == null ? '—' : m.toFixed(2)); };
@@ -632,6 +634,7 @@
           var cols = [
             { key: 'score', label: 'Score', num: true, desc: true, sortValue: function (r) { return r.sc.score; }, show: function (r) { return h('span', { class: 'rw-score' }, String(r.sc.score)); } },
             { key: 'other', label: (O === 'L' ? 'Lifetime' : 'Season') + ' score', num: true, desc: true, sortValue: function (r) { return r[O] ? r[O].score : null; }, show: function (r) { return r[O] ? String(r[O].score) : '—'; } },
+            { key: 'perf_pts', label: 'Points', num: true, desc: true, sortValue: function (r) { return r.perf_pts == null ? -1 : r.perf_pts; }, show: function (r) { return r.perf_pts == null ? '—' : h('span', { title: 'Performance Points: 1000 × (AAAA ' + K.fmtTime(r.aaaa_cs) + ' ÷ time)³' }, String(r.perf_pts)); } },
             { key: 'name', label: 'Swimmer', name: true },
             { key: 'age', label: 'Age', num: true },
             { key: 'ev', label: 'Event', show: ev, sortValue: function (r) { return (r.course === 'L' ? 1e6 : 0) + r.stroke * 10000 + r.distance; } },
@@ -662,21 +665,23 @@
                     line('Since last swim', x.m_gap, gapText(r.gap_days) + ' (' + x.gap_band + ')')] : null,
                   h('tr', { class: 'sum' }, h('td', null, 'Score'), h('td'), h('td'), h('td', { class: 'n' }, String(x.score))))));
             };
-            return h('div', null, h('div', { class: 'rw-bd' }, side(B), side(O)),
+            var pp = r.perf_pts == null ? h('p', { class: 'cp-small', style: 'margin:0 0 8px' }, 'Performance Points: no AAAA standard for this event at age ' + r.age + '.')
+              : h('p', { class: 'cp-small', style: 'margin:0 0 8px' }, 'Performance Points (how fast, not scored): ' + r.perf_pts + ' = 1000 × (AAAA ' + K.fmtTime(r.aaaa_cs) + ' ÷ ' + K.fmtTime(r.time_cs) + ')³ at age ' + r.age + '. About B 420, BB 525, A 670, AA 760, AAA 870, AAAA 1000.');
+            return h('div', null, h('div', { class: 'rw-bd' }, side(B), side(O)), pp,
               flags(r) ? h('p', { class: 'cp-small', style: 'margin:0 0 8px' }, 'Flags (not scored): ' + flags(r) + '.') : null);
           }
           var calib = M && M.calibrated ? ' Calibrated ' + K.fmtDate(M.calibrated) + ' on ' + (((M.models || {})[B] || {}).n_fit || '').toLocaleString() + ' best times.' : '';
-          var csv = [['Score (' + BASIS[B] + ')', (O === 'L' ? 'Lifetime' : 'Season') + ' score', 'Swimmer', 'Group', 'Age', 'Event', 'Time', 'From', 'From date', 'Drop %', 'Age & event norm %', 'Drop points',
+          var csv = [['Score (' + BASIS[B] + ')', (O === 'L' ? 'Lifetime' : 'Season') + ' score', 'Performance Points', 'AAAA time', 'Swimmer', 'Group', 'Age', 'Event', 'Time', 'From', 'From date', 'Drop %', 'Age & event norm %', 'Drop points',
             'Starting level', 'Level multiplier', 'Earlier swims', 'Experience multiplier', 'Days since last swim', 'Gap multiplier', 'Championship meet', 'Backed up', 'Meet', 'Date']].concat(
             rows.slice().sort(function (x, y) { return y.sc.score - x.sc.score || K.byName(x, y); }).map(function (r) {
-              var x = r.sc; return [x.score, r[O] ? r[O].score : '', r.name, groupLabel(r.practice_group), r.age, ev(r), K.fmtTime(r.time_cs), K.fmtTime(x.ref_time), x.ref_date, x.drop_pct, x.norm_pct, Math.round(x.base_pts),
+              var x = r.sc; return [x.score, r[O] ? r[O].score : '', r.perf_pts == null ? '' : r.perf_pts, r.aaaa_cs ? K.fmtTime(r.aaaa_cs) : '', r.name, groupLabel(r.practice_group), r.age, ev(r), K.fmtTime(r.time_cs), K.fmtTime(x.ref_time), x.ref_date, x.drop_pct, x.norm_pct, Math.round(x.base_pts),
                 levelText(x.level), x.m_level, r.n_prior, x.m_exp, r.gap_days, x.m_gap, r.champ ? 'Y' : '', r.backed, r.meet, r.swim_date];
             }));
           var node = rows.length ? h('div', null, table(cols, rows, { sort: 'score', dir: -1, detail: breakdown }),
             a[0].more ? h('p', { class: 'cp-msg err' }, 'Only the first 40,000 rows came back: narrow the settings.') : null,
             h('p', { class: 'rw-note' }, 'Click a swim for its breakdown. Drop points = the drop against the typical best-time drop at that age in that event, with diminishing returns for bigger drops. ',
               'Each multiplier is how much smaller (above 1) or bigger (below 1) drops usually are in that situation, from our own results history: starting level (where the time being beaten stands on the B–AAAA motivational ladder for the swimmer\'s age), experience (earlier swims of the event) and time since the last swim of it. ',
-              '1.00 is an A-level swimmer with 10+ swims of the event who last swam it 1–3 months ago. A typical best time scores about 500; about 1 in 20 passes 1,000. Same course only. "Backed up" = another swim within 1% at the same meet or in the next 90 days. College swims are left out.' + calib))
+              '1.00 is an A-level swimmer with 10+ swims of the event who last swam it 1–3 months ago. A typical best time scores about 500; about 1 in 20 passes 1,000. Points = Performance Points, how fast the swim is (not part of the score): 1000 × (AAAA time at the swimmer\'s age ÷ time)³, so AAAA = 1000, AA about 760, A about 670, B about 420. Same course only. "Backed up" = another swim within 1% at the same meet or in the next 90 days. College swims are left out.' + calib))
             : h('p', { class: 'cp-empty' }, 'No swims for these settings.');
           return { node: node, csv: csv, count: rows.length + ' swims' };
         });

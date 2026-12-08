@@ -214,7 +214,8 @@ async function ranks(env, q) {
 // Improvement Score (Dec 8 2026): every chosen swim's score against the lifetime best and the season best before it, with
 // each factor (drop %, the age & event norm, starting level, experience, gap) and flags (championship meet, backed up).
 // The scores are built by the results database (build_improvement_score.py -> rpt_improve); the fitted model behind the
-// breakdown is rpt_page 'improve_model'. pb=0 also returns swims that were not faster (score 0).
+// breakdown is rpt_page 'improve_model'. pb=0 also returns swims that were not faster (score 0). Performance Points (perf_pts,
+// how fast the swim is: 1000 * (AAAA / time)^3, not part of the score) and the AAAA time behind them ride on the swim.
 async function improve(env, q) {
   const f = filters(q);
   if (!f.meets.length && !f.swimmers.length && !q.get('season') && !q.get('from')) return fail(400, 'Choose meets, swimmers, a season or a start date');
@@ -222,7 +223,7 @@ async function improve(env, q) {
   const list = await rows(env.HUB.prepare(`SELECT x.id, x.meet_id, x.swimmer_id, s.first, s.last, s.sex, r.practice_group, r.status AS member,
       x.kind, x.distance, x.stroke, x.course, x.round, x.time_cs, x.age, x.swim_date, x.scope, m.name AS meet,
       i.basis, i.ref_time, i.ref_date, rm.name AS ref_meet, i.drop_pct, i.age_band, i.norm_pct, i.base_pts, i.level, i.level_band, i.m_level,
-      i.n_prior, i.exp_band, i.m_exp, i.gap_days, i.gap_band, i.m_gap, i.score, i.champ, i.backed
+      i.n_prior, i.exp_band, i.m_exp, i.gap_days, i.gap_band, i.m_gap, i.score, i.champ, i.backed, i.aaaa_cs, i.perf_pts
     ${FROM} JOIN rpt_improve i ON i.result_id = x.id LEFT JOIN hub_meet rm ON rm.id = i.ref_meet_id
     WHERE ${f.where} AND x.status = 'OK'${pb} ORDER BY x.id, i.basis LIMIT 40001`).bind(...f.b));
   const more = list.length > 40000; if (more) list.pop();
