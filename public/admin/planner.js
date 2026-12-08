@@ -119,15 +119,6 @@
         });
       });
     });
-    // Groups that practise together (same day and times, a coach in common, e.g. Surge + Senior with JP) are one block.
-    var merged = [];
-    blocks.forEach(function (b) {
-      var m = b.link ? null : merged.filter(function (o) { return !o.link && o.day === b.day && o.start === b.start && o.end === b.end && o.coaches.some(function (c) { return b.coaches.indexOf(c) >= 0; }); })[0];
-      if (!m) { merged.push(b); return; }
-      m.groups = GROUPS.filter(function (g) { return m.groups.indexOf(g) >= 0 || b.groups.indexOf(g) >= 0; });
-      b.coaches.forEach(function (c) { if (m.coaches.indexOf(c) < 0) m.coaches.push(c); });
-    });
-    blocks = merged;
     dry.forEach(function (d) {
       d.days.forEach(function (day) {
         var gs = d.groups.filter(function (g) { return season.base[g] && ['AM', 'PM'].some(function (s) { var row = season.base[g][s]; return row && parseRange(row[day], s); }); });
@@ -170,13 +161,19 @@
       var busy = {};
       doc.blocks.forEach(function (o) { if (o !== b && o.spaces.length && overlap(o, b)) o.spaces.forEach(function (s) { busy[s] = true; }); });
       var want = lanesWanted(doc, live, b);
+      // lanes of blocks at the same time with a coach in common (e.g. Surge and Senior with JP): sit next to them
+      var mates = {};
+      doc.blocks.forEach(function (o) { if (o !== b && o.spaces.length && overlap(o, b) && o.coaches.some(function (c) { return b.coaches.indexOf(c) >= 0; })) o.spaces.forEach(function (sid) { mates[idxOf(doc, sid)] = true; }); });
       var tryIn = function (list, n) {
+        var first = null;
         for (var i = 0; i + n <= list.length; i++) {
           var run = list.slice(i, i + n);
           if (run[run.length - 1] - run[0] !== n - 1) continue; // must be side by side
-          if (run.every(function (k) { return !busy[doc.spaces[k].id]; })) return run;
+          if (!run.every(function (k) { return !busy[doc.spaces[k].id]; })) continue;
+          if (mates[run[0] - 1] || mates[run[n - 1] + 1]) return run;
+          if (!first) first = run;
         }
-        return null;
+        return first;
       };
       var got = null;
       for (var n = want; n >= 1 && !got; n--) got = tryIn(lanesOnly, n) || tryIn(pool, n);
@@ -213,6 +210,12 @@
   function availOf(doc, coachId) { var a = (doc.coachAvail || {})[coachId]; return a && Object.keys(a).some(function (d) { return a[d] && a[d].length; }) ? a : null; }
   function availRanges(doc, coachId, day) { var a = availOf(doc, coachId); return a ? (a[day] || []).map(function (r) { return [toMin(r[0]), toMin(r[1])]; }) : null; }
 
+  // Two pool blocks whose lanes touch (one coach can run both from the same spot on deck).
+  function adjacent(doc, x, y) {
+    var ix = x.spaces.map(function (id) { return idxOf(doc, id); }), iy = y.spaces.map(function (id) { return idxOf(doc, id); });
+    var pool = function (i) { var sp = doc.spaces[i]; return sp && sp.kind !== 'dry'; };
+    return ix.some(function (a) { return pool(a) && iy.some(function (b) { return pool(b) && Math.abs(a - b) === 1; }); });
+  }
   // Everything the board flags, and the totals for the side panels.
   function analyse(doc, live) {
     var coachName = {};
@@ -246,8 +249,10 @@
       var both = DAYS[x.day] + ' ' + span(Math.max(toMin(x.start), toMin(y.start)), Math.min(toMin(x.end), toMin(y.end)));
       var clash = x.spaces.filter(function (s) { var sp = spaceOf(doc, s); return y.spaces.indexOf(s) >= 0 && !(sp && sp.shared); });
       if (clash.length) add('err', 'clash', nameOf(x) + ' and ' + nameOf(y) + ' both have ' + clash.map(function (s) { var sp = spaceOf(doc, s); return sp ? sp.label : s; }).join(', ') + ' (' + both + ').', [x.id, y.id], x.day);
+      var nextTo = adjacent(doc, x, y);
       x.coaches.filter(function (c) { return y.coaches.indexOf(c) >= 0; }).forEach(function (c) {
-        add('err', 'double', cn(c) + ' is on ' + nameOf(x) + ' and ' + nameOf(y) + ' at once (' + both + ').', [x.id, y.id], x.day);
+        if (nextTo) add('warn', 'sidebyside', cn(c) + ' is coaching ' + nameOf(x) + ' and ' + nameOf(y) + ' side by side (' + both + ').', [x.id, y.id], x.day);
+        else add('err', 'double', cn(c) + ' is on ' + nameOf(x) + ' and ' + nameOf(y) + ' at once (' + both + ').', [x.id, y.id], x.day);
       });
     }
     // shared spaces (dryland) with a size limit
@@ -581,7 +586,7 @@
   function issuesStrip() {
     var errs = A.list.filter(function (x) { return x.sev === 'err'; }), warns = A.list.filter(function (x) { return x.sev === 'warn'; });
     var count = function (code) { return A.list.filter(function (x) { return x.code === code; }).length; };
-    var label = { clash: 'lane clash', crowded: 'crowded lanes', nocoach: 'no coach', double: 'coach double-booked', hours: 'outside pool hours', nospace: 'no lane', ratio: 'over coach ratio', avail: 'coach not available', groupcap: 'over group limit', spacecap: 'space over capacity' };
+    var label = { clash: 'lane clash', crowded: 'crowded lanes', nocoach: 'no coach', double: 'coach double-booked', sidebyside: 'coach on two groups side by side', hours: 'outside pool hours', nospace: 'no lane', ratio: 'over coach ratio', avail: 'coach not available', groupcap: 'over group limit', spacecap: 'space over capacity' };
     var chips = Object.keys(label).filter(count).map(function (code) {
       var sev = A.list.filter(function (x) { return x.code === code; })[0].sev;
       return h('span', { class: 'pp-chip ' + sev, onclick: function () { S.showIssues = !S.showIssues; render(); } }, count(code) + ' ' + label[code]);
