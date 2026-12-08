@@ -5,7 +5,8 @@
  *   { v, source, hours: [{ label, days: [0..6], start, end }], spaces: [{ id, label, kind: lane|well|dry, shared }],
  *     groups: { Splash: { color, maxPerLane, maxPerGroup, ratio, whatIf } ... },
  *     coachAvail: { coachId: { day: [[start, end]] } },
- *     blocks: [{ id, kind: practice|dryland|other, groups: [], label, day, start, end, spaces: [], coaches: [], swimmers, maxPerLane, needsCoach, note }] }
+ *     blocks: [{ id, kind: practice|dryland|other, groups: [], label, day, start, end, spaces: [], coaches: [], swimmers, maxPerLane, needsCoach, note, link }] }
+ * A practice split between the comp pool and the dive well is a main block plus part blocks whose link is the main block's id.
  * Days are 0 = Monday .. 6 = Sunday, times are "HH:MM" (24h), the same as the Practice Schedule, so a scenario can later
  * become the base schedule. Blocks are "magnets": drag to move (time, day, lanes), drag the top/bottom edge to change the
  * time, drag the right edge to give more or fewer lanes, click to edit everything.
@@ -26,6 +27,9 @@
     Senior: { color: '#ee492f', maxPerLane: 8, ratio: 20 },
   };
   var OTHER_COLOR = '#676d70';
+  // Where a group's practice moves from the comp pool to the dive well part-way through (jp, 2026-12-08): Tidepool
+  // Mon–Thu, 4:30–5:15 in the comp pool, 5:15–5:30 in the dive well. Used when a scenario is built from the base schedule.
+  var WELL_SPLITS = [{ group: 'Tidepool', days: [0, 1, 2, 3], start: '17:15', end: '17:30' }];
   var KIND_LABEL = { practice: 'Practice', dryland: 'Dryland', other: 'Other pool use (lessons, rental…)' };
 
   // ---------- time ----------
@@ -102,14 +106,23 @@
             if (de === b && ds > a) b = ds; else if (ds === a && de < b) a = de;
           });
           var coaches = ((grid[g + '|' + sess] || [])[day] || []).slice();
-          blocks.push({ id: uid(), kind: 'practice', groups: [g], label: '', day: day, start: hm(a), end: hm(b), spaces: [], coaches: coaches, swimmers: null, maxPerLane: null, note: '' });
+          var main = { id: uid(), kind: 'practice', groups: [g], label: '', day: day, start: hm(a), end: hm(b), spaces: [], coaches: coaches, swimmers: null, maxPerLane: null, note: '' };
+          blocks.push(main);
+          WELL_SPLITS.forEach(function (w) {
+            var ws = toMin(w.start), we = toMin(w.end);
+            if (w.group !== g || w.days.indexOf(day) < 0 || ws <= a || ws >= b) return;
+            we = Math.min(we, b);
+            main.end = hm(ws);
+            blocks.push(Object.assign(clone(main), { id: uid(), start: hm(ws), end: hm(we), spaces: ['DW'], link: main.id }));
+            if (we < b) blocks.push(Object.assign(clone(main), { id: uid(), start: hm(we), end: hm(b), spaces: [], link: main.id }));
+          });
         });
       });
     });
     // Groups that practise together (same day and times, a coach in common, e.g. Surge + Senior with JP) are one block.
     var merged = [];
     blocks.forEach(function (b) {
-      var m = merged.filter(function (o) { return o.day === b.day && o.start === b.start && o.end === b.end && o.coaches.some(function (c) { return b.coaches.indexOf(c) >= 0; }); })[0];
+      var m = b.link ? null : merged.filter(function (o) { return !o.link && o.day === b.day && o.start === b.start && o.end === b.end && o.coaches.some(function (c) { return b.coaches.indexOf(c) >= 0; }); })[0];
       if (!m) { merged.push(b); return; }
       m.groups = GROUPS.filter(function (g) { return m.groups.indexOf(g) >= 0 || b.groups.indexOf(g) >= 0; });
       b.coaches.forEach(function (c) { if (m.coaches.indexOf(c) < 0) m.coaches.push(c); });
@@ -151,7 +164,7 @@
   // of real lanes (the dive well only when the lanes are full), shrinking the run when the pool is short.
   function packLanes(doc, live, day) {
     var pool = poolSpaceIdx(doc), lanesOnly = pool.filter(function (i) { return doc.spaces[i].kind === 'lane'; });
-    var todo = doc.blocks.filter(function (b) { return b.day === day && b.kind === 'practice' && !b.spaces.length; })
+    var todo = doc.blocks.filter(function (b) { return b.day === day && b.kind === 'practice' && !b.spaces.length && !b.link; })
       .sort(function (a, b) { return toMin(a.start) - toMin(b.start) || swimmers(doc, live, b) - swimmers(doc, live, a); });
     todo.forEach(function (b) {
       var busy = {};
@@ -169,6 +182,7 @@
       for (var n = want; n >= 1 && !got; n--) got = tryIn(lanesOnly, n) || tryIn(pool, n);
       b.spaces = (got || pool.slice(0, want)).map(function (k) { return doc.spaces[k].id; });
     });
+    doc.blocks.forEach(function (b) { if (b.day === day && b.link && !b.spaces.length) { var m = doc.blocks.filter(function (o) { return o.id === b.link; })[0]; b.spaces = m ? m.spaces.slice() : []; } });
   }
 
   // ---------- the numbers ----------
@@ -187,7 +201,10 @@
     return v.length ? Math.min.apply(null, v) : null;
   }
   function spaceOf(doc, id) { return doc.spaces.filter(function (s) { return s.id === id; })[0]; }
-  function poolLanes(doc, b) { return b.spaces.filter(function (id) { var s = spaceOf(doc, id); return s && s.kind !== 'dry'; }).length; }
+  // Lanes for swimmers-per-lane: real lanes only. The dive well is its own space (with an optional "holds" limit),
+  // but it still counts as one space of pool time in lane-hours.
+  function poolLanes(doc, b) { return b.spaces.filter(function (id) { var s = spaceOf(doc, id); return s && s.kind === 'lane'; }).length; }
+  function poolSpaces(doc, b) { return b.spaces.filter(function (id) { var s = spaceOf(doc, id); return s && s.kind !== 'dry'; }).length; }
   function colorOf(doc, b) { return b.kind === 'other' ? (b.color || OTHER_COLOR) : ((doc.groups[(b.groups || [])[0]] || {}).color || OTHER_COLOR); }
   function nameOf(b) { return b.label || (b.groups || []).join(' + ') || (b.kind === 'other' ? 'Other' : 'New block'); }
   function shortName(b) { return b.kind === 'other' ? (b.label || 'Other').slice(0, 4) : ((b.groups || []).map(function (g) { return SHORT[g] || g.slice(0, 2); }).join('+') || '?') + (b.kind === 'dryland' ? ' dry' : ''); }
@@ -210,6 +227,11 @@
       if (!covered(hoursOn(doc, b.day), a, e)) add('err', 'hours', nameOf(b) + ' (' + d + ') runs outside the team’s pool hours.', [b.id], b.day);
       var mpl = blockMaxPerLane(doc, b);
       if (b.kind !== 'dryland' && lanes && mpl && sw / lanes > mpl) add('err', 'crowded', nameOf(b) + ' (' + d + '): ' + sw + ' swimmers in ' + lanes + ' lane' + (lanes === 1 ? '' : 's') + ' is ' + (Math.round(sw / lanes * 10) / 10) + ' a lane (max ' + mpl + '). Needs ' + Math.ceil(sw / mpl) + ' lanes.', [b.id], b.day);
+      var wells = b.spaces.map(function (id) { return spaceOf(doc, id); }).filter(function (x) { return x && x.kind === 'well'; });
+      if (!lanes && wells.length && wells.every(function (x) { return x.cap; })) {
+        var room = wells.reduce(function (t, x) { return t + x.cap; }, 0);
+        if (sw > room) add('err', 'crowded', nameOf(b) + ' (' + d + '): ' + sw + ' swimmers in the ' + wells.map(function (x) { return x.label; }).join(' + ') + ', which holds ' + room + '.', [b.id], b.day);
+      }
       if (needsCoach(b) && !b.coaches.length) add('err', 'nocoach', nameOf(b) + ' (' + d + ') has no coach.', [b.id], b.day);
       var ratio = blockRatio(doc, b);
       if (b.coaches.length && ratio && sw / b.coaches.length > ratio) add('warn', 'ratio', nameOf(b) + ' (' + d + '): ' + sw + ' swimmers for ' + b.coaches.length + ' coach' + (b.coaches.length === 1 ? '' : 'es') + ' (1 coach per ' + ratio + '). Needs ' + Math.ceil(sw / ratio) + '.', [b.id], b.day);
@@ -241,7 +263,7 @@
     var groups = {};
     GROUPS.forEach(function (g) {
       var s = doc.groups[g] || {}, mine = B.filter(function (b) { return (b.groups || []).indexOf(g) >= 0; });
-      var pr = mine.filter(function (b) { return b.kind === 'practice'; }), dr = mine.filter(function (b) { return b.kind === 'dryland'; });
+      var pr = mine.filter(function (b) { return b.kind === 'practice'; }), whole = pr.filter(function (b) { return !b.link; }), dr = mine.filter(function (b) { return b.kind === 'dryland'; });
       var roster = rosterOf(doc, live, g);
       var peak = 0, cap = null;
       pr.forEach(function (b) {
@@ -253,10 +275,10 @@
       var days = {};
       pr.forEach(function (b) { days[b.day] = true; });
       groups[g] = {
-        roster: roster, live: (live.roster || {})[g] || 0, sessions: pr.length, days: Object.keys(days).length,
+        roster: roster, live: (live.roster || {})[g] || 0, sessions: whole.length, days: Object.keys(days).length,
         poolMin: pr.reduce(function (t, b) { return t + toMin(b.end) - toMin(b.start); }, 0),
         dryMin: dr.reduce(function (t, b) { return t + toMin(b.end) - toMin(b.start); }, 0),
-        laneMin: pr.reduce(function (t, b) { return t + poolLanes(doc, b) * (toMin(b.end) - toMin(b.start)); }, 0),
+        laneMin: pr.reduce(function (t, b) { return t + poolSpaces(doc, b) * (toMin(b.end) - toMin(b.start)); }, 0),
         peak: Math.round(peak * 10) / 10, laneCap: cap,
       };
       if (s.maxPerGroup && roster > s.maxPerGroup) add('warn', 'groupcap', g + ' has ' + roster + ' swimmers; the group limit is ' + s.maxPerGroup + '.', pr.map(function (b) { return b.id; }), null);
@@ -265,7 +287,7 @@
     var pool = [], nPool = doc.spaces.filter(function (s) { return s.kind !== 'dry'; }).length;
     for (var d = 0; d < 7; d++) {
       var avail = hoursOn(doc, d).reduce(function (t, r) { return t + r[1] - r[0]; }, 0) * nPool;
-      var used = B.filter(function (b) { return b.day === d; }).reduce(function (t, b) { return t + poolLanes(doc, b) * (toMin(b.end) - toMin(b.start)); }, 0);
+      var used = B.filter(function (b) { return b.day === d; }).reduce(function (t, b) { return t + poolSpaces(doc, b) * (toMin(b.end) - toMin(b.start)); }, 0);
       pool.push({ day: d, avail: avail, used: used });
     }
     // coaches
@@ -439,13 +461,29 @@
       var b = S.sel && blockById(S.sel);
       if (e.key === 'Escape') { if (S.full && !b) { S.full = false; render(); } else { S.sel = null; render(); } return; }
       if (!b) return;
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); commit(function (d) { d.blocks = d.blocks.filter(function (x) { return x.id !== b.id; }); }); S.sel = null; render(); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); commit(function (d) { removeAll(d, b); }); S.sel = null; render(); return; }
       var dm = { ArrowUp: -S.snap, ArrowDown: S.snap }[e.key];
-      if (dm) { e.preventDefault(); commit(function () { moveTime(b, dm); }); return; }
+      if (dm) { e.preventDefault(); commit(function (d) { moveAll(d, b, dm); }); return; }
       var dl = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-      if (dl) { e.preventDefault(); commit(function (d) { if (e.shiftKey) b.day = (b.day + dl + 7) % 7; else shiftSpaces(d, b, dl); }); }
+      if (dl) { e.preventDefault(); commit(function (d) { if (e.shiftKey) moveAll(d, b, 0, (b.day + dl + 7) % 7); else shiftSpaces(d, b, dl); }); }
     });
     window.addEventListener('beforeunload', function (e) { if (S.dirty && S.root && document.body.contains(S.root)) { e.preventDefault(); e.returnValue = ''; } });
+  }
+  // A practice split between the comp pool and the dive well is a main block plus parts that point at it (link).
+  function partsOf(doc, b) { var main = b.link ? doc.blocks.filter(function (o) { return o.id === b.link; })[0] || b : b; return [main].concat(doc.blocks.filter(function (o) { return o.link === main.id; })); }
+  function moveAll(doc, b, dm, day) { partsOf(doc, b).forEach(function (x) { moveTime(x, dm); if (day != null) x.day = day; }); }
+  function removeAll(doc, b) { var ids = partsOf(doc, b).map(function (x) { return x.id; }); if (b.link) ids = [b.id]; doc.blocks = doc.blocks.filter(function (x) { return ids.indexOf(x.id) < 0; }); }
+  function copyAll(doc, b, over) {
+    var ps = partsOf(doc, b), main = ps[0], nm = Object.assign(clone(main), { id: uid() }, over || {}), out = [nm];
+    ps.slice(1).forEach(function (x) { out.push(Object.assign(clone(x), { id: uid(), link: nm.id }, over || {})); });
+    out.forEach(function (x) { doc.blocks.push(x); });
+    return nm;
+  }
+  // Move the comp pool → dive well changeover to minute t (main block ends, the next part starts).
+  function setChangeover(doc, b, t) {
+    var ps = partsOf(doc, b), main = ps[0], next = ps.slice(1).sort(function (x, y) { return toMin(x.start) - toMin(y.start); })[0];
+    if (!next || t <= toMin(main.start) || t >= toMin(next.end)) return false;
+    main.end = hm(t); next.start = hm(t); return true;
   }
   function moveTime(b, dm) {
     var a = toMin(b.start) + dm, e = toMin(b.end) + dm;
@@ -737,7 +775,7 @@
       if (!b) return;
       e.preventDefault();
       var r = body.getBoundingClientRect(), c = colAt(G, e.clientX - r.left);
-      drag = { b: b, mode: e.target.getAttribute('data-h') || 'move', x0: e.clientX, y0: e.clientY, orig: clone(b), col0: c, m0: G.M(e.clientY - r.top), moved: false, snap: JSON.stringify(d) };
+      drag = { b: b, mode: e.target.getAttribute('data-h') || 'move', x0: e.clientX, y0: e.clientY, orig: clone(b), parts: partsOf(d, b).filter(function (x) { return x !== b; }).map(function (x) { return { x: x, o: clone(x) }; }), col0: c, m0: G.M(e.clientY - r.top), moved: false, snap: JSON.stringify(d) };
       body.setPointerCapture(e.pointerId);
     });
     body.addEventListener('pointermove', function (e) {
@@ -753,10 +791,15 @@
         b.spaces = o.spaces.slice();
         var allowM = allowedIdx(d, b), near = function (si) { var k = allowM.indexOf(si); if (k >= 0) return k; var best = 0; allowM.forEach(function (v, j) { if (Math.abs(v - si) < Math.abs(allowM[best] - si)) best = j; }); return best; };
         shiftSpaces(d, b, near(c.si) - near(drag.col0.si));
+        drag.parts.forEach(function (p) { p.x.start = hm(toMin(p.o.start) + na - a0); p.x.end = hm(toMin(p.o.end) + na - a0); p.x.day = c.day; });
       } else if (drag.mode === 'top') {
         b.start = hm(Math.min(e0 - S.snap, snapM(m)));
+        // the top of a dive-well part is the changeover: the comp-pool part ends where it starts
+        drag.parts.forEach(function (p) { if (p.o.end === o.start) p.x.end = hm(Math.max(toMin(p.o.start) + S.snap, toMin(b.start))); });
+        if (drag.parts.some(function (p) { return p.o.end === o.start; })) b.start = drag.parts.filter(function (p) { return p.o.end === o.start; })[0].x.end;
       } else if (drag.mode === 'bottom') {
         b.end = hm(Math.max(a0 + S.snap, snapM(m)));
+        drag.parts.forEach(function (p) { if (p.o.start === o.end) { p.x.start = hm(Math.min(toMin(p.o.end) - S.snap, toMin(b.end))); b.end = p.x.start; } });
       } else if (drag.mode === 'right') {
         var allow = allowedIdx(d, o), pos = o.spaces.map(function (id) { return allow.indexOf(idxOf(d, id)); }).filter(function (p) { return p >= 0; });
         var lo = Math.min.apply(null, pos), to = c.day === o.day ? allow.indexOf(c.si) : -1;
@@ -815,10 +858,10 @@
       h('label', null, b.kind === 'other' ? 'What is it' : 'Label (optional)'),
       h('input', { type: 'text', value: b.label || '', placeholder: b.kind === 'other' ? 'Lessons, Masters, rental…' : (b.groups || []).join(' + '), onchange: function (e) { set(function (x) { x.label = e.target.value.trim(); }); } }),
       h('div', { class: 'pp-row' },
-        h('div', null, h('label', null, 'Day'), sel(DAYL.map(function (n, i) { return [i, n]; }), b.day, function (v) { set(function (x) { x.day = +v; }); })),
+        h('div', null, h('label', null, 'Day'), sel(DAYL.map(function (n, i) { return [i, n]; }), b.day, function (v) { commit(function (doc) { moveAll(doc, b, 0, +v); }); })),
         h('div', null, h('label', null, 'Length (min)'), h('input', { type: 'number', min: 5, step: 5, value: len, onchange: function (e) { var n = Math.max(5, +e.target.value || len); set(function (x) { x.end = hm(toMin(x.start) + n); }); } }))),
       h('div', { class: 'pp-row' },
-        h('div', null, h('label', null, 'Start'), h('input', { type: 'time', step: 300, value: b.start, onchange: function (e) { if (!HM.test(e.target.value)) return; set(function (x) { var l = toMin(x.end) - toMin(x.start); x.start = e.target.value; x.end = hm(toMin(x.start) + l); }); } })),
+        h('div', null, h('label', null, 'Start'), h('input', { type: 'time', step: 300, value: b.start, onchange: function (e) { if (!HM.test(e.target.value)) return; commit(function (doc) { moveAll(doc, b, toMin(e.target.value) - toMin(b.start)); }); } })),
         h('div', null, h('label', null, 'End'), h('input', { type: 'time', step: 300, value: b.end, onchange: function (e) { if (!HM.test(e.target.value) || toMin(e.target.value) <= toMin(b.start)) return; set(function (x) { x.end = e.target.value; }); } }))),
       h('label', null, 'Lanes and spaces'),
       h('div', { class: 'pp-checks' }, d.spaces.map(function (sp) {
@@ -827,6 +870,7 @@
       h('div', { class: 'pp-row' },
         h('div', null, h('label', null, 'Swimmers'), h('input', { type: 'number', min: 0, placeholder: b.kind === 'other' ? '0' : 'roster: ' + swimmers(d, S.live, Object.assign({}, b, { swimmers: null })), value: b.swimmers == null ? '' : b.swimmers, onchange: function (e) { set(function (x) { x.swimmers = e.target.value === '' ? null : Math.max(0, +e.target.value); }); } })),
         h('div', null, h('label', null, 'Max per lane'), h('input', { type: 'number', min: 1, placeholder: mpl && !b.maxPerLane ? 'group: ' + mpl : '', value: b.maxPerLane || '', onchange: function (e) { set(function (x) { x.maxPerLane = e.target.value === '' ? null : Math.max(1, +e.target.value); }); } }))),
+      b.kind === 'practice' ? splitPanel(b) : null,
       b.kind !== 'other' ? h('p', { class: 'pp-note' }, 'Leave Swimmers blank to use the roster (or the group’s what-if number). Fill it in when only part of a group is in this block.') : null,
       h('label', null, 'Coaches'),
       b.kind === 'other' ? h('label', { style: { fontWeight: 400 } }, h('input', { type: 'checkbox', checked: !!b.needsCoach, onchange: function (e) { set(function (x) { x.needsCoach = e.target.checked; }); } }), ' Needs a coach or instructor from our staff') : null,
@@ -840,11 +884,41 @@
         button('Copy', function () {
           var ds = Array.prototype.map.call(copyDays.querySelectorAll('input:checked'), function (i) { return +i.value; });
           if (!ds.length) { alert('Tick the days to copy it to.'); return; }
-          commit(function (doc) { ds.forEach(function (day) { doc.blocks.push(Object.assign(clone(b), { id: uid(), day: day })); }); });
+          commit(function (doc) { ds.forEach(function (day) { copyAll(doc, b, { day: day }); }); });
           setMsg('Copied to ' + ds.map(function (i) { return DAYS[i]; }).join(', ') + '.'); render();
         }, 'ghost'),
-        button('Duplicate', function () { var n = Object.assign(clone(b), { id: uid() }); commit(function (doc) { doc.blocks.push(n); shiftSpaces(doc, n, 1); }); S.sel = n.id; render(); }, 'ghost'),
-        button('Delete', function () { commit(function (doc) { doc.blocks = doc.blocks.filter(function (x) { return x.id !== b.id; }); }); S.sel = null; render(); }, 'ghost')));
+        button('Duplicate', function () { var n; commit(function (doc) { n = copyAll(doc, b); partsOf(doc, n).forEach(function (x) { if (!x.link) shiftSpaces(doc, x, 1); }); }); S.sel = n.id; render(); }, 'ghost'),
+        button(b.link ? 'Delete this part' : 'Delete', function () { commit(function (doc) { removeAll(doc, b); }); S.sel = null; render(); }, 'ghost')));
+  }
+
+  // Comp pool / dive well: one practice in two places, e.g. Tidepool 4:30–5:15 comp pool, 5:15–5:30 dive well.
+  function splitPanel(b) {
+    var d = S.cur.doc, ps = partsOf(d, b), main = ps[0], rest = ps.slice(1).sort(function (x, y) { return toMin(x.start) - toMin(y.start); });
+    var where = function (x) { return x.spaces.map(function (id) { var sp = spaceOf(d, id); return sp ? (sp.kind === 'lane' ? id.replace('L', 'Lane ') : sp.label) : id; }).join(', ') || 'no space'; };
+    if (rest.length) {
+      var t = h('input', { type: 'time', step: 300, value: rest[0].start });
+      return h('div', { class: 'pp-stat' },
+        h('strong', null, 'Split practice'),
+        h('div', null, span(main.start, main.end) + ' · ' + where(main), main === b ? ' (this part)' : ''),
+        rest.map(function (x) { return h('div', null, span(x.start, x.end) + ' · ' + where(x), x === b ? ' (this part)' : ''); }),
+        h('label', null, 'Moves at'),
+        h('div', { class: 'pp-row' }, t, button('Set', function () { var ok = true; commit(function (doc) { ok = setChangeover(doc, b, toMin(t.value)); }); if (!ok) { setMsg('The changeover has to fall inside the practice.', 'err'); render(); } }, 'ghost')),
+        h('div', { style: { marginTop: '6px' } }, button('Join back into one block', function () { commit(function (doc) { var p = partsOf(doc, b); p[0].end = p.reduce(function (m, x) { return toMin(x.end) > toMin(m) ? x.end : m; }, p[0].end); var ids = p.slice(1).map(function (x) { return x.id; }); doc.blocks = doc.blocks.filter(function (x) { return ids.indexOf(x.id) < 0; }); }); S.sel = main.id; render(); }, 'ghost')),
+        h('p', { class: 'pp-note' }, 'The parts move together when you drag or change the day. Dragging the edge between them moves the changeover.'));
+    }
+    var len = toMin(b.end) - toMin(b.start), def = hm(toMin(b.end) - Math.min(15, Math.floor(len / 2 / 5) * 5));
+    var at = h('input', { type: 'time', step: 300, value: def });
+    var wells = d.spaces.filter(function (sp) { return sp.kind !== 'dry'; });
+    var to = sel(wells.map(function (sp) { return [sp.id, sp.label]; }), (wells.filter(function (sp) { return sp.kind === 'well'; })[0] || wells[0] || {}).id, function () {});
+    return h('div', { class: 'pp-stat' },
+      h('strong', null, 'Comp pool / dive well'),
+      h('p', { class: 'pp-note', style: { margin: '2px 0' } }, 'Split this practice so part of it is somewhere else, like the dive well for the last 15 minutes.'),
+      h('div', { class: 'pp-row' }, h('div', null, h('label', null, 'Move at'), at), h('div', null, h('label', null, 'To'), to)),
+      h('div', { style: { marginTop: '6px' } }, button('Split', function () {
+        var t = toMin(at.value);
+        if (!(t > toMin(b.start) && t < toMin(b.end))) { setMsg('Pick a time inside the practice (' + span(b.start, b.end) + ').', 'err'); render(); return; }
+        commit(function (doc) { doc.blocks.push(Object.assign(clone(b), { id: uid(), start: hm(t), end: b.end, spaces: [to.value], link: b.id })); b.end = hm(t); });
+      }, 'ghost')));
   }
 
   // ---------- groups & capacity ----------
@@ -928,9 +1002,9 @@
       var used = d.blocks.filter(function (b) { return b.spaces.indexOf(sp.id) >= 0; }).length;
       return h('tr', null,
         h('td', null, h('input', { type: 'text', value: sp.label, onchange: function (e) { commit(function (doc) { doc.spaces[i].label = e.target.value || sp.label; }); } })),
-        h('td', null, sel([['lane', 'Lane'], ['well', 'Dive well (counts as a lane)'], ['dry', 'Dryland / deck']], sp.kind, function (v) { commit(function (doc) { doc.spaces[i].kind = v; }); })),
+        h('td', null, sel([['lane', 'Lane'], ['well', 'Dive well'], ['dry', 'Dryland / deck']], sp.kind, function (v) { commit(function (doc) { doc.spaces[i].kind = v; }); })),
         h('td', null, h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: !!sp.shared, onchange: function (e) { commit(function (doc) { doc.spaces[i].shared = e.target.checked; }); } }), ' groups can share it')),
-        h('td', null, sp.shared ? h('input', { type: 'number', min: 1, value: sp.cap || '', placeholder: 'no limit', onchange: function (e) { commit(function (doc) { doc.spaces[i].cap = e.target.value ? Math.max(1, +e.target.value) : null; }); } }) : ''),
+        h('td', null, sp.shared || sp.kind === 'well' ? h('input', { type: 'number', min: 1, value: sp.cap || '', placeholder: 'no limit', onchange: function (e) { commit(function (doc) { doc.spaces[i].cap = e.target.value ? Math.max(1, +e.target.value) : null; }); } }) : ''),
         h('td', { class: 'n' }, used),
         h('td', null, button('Remove', function () { if (used && !confirm(used + ' block(s) use ' + sp.label + '. Remove it from them too?')) return; commit(function (doc) { doc.spaces.splice(i, 1); doc.blocks.forEach(function (b) { b.spaces = b.spaces.filter(function (s) { return s !== sp.id; }); }); }); }, 'ghost')));
     });
@@ -1015,5 +1089,5 @@
         : h('p', { class: 'cp-empty' }, 'Same blocks at the same times in both.'));
   }
 
-  window.NSEAPlanner = { mount: mount, _test: { parseRange: parseRange, baseDoc: baseDoc, blankDoc: blankDoc, analyse: analyse, packLanes: packLanes, suggestCoaches: suggestCoaches, swimmers: swimmers, toMin: toMin, hm: hm } };
+  window.NSEAPlanner = { mount: mount, _test: { parseRange: parseRange, baseDoc: baseDoc, blankDoc: blankDoc, analyse: analyse, packLanes: packLanes, suggestCoaches: suggestCoaches, partsOf: partsOf, setChangeover: setChangeover, swimmers: swimmers, toMin: toMin, hm: hm } };
 })();
