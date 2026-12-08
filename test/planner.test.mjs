@@ -32,8 +32,25 @@ test('parseRange reads the schedule the same way as the Practice Schedule', () =
 test('base scenario: blocks from the base schedule, dryland split off, coaches from the grid, lanes packed', () => {
   const doc = P.baseDoc(live, 'school-2026-27');
   const tp = doc.blocks.filter((b) => b.groups[0] === 'Tidepool' && b.day === 1);
-  const pool = tp.find((b) => b.kind === 'practice'), dry = tp.find((b) => b.kind === 'dryland');
-  assert.equal(pool.start, '16:30'); assert.equal(pool.end, '17:30'); // 4:30-6:00 minus the 5:30-6:00 dryland
+  const pool = tp.find((b) => b.kind === 'practice' && !b.link), dry = tp.find((b) => b.kind === 'dryland');
+  // 4:30-6:00 minus the 5:30-6:00 dryland, then 4:30-5:15 comp pool and 5:15-5:30 dive well (Mon-Thu)
+  assert.equal(pool.start, '16:30'); assert.equal(pool.end, '17:15');
+  const well = tp.find((b) => b.link === pool.id);
+  assert.equal(well.start, '17:15'); assert.equal(well.end, '17:30'); assert.deepEqual(plain(well.spaces), ['DW']); assert.deepEqual(plain(well.coaches), [1, 7]);
+  // Friday Tidepool stays whole in the comp pool
+  const fri = doc.blocks.filter((b) => b.groups[0] === 'Tidepool' && b.day === 4);
+  assert.equal(fri.length, 1); assert.equal(fri[0].end, '17:30');
+  // a split practice counts once; 16 in the dive well is not "per lane" crowding unless the well has a limit
+  const an = P.analyse(doc, live);
+  assert.equal(an.groups.Tidepool.sessions, 5);
+  assert.ok(!(an.by[well.id] || []).some((x) => x.code === 'crowded'));
+  doc.spaces.find((x) => x.id === 'DW').cap = 12;
+  assert.ok(P.analyse(doc, live).by[well.id].some((x) => x.code === 'crowded'));
+  // moving the changeover
+  assert.equal(P.setChangeover(doc, well, P.toMin('17:20')), true);
+  assert.equal(pool.end, '17:20'); assert.equal(well.start, '17:20');
+  assert.equal(P.setChangeover(doc, pool, P.toMin('17:30')), false);
+  assert.equal(P.partsOf(doc, well).length, 2);
   assert.equal(dry.start, '17:30'); assert.deepEqual(plain(dry.spaces), ['DRY']); assert.deepEqual(plain(dry.coaches), [2]);
   assert.deepEqual(plain(pool.coaches), [1, 7]);
   assert.ok(doc.blocks.every((b) => b.spaces.length));
@@ -45,6 +62,7 @@ test('base scenario: blocks from the base schedule, dryland split off, coaches f
   assert.equal(rt.spaces.length, 3);
   // availability starts as each coach's assignments
   assert.deepEqual(plain(doc.coachAvail[2][1]), [['16:30', '17:15'], ['17:30', '18:00']]);
+  assert.deepEqual(plain(doc.coachAvail[1][0][0]), ['16:30', '17:30']); // comp pool + dive well run together
 });
 
 test('analyse: clashes, crowding, coaches, hours, ratio', () => {
