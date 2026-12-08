@@ -4,11 +4,11 @@
 import { json, fail, clean } from './util.mjs';
 
 export const configured = (env) => !!(env.EVENTS_GITHUB_TOKEN && env.EVENTS_REPO);
-const branch = (env) => env.EVENTS_BRANCH || 'main';
+export const branch = (env) => env.EVENTS_BRANCH || 'main';
 const DATA_FILE = /^data\/[\w.-]+\.(csv|json)$/;
 const HEX = /^[0-9a-f]{40}$/;
 
-function upstream(env, path, opt = {}, fetchImpl = fetch) {
+export function upstream(env, path, opt = {}, fetchImpl = fetch) {
   return fetchImpl(`https://api.github.com/repos/${env.EVENTS_REPO}${path}`, {
     ...opt,
     headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${env.EVENTS_GITHUB_TOKEN}`, 'x-github-api-version': '2022-11-28', 'user-agent': 'nsea-site-admin', ...(opt.headers || {}) },

@@ -1,0 +1,204 @@
+// Season Planner: the board's model (public/admin/season.js, run without a browser), the CSV merge and the plan API.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import vm from 'node:vm';
+let DatabaseSync;
+try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node: skip */ }
+const W = await import('../worker/season.mjs');
+
+const ctx = { window: {}, console };
+vm.runInNewContext(readFileSync(new URL('../public/admin/season.js', import.meta.url), 'utf8'), ctx);
+const P = ctx.window.NSEASeason._test;
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+const HEAD = 'id,title,start,end,precision,month_hint,type,groups,eligibility,venue,status,tags,description,link,signup_deadline,info_only';
+const CSV = `${HEAD}
+bac-kickoff-classic,NSEA v BAC Kick Off Classic,2026-09-18,2026-09-19,day,,meet,All,,EJP,Confirmed,,"Warm up 5:00, meet 6:00",https://x,2026-09-10,
+team-lcm-may,Team LCM Meet,,,month,2027-05,meet,All,,TBD,Tentative,,,,,
+star-triad-tropic,STAR Triad Tropic,2026-12-11,2026-12-13,day,,meet,Breakers;Surge;Senior,,GAC,Tentative,,,,2026-11-24,
+olympic-trials-2028,U.S. Olympic Team Trials - Swimming,2028-06-09,2028-06-17,day,,meet,Surge;Senior,Qualified swimmers,LOS,Tentative,lcm,,,,yes
+`;
+
+test('seasons run mid-August to mid-August', () => {
+  assert.equal(P.seasonOf('2026-08-24'), '2026-27'); // Senior Surge starts the season
+  assert.equal(P.seasonOf('2027-08-02'), '2026-27'); // Summer Juniors end it
+  assert.equal(P.seasonOf('2026-08-14'), '2025-26');
+  assert.equal(P.seasonOf('2028-06-09'), '2027-28');
+  assert.deepEqual(plain(P.seasonRange('2027-28')), ['2027-08-15', '2028-08-14']);
+  assert.deepEqual(plain(P.nearSeasons('2026-12-08')), ['2025-26', '2026-27', '2027-28', '2028-29', '2029-30']);
+});
+
+test('CSV round trip keeps quoting and unknown columns', () => {
+  const { head, rows } = W.parseCSV(CSV);
+  assert.equal(rows[0].description, 'Warm up 5:00, meet 6:00');
+  assert.equal(W.toCSV(head, rows), CSV);
+});
+
+test('a plan from the calendar takes only that season, and month-only items stay month-only', () => {
+  const { rows } = W.parseCSV(CSV);
+  const doc = P.docFromCalendar(rows, '2026-27');
+  assert.deepEqual(doc.items.map((i) => i.eventId), ['bac-kickoff-classic', 'star-triad-tropic', 'team-lcm-may']);
+  const lcm = doc.items.find((i) => i.eventId === 'team-lcm-may');
+  assert.equal(lcm.precision, 'month'); assert.equal(lcm.month, '2027-05');
+  assert.deepEqual(plain(P.span(lcm)), ['2027-05-01', '2027-05-31']);
+  assert.equal(P.whenText(lcm), 'May 2027 (date TBD)');
+  assert.deepEqual(plain(P.lanesOf(doc.items[0])), ['Whole team']);
+  assert.deepEqual(plain(P.lanesOf(doc.items[1])), ['Breakers', 'Surge', 'Senior']);
+  const ot = P.docFromCalendar(rows, '2027-28').items;
+  assert.equal(ot.length, 1); assert.deepEqual(plain(P.lanesOf(ot[0])), ['Info only']);
+  // nothing differs from the calendar straight after loading it
+  const d = P.calendarDiff(doc, rows, '2026-27');
+  assert.ok(d.items.every((x) => x.kind === 'same'), JSON.stringify(d.items.filter((x) => x.kind !== 'same')));
+  assert.equal(d.missing.length, 0);
+});
+
+test('browser and worker write the same calendar row', () => {
+  const { rows } = W.parseCSV(CSV);
+  for (const r of rows) {
+    const it = P.rowToItem(r);
+    assert.deepEqual(plain(P.itemToRow(it)), W.itemToRow(it));
+    assert.deepEqual(W.changesFor(it, r), []);
+  }
+  const it = P.blankItem({ title: 'Polar  Plunge ', start: '2027-01-09', end: '2027-01-09', groups: ['Splash', 'Tidepool'], status: 'confirmed', venue: 'EJP' });
+  assert.deepEqual(plain(P.itemToRow(it)), W.itemToRow(it));
+});
+
+test('moving items: by day keeps the length; month-only moves by month', () => {
+  const it = P.blankItem({ start: '2026-12-11', end: '2026-12-13' });
+  P.moveItem(it, 7);
+  assert.equal(it.start, '2026-12-18'); assert.equal(it.end, '2026-12-20'); assert.equal(it.month, '2026-12');
+  P.moveItem(it, 14);
+  assert.equal(it.start, '2027-01-01'); assert.equal(it.end, '2027-01-03');
+  const m = P.blankItem({ precision: 'month', month: '2027-05', start: '', end: '' });
+  P.moveItem(m, 31);
+  assert.equal(m.month, '2027-06');
+});
+
+test('calendar diff: private, new, changed; publishing writes only planner columns', () => {
+  const { head, rows } = W.parseCSV(CSV);
+  const doc = P.docFromCalendar(rows, '2026-27');
+  const star = doc.items.find((i) => i.eventId === 'star-triad-tropic');
+  P.moveItem(star, 7); star.status = 'confirmed';
+  const idea = P.blankItem({ title: 'Polar Plunge', start: '2027-01-09', end: '2027-01-09', status: 'idea' });
+  const fresh = P.blankItem({ title: 'NSEA v BAC Kick Off Classic', start: '2027-09-17', end: '2027-09-18', status: 'tentative', venue: 'EJP' });
+  doc.items.push(plain(idea), plain(fresh));
+  const d = P.calendarDiff(doc, rows, '2026-27');
+  const k = Object.fromEntries(d.items.map((x) => [x.item.title, x.kind]));
+  assert.equal(k['STAR Triad Tropic'], 'update'); assert.equal(k['Polar Plunge'], 'private');
+  assert.deepEqual(plain(d.items.find((x) => x.item.title === 'STAR Triad Tropic').changes.map((c) => c.field)), ['start', 'end', 'status']);
+
+  const out = W.applyItems(head, rows, plain(doc.items), { venues: ['EJP', 'GAC', 'TBD'], types: ['meet'] });
+  const by = Object.fromEntries(out.rows.map((r) => [r.id, r]));
+  assert.equal(by['star-triad-tropic'].start, '2026-12-18'); assert.equal(by['star-triad-tropic'].status, 'Confirmed');
+  assert.equal(by['star-triad-tropic'].signup_deadline, '2026-11-24', 'other columns are kept');
+  assert.equal(by['bac-kickoff-classic'].description, 'Warm up 5:00, meet 6:00');
+  // the new item's id doesn't clash with the existing event of the same name
+  const added = out.done.find((x) => x.action === 'added');
+  assert.equal(added.eventId, 'nsea-v-bac-kick-off-classic');
+  assert.equal(out.done.find((x) => x.itemId === idea.id).action, 'skipped');
+  assert.equal(out.rows.length, rows.length + 1);
+  // a second event with the same name gets the year
+  assert.equal(W.slugId('NSEA v BAC Kick Off Classic', '2027-09-17', new Set(['nsea-v-bac-kick-off-classic'])), 'nsea-v-bac-kick-off-classic-2027');
+  // bad items are skipped, not written
+  const bad = W.applyItems(head, rows, [{ id: 'x', title: 'X', status: 'tentative', precision: 'day', start: '2027-01-02', end: '2027-01-01', groups: ['Splash'], type: 'meet' }], {});
+  assert.equal(bad.done[0].action, 'skipped'); assert.equal(bad.rows.length, rows.length);
+});
+
+test('packLane stacks overlapping bars', () => {
+  const a = P.blankItem({ start: '2026-12-11', end: '2026-12-13' }), b = P.blankItem({ start: '2026-12-12', end: '2026-12-12' }), c = P.blankItem({ start: '2027-01-20', end: '2027-01-20' });
+  const pk = P.packLane([a, b, c], 0);
+  assert.equal(pk.rows, 2); assert.equal(pk.at[a.id], 0); assert.equal(pk.at[b.id], 1); assert.equal(pk.at[c.id], 0);
+});
+
+function d1() {
+  const db = new DatabaseSync(':memory:');
+  for (const f of readdirSync(new URL('../migrations/', import.meta.url)).sort()) db.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
+  const prep = (sql) => ({ bind: (...b) => ({
+    first: async () => db.prepare(sql).get(...b) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...b) }),
+    run: async () => { const r = db.prepare(sql).run(...b); return { meta: { last_row_id: Number(r.lastInsertRowid), changes: r.changes } }; } }) });
+  return { db, DB: { prepare: (sql) => { const p = prep(sql); return { ...p.bind(), bind: p.bind }; } } };
+}
+// A fake GitHub holding one commit of the calendar repo.
+function fakeGitHub(files) {
+  const st = { head: 'a'.repeat(40), files: { ...files }, commits: [], patches: 0 };
+  const res = (status, body, raw) => new Response(raw ?? JSON.stringify(body), { status });
+  const f = async (url, opt = {}) => {
+    const u = new URL(url), p = u.pathname.replace(/^\/repos\/[^/]+\/[^/]+/, ''), method = opt.method || 'GET';
+    if (method === 'GET' && p === '/git/ref/heads/main') return res(200, { object: { sha: st.head } });
+    if (method === 'GET' && p.startsWith('/contents/')) { const path = p.slice(10); return path in st.files ? res(200, null, st.files[path]) : res(404, {}); }
+    if (method === 'GET' && p.startsWith('/git/commits/')) return res(200, { tree: { sha: 'b'.repeat(40) } });
+    if (method === 'POST' && p === '/git/trees') { const b = JSON.parse(opt.body); st.pending = b.tree; return res(201, { sha: 'c'.repeat(40) }); }
+    if (method === 'POST' && p === '/git/commits') { const b = JSON.parse(opt.body); st.commits.push(b); return res(201, { sha: 'd'.repeat(40) }); }
+    if (method === 'PATCH' && p === '/git/refs/heads/main') { st.patches++; for (const t of st.pending) st.files[t.path] = t.content; st.head = 'd'.repeat(40); return res(200, {}); }
+    return res(404, {});
+  };
+  return { st, f };
+}
+
+test('plan API: private until shared, save conflict, publish writes the calendar', { skip: !DatabaseSync }, async () => {
+  const env = { ...d1(), EVENTS_GITHUB_TOKEN: 't', EVENTS_REPO: 'jpmerchant/nsea-events' };
+  const gh = fakeGitHub({ 'data/events.csv': CSV, 'data/venues.csv': 'key,name,city,state\nEJP,Earl Jackson Pool,Wilmington,NC\nGAC,Greensboro Aquatic Center,Greensboro,NC\nTBD,TBD,,\nLOS,Lucas Oil Stadium,Indianapolis,IN\n', 'data/types.csv': 'key,label,color\nmeet,Meet,teal\nteam-event,Team event,teal-dark\ndeadline,Deadline,coral\n' });
+  const jp = { email: 'jp@nseaswim.com', roles: ['owner'] }, coach = { email: 'devin@nseaswim.com', roles: ['events'] };
+  const call = async (me, method, path, body = {}) => { const r = await W.handleSeasonAdmin(env, me, method, path, body, async () => {}, gh.f); return { status: r.status, json: await r.json() }; };
+
+  const o = await call(jp, 'GET', '/season');
+  assert.equal(o.json.calendar.ok, true);
+  assert.equal(o.json.calendar.events.length, 4);
+  assert.deepEqual(o.json.calendar.venues.map((v) => v.key), ['EJP', 'GAC', 'TBD', 'LOS']);
+  assert.equal((await call(jp, 'POST', '/season', { name: 'X', season: 'bad', doc: { items: [] } })).status, 400);
+
+  const doc = P.docFromCalendar(o.json.calendar.events, '2026-27');
+  const plan = (await call(jp, 'POST', '/season', { name: 'First draft', season: '2026-27', doc: plain(doc) })).json.plan;
+  assert.equal(plan.shared, false);
+  // private: staff don't see it or open it
+  assert.equal((await call(coach, 'GET', '/season')).json.plans.length, 0);
+  assert.equal((await call(coach, 'GET', '/season/' + plan.id)).status, 404);
+  assert.equal((await call(coach, 'POST', '/season/' + plan.id + '/share', { shared: true })).status, 404);
+  await call(jp, 'POST', '/season/' + plan.id + '/share', { shared: true });
+  assert.equal((await call(coach, 'GET', '/season')).json.plans.length, 1);
+  assert.equal((await call(coach, 'POST', '/season/' + plan.id + '/delete')).status, 403);
+
+  // a save from an older copy is refused
+  const got = (await call(coach, 'GET', '/season/' + plan.id)).json;
+  const s1 = await call(jp, 'POST', '/season/' + plan.id + '/save', { name: 'First draft', doc: got.doc, base: got.updated_at });
+  assert.equal(s1.status, 200);
+  env.db.exec(`UPDATE season_plans SET updated_at = '2099-01-01 00:00:00'`);
+  assert.equal((await call(coach, 'POST', '/season/' + plan.id + '/save', { name: 'x', doc: got.doc, base: got.updated_at })).status, 409);
+
+  // publish: move STAR a week, add a new confirmed meet and an idea
+  const d2 = plain(got.doc);
+  const star = d2.items.find((i) => i.eventId === 'star-triad-tropic'); P.moveItem(star, 7);
+  const polar = P.blankItem({ title: 'Polar Plunge Intrasquad', start: '2027-01-09', end: '2027-01-09', groups: ['Splash', 'Tidepool', 'Riptide'], status: 'confirmed', venue: 'EJP' });
+  const idea = P.blankItem({ title: 'Maybe a relay meet', start: '2027-02-13', end: '2027-02-13', status: 'idea' });
+  d2.items.push(plain(polar), plain(idea));
+  await call(jp, 'POST', '/season/' + plan.id + '/save', { name: 'First draft', doc: d2, force: true });
+  assert.equal((await call(jp, 'POST', '/season/' + plan.id + '/publish', { items: [] })).status, 400);
+  const pub = await call(jp, 'POST', '/season/' + plan.id + '/publish', { items: [star.id, polar.id, idea.id] });
+  assert.equal(pub.status, 200, JSON.stringify(pub.json));
+  assert.deepEqual(pub.json.done.map((x) => x.action), ['updated', 'added', 'skipped']);
+  assert.equal(pub.json.doc.items.find((i) => i.id === polar.id).eventId, 'polar-plunge-intrasquad');
+  assert.ok(pub.json.plan.published_at);
+  const after = W.parseCSV(gh.st.files['data/events.csv']).rows;
+  assert.equal(after.length, 5);
+  assert.equal(after.find((r) => r.id === 'star-triad-tropic').start, '2026-12-18');
+  assert.equal(after.find((r) => r.id === 'polar-plunge-intrasquad').groups, 'Splash;Tidepool;Riptide');
+  assert.equal(after.find((r) => r.id === 'bac-kickoff-classic').description, 'Warm up 5:00, meet 6:00');
+  assert.match(gh.st.commits[0].message, /^Season Planner: 2 events/);
+  assert.match(gh.st.commits[0].message, /jp@nseaswim\.com/);
+  // publishing again changes nothing
+  const again = await call(jp, 'POST', '/season/' + plan.id + '/publish', { items: [star.id, polar.id] });
+  assert.equal(again.json.commit, null);
+  assert.equal(gh.st.patches, 1);
+});
+
+test('no calendar connection: plans still work, publish says why', { skip: !DatabaseSync }, async () => {
+  const env = d1();
+  const jp = { email: 'jp@nseaswim.com', roles: ['owner'] };
+  const call = async (method, path, body = {}) => { const r = await W.handleSeasonAdmin(env, jp, method, path, body, async () => {}); return { status: r.status, json: await r.json() }; };
+  const o = await call('GET', '/season');
+  assert.equal(o.json.calendar.ok, false);
+  const plan = (await call('POST', '/season', { name: 'Blank', season: '2027-28', doc: { v: 1, season: '2027-28', items: [] } })).json.plan;
+  assert.equal((await call('POST', '/season/' + plan.id + '/publish', { items: ['a'] })).status, 503);
+});

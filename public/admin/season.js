@@ -1,0 +1,589 @@
+/* NSEA Season Planner (Admin Console › Season Planner), Dec 8 2026.
+ *
+ * Plan a season's meets and team events on a board, try other versions as separate plans, then publish to the events
+ * calendar. A plan is one JSON document for one season (mid-August to mid-August):
+ *   { v: 1, season: '2026-27', items: [{ id, eventId, title, type, groups: [], start, end, precision: day|month, month,
+ *     venue, status: idea|draft|tentative|confirmed, infoOnly, note }] }
+ * Idea and draft items stay in the console. Tentative and confirmed items go on the public calendar only when someone
+ * presses Publish, and only the columns the planner owns change there (worker/season.mjs PLAN_FIELDS). A plan is private
+ * to whoever made it until they share it with staff.
+ * Board: one lane per practice group, plus "Whole team" (items for every group), "Schedule & deadlines" (schedule and
+ * deadline types) and "Info only". Drag a bar left or right
+ * to move it (by day; month-only items move by month), click to edit, double-click an empty spot to add an item there.
+ */
+(function () {
+  'use strict';
+  var GROUPS = ['Splash', 'Tidepool', 'Riptide', 'Breakers', 'Surge', 'Senior'];
+  var LANES = GROUPS.concat(['Whole team', 'Schedule & deadlines', 'Info only']);
+  var SCHEDULE_TYPES = ['schedule', 'deadline'];
+  var STATUS = [['idea', 'Idea'], ['draft', 'Draft'], ['tentative', 'Tentative'], ['confirmed', 'Confirmed']];
+  var STATUS_NOTE = { idea: 'Private: only on this board.', draft: 'Private: only on this board.', tentative: 'Goes on the calendar with "Dates are tentative and subject to change."', confirmed: 'Goes on the calendar as confirmed.' };
+  var PLAN_FIELDS = ['title', 'start', 'end', 'precision', 'month_hint', 'type', 'groups', 'venue', 'status', 'info_only'];
+  var FIELD_LABEL = { title: 'name', start: 'start', end: 'end', precision: 'date type', month_hint: 'month', type: 'type', groups: 'groups', venue: 'venue', status: 'status', info_only: 'info only' };
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var LANE_W = 120, ROW_H = 26, HEAD_H = 34;
+
+  // ---------- dates (UTC day numbers, so no time zone or DST surprises) ----------
+  var DATE = /^\d{4}-\d\d-\d\d$/, MONTH = /^\d{4}-\d\d$/;
+  function d2n(s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5; }
+  function n2d(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
+  function addDays(s, n) { return n2d(d2n(s) + n); }
+  function monthEnd(m) { var y = +m.slice(0, 4), mo = +m.slice(5, 7); return n2d(Date.UTC(y, mo, 1) / 864e5 - 1); }
+  function todayStr() { var t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+  // A season runs mid-August to mid-August: "2026-27" = 2026-08-15 .. 2027-08-14, so early-August championships (Summer
+  // Juniors) stay with the season they finish and the late-August start (Senior Surge, orientation) opens the next one.
+  var SEASON_START = '08-15';
+  function seasonOf(date) { var y = +date.slice(0, 4); if (date.slice(5) < SEASON_START) y--; return y + '-' + String((y + 1) % 100).padStart(2, '0'); }
+  function seasonRange(s) { var y = +s.slice(0, 4); return [y + '-' + SEASON_START, addDays((y + 1) + '-' + SEASON_START, -1)]; }
+  function seasonLabel(s) { return s.slice(0, 4) + '–' + (+s.slice(0, 4) + 1); }
+  function nearSeasons(today, extra) {
+    var cur = seasonOf(today), y = +cur.slice(0, 4), out = [];
+    for (var i = -1; i <= 3; i++) { var a = y + i; out.push(a + '-' + String((a + 1) % 100).padStart(2, '0')); }
+    (extra || []).forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
+    return out.sort();
+  }
+  function fmtDay(s) { return MON[+s.slice(5, 7) - 1] + ' ' + +s.slice(8, 10); }
+  function fmtMonth(m) { return MON[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
+  function whenText(it) {
+    if (it.precision === 'month') return MONTH.test(it.month || '') ? fmtMonth(it.month) + ' (date TBD)' : 'Month not set';
+    if (!DATE.test(it.start || '')) return 'Date not set';
+    var e = it.end && it.end !== it.start ? it.end : null;
+    return fmtDay(it.start) + (e ? '–' + (e.slice(5, 7) === it.start.slice(5, 7) ? +e.slice(8, 10) : fmtDay(e)) : '') + ', ' + (e || it.start).slice(0, 4);
+  }
+  // The days an item covers on the board: [first, last]. Month-only items cover their whole month.
+  function span(it) {
+    if (it.precision === 'month') return MONTH.test(it.month || '') ? [it.month + '-01', monthEnd(it.month)] : null;
+    if (!DATE.test(it.start || '')) return null;
+    return [it.start, DATE.test(it.end || '') && it.end >= it.start ? it.end : it.start];
+  }
+
+  // ---------- items ----------
+  var seq = 0;
+  function uid() { seq++; return 'i' + Date.now().toString(36) + seq.toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function publishable(it) { return it.status === 'tentative' || it.status === 'confirmed'; }
+  function allGroups(it) { return GROUPS.every(function (g) { return (it.groups || []).indexOf(g) >= 0; }); }
+  function lanesOf(it) { if (it.infoOnly) return ['Info only']; if (SCHEDULE_TYPES.indexOf(it.type) >= 0) return ['Schedule & deadlines']; if (allGroups(it)) return ['Whole team']; return GROUPS.filter(function (g) { return (it.groups || []).indexOf(g) >= 0; }); }
+  function blankItem(over) { return Object.assign({ id: uid(), eventId: null, title: 'New meet', type: 'meet', groups: GROUPS.slice(), start: '', end: '', precision: 'day', month: '', venue: '', status: 'idea', infoOnly: false, note: '' }, over || {}); }
+  function rowToItem(r) {
+    var groups = !r.groups || /^all$/i.test(r.groups) ? GROUPS.slice() : r.groups.split(';').map(function (g) { return g.trim(); }).filter(function (g) { return GROUPS.indexOf(g) >= 0; });
+    var month = r.precision === 'month';
+    return { id: uid(), eventId: r.id, title: r.title, type: r.type || 'meet', groups: groups, start: month ? '' : r.start, end: month ? '' : (r.end || r.start), precision: month ? 'month' : 'day', month: month ? r.month_hint : (r.start || '').slice(0, 7), venue: r.venue || '', status: /^confirmed$/i.test(r.status) ? 'confirmed' : 'tentative', infoOnly: /^yes$/i.test(r.info_only || ''), note: '' };
+  }
+  // Must match worker/season.mjs itemToRow (test/season.test.mjs checks the two agree).
+  function itemToRow(it) {
+    var month = it.precision === 'month', g = it.groups || [];
+    return { title: String(it.title || '').replace(/\s+/g, ' ').trim().slice(0, 120), start: month ? '' : it.start || '', end: month ? '' : it.end || it.start || '', precision: month ? 'month' : 'day', month_hint: month ? it.month || '' : '', type: it.type || 'meet', groups: g.length === GROUPS.length ? 'All' : g.join(';'), venue: it.venue || '', status: it.status === 'confirmed' ? 'Confirmed' : 'Tentative', info_only: it.infoOnly ? 'yes' : '' };
+  }
+  function rowVal(r, f) {
+    if (f === 'groups') return itemToRow(rowToItem(r)).groups;
+    if (f === 'status') return /^confirmed$/i.test(r.status) ? 'Confirmed' : 'Tentative';
+    if (f === 'info_only') return /^yes$/i.test(r.info_only || '') ? 'yes' : '';
+    if (f === 'precision') return r.precision === 'month' ? 'month' : 'day';
+    if (f === 'end' && r.precision !== 'month') return r.end || r.start || '';
+    return r[f] || '';
+  }
+  function changesFor(it, row) { var w = itemToRow(it); return PLAN_FIELDS.filter(function (f) { return w[f] !== rowVal(row, f); }).map(function (f) { return { field: f, from: rowVal(row, f), to: w[f] }; }); }
+  function problems(it) {
+    var p = [];
+    if (!String(it.title || '').trim()) p.push('needs a name');
+    if (it.precision === 'month') { if (!MONTH.test(it.month || '')) p.push('needs a month'); }
+    else if (!DATE.test(it.start || '')) p.push('needs a start date');
+    else if (it.end && it.end < it.start) p.push('ends before it starts');
+    if (!(it.groups || []).length) p.push('has no groups');
+    return p;
+  }
+  function inSeason(row, season) {
+    var r = seasonRange(season), d = row.precision === 'month' ? (row.month_hint ? row.month_hint + '-01' : '') : row.start;
+    return !!d && d >= r[0] && d <= r[1];
+  }
+  function docFromCalendar(events, season) {
+    return { v: 1, season: season, items: (events || []).filter(function (r) { return inSeason(r, season); }).map(rowToItem).sort(byDate) };
+  }
+  function blankDoc(season) { return { v: 1, season: season, items: [] }; }
+  function byDate(a, b) { var x = span(a), y = span(b); return (x ? x[0] : '9') < (y ? y[0] : '9') ? -1 : (x ? x[0] : '9') > (y ? y[0] : '9') ? 1 : String(a.title).localeCompare(String(b.title)); }
+  // Move an item by n days. Month-only items move to the month that n days lands in.
+  function moveItem(it, n) {
+    if (!n) return;
+    if (it.precision === 'month') { if (MONTH.test(it.month || '')) it.month = addDays(it.month + '-01', n).slice(0, 7); return; }
+    if (!DATE.test(it.start || '')) return;
+    var len = DATE.test(it.end || '') ? d2n(it.end) - d2n(it.start) : 0;
+    it.start = addDays(it.start, n); it.end = addDays(it.start, Math.max(0, len)); it.month = it.start.slice(0, 7);
+  }
+  // Each item against the calendar: private (idea/draft), new, update (with field changes) or same.
+  function calendarDiff(doc, events, season) {
+    var byId = {}; (events || []).forEach(function (r) { byId[r.id] = r; });
+    var used = {}, items = doc.items.map(function (it) {
+      var row = it.eventId && byId[it.eventId];
+      if (row) used[row.id] = true;
+      if (!publishable(it)) return { item: it, kind: 'private', row: row || null };
+      if (!row) return { item: it, kind: 'new', gone: !!it.eventId, problems: problems(it) };
+      var ch = changesFor(it, row);
+      return { item: it, kind: ch.length ? 'update' : 'same', changes: ch, problems: problems(it) };
+    });
+    var missing = (events || []).filter(function (r) { return !used[r.id] && inSeason(r, season || doc.season); });
+    return { items: items, missing: missing };
+  }
+  // Stack the bars in a lane so overlapping ones get their own row. minDays keeps short items wide enough to read.
+  function packLane(list, minDays) {
+    var rows = [], out = {};
+    list.slice().sort(byDate).forEach(function (it) {
+      var s = span(it); if (!s) return;
+      var a = d2n(s[0]), b = Math.max(d2n(s[1]), a + (minDays || 0));
+      for (var r = 0; ; r++) { if (!rows[r] || rows[r] < a) { rows[r] = b; out[it.id] = r; break; } }
+    });
+    return { rows: Math.max(1, rows.length), at: out };
+  }
+  function comparePlans(a, b) {
+    var key = function (it) { return it.eventId ? 'e:' + it.eventId : 't:' + String(it.title).toLowerCase().trim(); };
+    var mb = {}; b.items.forEach(function (it) { mb[key(it)] = it; });
+    var seen = {}, out = [];
+    a.items.forEach(function (it) {
+      var o = mb[key(it)]; seen[key(it)] = true;
+      out.push({ a: it, b: o || null, same: !!o && whenText(it) === whenText(o) && it.status === o.status && itemToRow(it).groups === itemToRow(o).groups && (it.venue || '') === (o.venue || '') });
+    });
+    b.items.forEach(function (it) { if (!seen[key(it)]) out.push({ a: null, b: it, same: false }); });
+    return out.sort(function (x, y) { return byDate(x.a || x.b, y.a || y.b); });
+  }
+
+  // ---------- DOM helper (same as the Pool Planner) ----------
+  function h(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v === false || v == null) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(n.style, v);
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v);
+      else if (k === 'checked' || k === 'selected' || k === 'value' || k === 'disabled') n[k] = v;
+      else n.setAttribute(k, v);
+    }
+    (function add(list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (c == null || c === false) continue;
+        if (Array.isArray(c)) add(c); else n.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+      }
+    })(Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+  function button(label, fn, cls, title, disabled) { return h('button', { type: 'button', class: 'btn small ' + (cls || ''), onclick: fn, title: title, disabled: !!disabled }, label); }
+  function sel(options, value, onchange, attrs) {
+    return h('select', Object.assign({ onchange: function (e) { onchange(e.target.value); } }, attrs || {}), options.map(function (o) { return h('option', { value: String(o[0]), selected: String(o[0]) === String(value) }, o[1]); }));
+  }
+
+  var CSS = [
+    '.sp{--sp-line:#E4E7E8}',
+    '.sp.sp-full{position:fixed;inset:0;z-index:200;background:#fff;overflow:auto;padding:12px 16px}',
+    '.sp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}',
+    '.sp-bar input[type=text]{min-width:200px}.sp-bar .sp-sp{flex:1}',
+    '.sp-dirty{font:600 12px var(--f-mono);color:var(--coral)}',
+    '.sp-pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;border:1px solid var(--sp-line);background:#fff}',
+    '.sp-pill.priv{background:#F3F4F5;color:#454b4d}.sp-pill.shared{background:#E6F4F1;border-color:#9FD3C8;color:var(--teal-dark)}',
+    '.sp-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--sp-line);margin:0 0 10px}',
+    '.sp-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font:500 13px var(--f-head);letter-spacing:.5px;text-transform:uppercase;cursor:pointer;color:var(--ink)}',
+    '.sp-tabs button[aria-pressed=true]{border-bottom-color:var(--coral);color:var(--teal-dark)}',
+    '.sp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:13px;margin:0 0 8px}',
+    '.sp-key{display:inline-flex;gap:4px;align-items:center}.sp-key i{display:inline-block;width:22px;height:12px;border-radius:3px}',
+    '.sp-main{display:flex;gap:14px;align-items:flex-start}',
+    '.sp-scroll{position:relative;overflow:auto;max-height:74vh;border:1px solid var(--sp-line);border-radius:8px;flex:1;min-width:0;background:#fff;user-select:none;-webkit-user-select:none}',
+    '.sp-full .sp-scroll{max-height:calc(100vh - 200px)}',
+    '.sp-grid{position:relative}',
+    '.sp-head{position:sticky;top:0;z-index:4;background:#fff;border-bottom:1px solid var(--sp-line);height:' + HEAD_H + 'px}',
+    '.sp-mh{position:absolute;top:0;height:18px;font:600 12px var(--f-head);letter-spacing:.5px;text-transform:uppercase;line-height:18px;padding-left:4px;color:var(--teal-dark);border-left:2px solid #c9cfd1;white-space:nowrap;overflow:hidden}',
+    '.sp-wk{position:absolute;top:18px;height:16px;font:10px var(--f-mono);color:var(--gray);padding-left:2px;border-left:1px solid #eef0f1;white-space:nowrap}',
+    '.sp-lab{position:sticky;left:0;z-index:3;background:#fff;border-right:1px solid var(--sp-line);font:600 12px var(--f-head);letter-spacing:.3px;padding:4px 6px;box-sizing:border-box;width:' + LANE_W + 'px}',
+    '.sp-lane{position:relative;border-bottom:1px solid var(--sp-line);display:flex}',
+    '.sp-track{position:relative;flex:none}',
+    '.sp-mline{position:absolute;top:0;bottom:0;border-left:1px solid #e3e6e7;pointer-events:none}',
+    '.sp-today{position:absolute;top:0;bottom:0;border-left:2px solid var(--coral);pointer-events:none;z-index:2}',
+    '.sp-bk{position:absolute;height:' + (ROW_H - 4) + 'px;border-radius:5px;font-size:11px;line-height:' + (ROW_H - 6) + 'px;padding:0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;box-sizing:border-box;touch-action:none;z-index:1}',
+    '.sp-bk.confirmed{background:var(--teal-dark,#0b5560);color:#fff;border:1px solid var(--teal-dark,#0b5560)}',
+    '.sp-bk.tentative{background:#D8EFEC;color:#0b4a52;border:1px solid #6dbfb3;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 5px,transparent 5px 10px)}',
+    '.sp-bk.draft{background:#EEF0F1;color:#30383a;border:1px solid #aab2b5}',
+    '.sp-bk.idea{background:#fff;color:#454b4d;border:1px dashed #aab2b5}',
+    '.sp-bk.other.confirmed{background:#57636a;border-color:#57636a}',
+    '.sp-bk.month{border-style:dashed;font-style:italic}',
+    '.sp-bk.sel{outline:3px solid #1B2325;outline-offset:1px;z-index:3}',
+    '.sp-bk.drag{opacity:.85;cursor:grabbing;z-index:4;box-shadow:0 6px 16px rgba(0,0,0,.3)}',
+    '.sp-bk .sp-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--coral);margin-right:4px;vertical-align:middle}',
+    '.sp-tip{position:fixed;z-index:300;background:#1B2325;color:#fff;font:12px var(--f-mono);padding:4px 8px;border-radius:4px;pointer-events:none;white-space:nowrap}',
+    '.sp-ed{width:320px;flex:none;border:1px solid var(--sp-line);border-radius:8px;padding:12px;background:var(--panel);font-size:13px;max-height:74vh;overflow:auto}',
+    '.sp-full .sp-ed{max-height:calc(100vh - 200px)}',
+    '.sp-ed h3{margin:0 0 6px;font-size:16px}',
+    '.sp-ed label{display:block;margin:8px 0 2px;font-weight:600;font-size:12px}',
+    '.sp-ed input[type=text],.sp-ed input[type=date],.sp-ed input[type=month],.sp-ed select,.sp-ed textarea{width:100%;font:inherit;padding:4px 6px;border:1px solid #c9cfd1;border-radius:4px;box-sizing:border-box}',
+    '.sp-row{display:flex;gap:6px}.sp-row>*{flex:1}',
+    '.sp-checks{display:flex;flex-wrap:wrap;gap:2px 10px}.sp-checks label{display:inline-flex;gap:4px;font-weight:400;margin:0;align-items:center}',
+    '.sp-note{font-size:12px;color:var(--gray);margin:6px 0}',
+    '.sp-tbl{border-collapse:collapse;font-size:13px;width:100%}.sp-tbl th,.sp-tbl td{border-bottom:1px solid var(--sp-line);padding:5px 6px;text-align:left;vertical-align:top}',
+    '.sp-tbl tr.diff td{background:#FFF7E0}.sp-tbl tr.click{cursor:pointer}.sp-tbl tr.click:hover td{background:#F3F8F8}',
+    '.sp-ch{font:12px var(--f-mono);color:#454b4d}.sp-ch s{color:#b42318}.sp-ch b{color:#047857;font-weight:600}',
+    '.sp-warn{color:#7a5a00}.sp-err{color:#a32a14}',
+    '@media(max-width:900px){.sp-main{flex-direction:column}.sp-ed{width:100%}}',
+  ].join('\n');
+
+  // ---------- state ----------
+  var S = { root: null, api: null, me: null, cal: null, plans: [], cur: null, dirty: false, past: [], future: [], tab: 'board', zoom: 4, full: false, sel: null, msg: '', cmp: '', pick: null, busy: false, newSeason: null };
+  function setMsg(t, kind) { S.msg = t ? { t: t, kind: kind || 'ok' } : ''; }
+  function events() { return S.cal && S.cal.ok ? S.cal.events : []; }
+  function commit(fn) {
+    S.past.push(JSON.stringify(S.cur.doc)); if (S.past.length > 80) S.past.shift();
+    S.future = []; fn(S.cur.doc); S.dirty = true; render();
+  }
+  function undo() { if (!S.past.length) return; S.future.push(JSON.stringify(S.cur.doc)); S.cur.doc = JSON.parse(S.past.pop()); S.dirty = true; render(); }
+  function redo() { if (!S.future.length) return; S.past.push(JSON.stringify(S.cur.doc)); S.cur.doc = JSON.parse(S.future.pop()); S.dirty = true; render(); }
+  function itemById(id) { return S.cur.doc.items.filter(function (x) { return x.id === id; })[0]; }
+  function okToLeave() { return !S.dirty || confirm('This plan has unsaved changes. Discard them?'); }
+  function openDoc(meta, doc) {
+    S.cur = { id: meta.id || null, name: meta.name, note: meta.note || '', shared: !!meta.shared, created_by: meta.created_by || (S.me && S.me.email), updated_at: meta.updated_at || null, published_at: meta.published_at || null, doc: doc };
+    S.dirty = !meta.id; S.past = []; S.future = []; S.sel = null; S.pick = null;
+  }
+  function mine() { return S.me && (S.me.owner || !S.cur.id || S.cur.created_by === S.me.email); }
+
+  function mount(box, ctx) {
+    S.api = ctx.api;
+    if (!document.getElementById('sp-css')) document.head.appendChild(h('style', { id: 'sp-css' }, CSS));
+    S.root = h('div', { class: 'sp' });
+    box.replaceChildren(h('p', { class: 'cp-empty' }, 'Loading…'));
+    S.api('GET', '/season').then(function (o) {
+      S.me = o.me; S.cal = o.calendar; S.plans = o.plans;
+      if (!S.cur) {
+        var season = seasonOf(todayStr());
+        openDoc({ name: 'Calendar now (' + seasonLabel(season) + ')' }, docFromCalendar(events(), season));
+        S.dirty = false;
+      }
+      box.replaceChildren(S.root);
+      render();
+    }).catch(function (e) { box.replaceChildren(h('p', { class: 'cp-msg err' }, e.message)); });
+  }
+  function reloadCalendar() {
+    return S.api('GET', '/season').then(function (o) { S.cal = o.calendar; S.plans = o.plans; });
+  }
+
+  var listening = false;
+  function listen() {
+    if (listening) return; listening = true;
+    document.addEventListener('keydown', function (e) {
+      if (!S.root || !document.body.contains(S.root) || !S.cur) return;
+      var t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable), mod = e.ctrlKey || e.metaKey;
+      if (mod && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (mod && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if (typing || S.tab !== 'board') return;
+      var it = S.sel && itemById(S.sel);
+      if (e.key === 'Escape') { if (S.full && !it) S.full = false; else S.sel = null; render(); return; }
+      if (!it) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeItem(it); return; }
+      var dl = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (dl) { e.preventDefault(); commit(function () { moveItem(it, dl * (e.shiftKey ? 7 : 1)); }); }
+    });
+    window.addEventListener('beforeunload', function (e) { if (S.dirty && S.root && document.body.contains(S.root)) { e.preventDefault(); e.returnValue = ''; } });
+  }
+  function removeItem(it) {
+    if (it.eventId && !confirm('Remove “' + it.title + '” from this plan? It stays on the public calendar; remove it there in Events & Calendar if it should go.')) return;
+    commit(function (d) { d.items = d.items.filter(function (x) { return x.id !== it.id; }); });
+    S.sel = null; render();
+  }
+
+  // ---------- render ----------
+  function render() {
+    if (!S.root) return;
+    listen();
+    var keep = S.root.querySelector('.sp-scroll'), sl = keep ? keep.scrollLeft : null, st = keep ? keep.scrollTop : null;
+    if (S.shown !== S.cur.doc.season) { sl = null; st = null; S.shown = S.cur.doc.season; } // another season: start at today, or its start
+    S.root.className = 'sp' + (S.full ? ' sp-full' : '');
+    var content = { board: boardTab, list: listTab, publish: publishTab, compare: compareTab }[S.tab]();
+    var diff = calendarDiff(S.cur.doc, events(), S.cur.doc.season), pending = diff.items.filter(function (d) { return d.kind === 'new' || d.kind === 'update'; }).length;
+    S.root.replaceChildren.apply(S.root, [
+      planBar(),
+      S.cal && !S.cal.ok ? h('p', { class: 'cp-msg warn' }, S.cal.error) : null,
+      S.msg ? h('p', { class: 'cp-msg ' + (S.msg.kind || 'ok'), role: 'status' }, S.msg.t) : null,
+      h('div', { class: 'sp-tabs' }, [['board', 'Board'], ['list', 'List'], ['publish', 'Publish to calendar' + (pending ? ' (' + pending + ')' : '')], ['compare', 'Compare plans']].map(function (t) {
+        return h('button', { type: 'button', 'aria-pressed': S.tab === t[0] ? 'true' : 'false', onclick: function () { S.tab = t[0]; render(); } }, t[1]);
+      })),
+      content].filter(Boolean));
+    var sc = S.root.querySelector('.sp-scroll');
+    if (sc && sl != null) { sc.scrollLeft = sl; sc.scrollTop = st; }
+    else if (sc) { var td = S.root.querySelector('.sp-today'); sc.scrollLeft = td ? Math.max(0, parseFloat(td.style.left) - 200) : 0; sc.scrollTop = 0; }
+  }
+
+  function planBar() {
+    var name = h('input', { type: 'text', value: S.cur.name, 'aria-label': 'Plan name', onchange: function (e) { S.cur.name = e.target.value; S.dirty = true; render(); } });
+    var opts = [['', S.cur.id ? '— switch plan —' : '• ' + S.cur.name + ' (not saved)']].concat(S.plans.map(function (p) { return [p.id, seasonLabel(p.season) + ' · ' + p.name + (p.shared ? '' : ' (private)') + (S.cur.id === p.id ? ' (open)' : '')]; }));
+    var known = S.plans.map(function (p) { return p.season; }).concat([S.cur.doc.season]);
+    var seasons = nearSeasons(todayStr(), known);
+    var ns = S.newSeason || S.cur.doc.season;
+    return h('div', null,
+      h('div', { class: 'sp-bar' },
+        sel(opts, '', function (v) { if (v && okToLeave()) loadPlan(+v); else render(); }, { 'aria-label': 'Open a saved plan' }),
+        name,
+        h('span', { class: 'sp-pill' }, seasonLabel(S.cur.doc.season)),
+        S.cur.id ? h('span', { class: 'sp-pill ' + (S.cur.shared ? 'shared' : 'priv'), title: S.cur.shared ? 'Staff with Events & Calendar access can open this plan.' : 'Only you (and owners) can see this plan.' }, S.cur.shared ? 'Shared with staff' : 'Private') : null,
+        S.dirty ? h('span', { class: 'sp-dirty' }, S.cur.id ? 'Unsaved changes' : 'Not saved yet') : h('span', { class: 'cp-small' }, 'Saved'),
+        button('Save', function () { save(false); }, S.dirty ? '' : 'ghost'),
+        button('Save as copy', function () { save(true); }, 'ghost'),
+        S.cur.id && mine() ? button(S.cur.shared ? 'Make private' : 'Show to staff', share, 'ghost', S.cur.shared ? 'Hide this plan from other staff' : 'Let staff with Events & Calendar access open this plan') : null,
+        h('span', { class: 'sp-sp' }),
+        button('↶', undo, 'ghost', 'Undo (Ctrl+Z)'), button('↷', redo, 'ghost', 'Redo (Ctrl+Shift+Z)'),
+        button(S.full ? 'Exit full screen' : 'Full screen', function () { S.full = !S.full; render(); }, 'ghost')),
+      h('div', { class: 'sp-bar' },
+        h('span', { class: 'cp-small' }, 'New plan for'),
+        sel(seasons.map(function (s) { return [s, seasonLabel(s)]; }), ns, function (v) { S.newSeason = v; render(); }, { 'aria-label': 'Season for a new plan' }),
+        button('From the calendar', function () { if (!okToLeave()) return; openDoc({ name: seasonLabel(ns) + ' – draft' }, docFromCalendar(events(), ns)); S.tab = 'board'; setMsg('Started from what is on the calendar for ' + seasonLabel(ns) + '. Nothing is saved until you press Save, and nothing reaches the calendar until you publish.'); render(); }, 'ghost'),
+        button('Blank', function () { if (!okToLeave()) return; openDoc({ name: seasonLabel(ns) + ' – blank' }, blankDoc(ns)); S.tab = 'board'; setMsg('Blank plan. Double-click a lane to add a meet or event.'); render(); }, 'ghost'),
+        h('span', { class: 'sp-sp' }),
+        S.cur.id && mine() ? button('Delete plan', function () {
+          if (!confirm('Delete the plan “' + S.cur.name + '”? Anything already published stays on the calendar.')) return;
+          S.api('POST', '/season/' + S.cur.id + '/delete', {}).then(function () { S.plans = S.plans.filter(function (x) { return x.id !== S.cur.id; }); var s = seasonOf(todayStr()); openDoc({ name: 'Calendar now (' + seasonLabel(s) + ')' }, docFromCalendar(events(), s)); S.dirty = false; setMsg('Deleted.'); render(); }).catch(function (e) { setMsg(e.message, 'err'); render(); });
+        }, 'ghost') : null));
+  }
+  function loadPlan(id) {
+    S.api('GET', '/season/' + id).then(function (r) { openDoc(r, r.doc); S.dirty = false; setMsg(''); render(); }).catch(function (e) { setMsg(e.message, 'err'); render(); });
+  }
+  function save(asCopy, then) {
+    var body = { name: S.cur.name, note: S.cur.note, season: S.cur.doc.season, doc: S.cur.doc };
+    var p;
+    if (S.cur.id && !asCopy) p = S.api('POST', '/season/' + S.cur.id + '/save', Object.assign({ base: S.cur.updated_at }, body));
+    else { if (asCopy) body.name = S.cur.name + (S.cur.id ? ' (copy)' : ''); p = S.api('POST', '/season', body); }
+    return p.then(function (r) {
+      var m = r.plan;
+      S.plans = [m].concat(S.plans.filter(function (x) { return x.id !== m.id; }));
+      S.cur.id = m.id; S.cur.name = m.name; S.cur.updated_at = m.updated_at; S.cur.shared = m.shared; S.cur.created_by = m.created_by;
+      S.dirty = false; if (!then) setMsg(asCopy ? 'Saved as a new plan (private until you show it to staff).' : 'Saved.');
+      render(); if (then) return then();
+    }).catch(function (e) { setMsg(e.message, 'err'); render(); });
+  }
+  function share() {
+    S.api('POST', '/season/' + S.cur.id + '/share', { shared: !S.cur.shared }).then(function (r) {
+      S.cur.shared = r.plan.shared; S.plans = S.plans.map(function (x) { return x.id === r.plan.id ? r.plan : x; });
+      setMsg(S.cur.shared ? 'Staff with Events & Calendar access can now open this plan.' : 'This plan is private again.'); render();
+    }).catch(function (e) { setMsg(e.message, 'err'); render(); });
+  }
+
+  // ---------- board ----------
+  function boardTab() {
+    var doc = S.cur.doc, r = seasonRange(doc.season), d0 = d2n(r[0]), days = d2n(r[1]) - d0 + 1, z = S.zoom, W = days * z;
+    var diff = calendarDiff(doc, events(), doc.season), kindOf = {};
+    diff.items.forEach(function (d) { kindOf[d.item.id] = d.kind; });
+    var minDays = Math.ceil(124 / z);
+    var head = h('div', { class: 'sp-head', style: { width: (W + LANE_W) + 'px' } }, h('div', { class: 'sp-lab', style: { height: HEAD_H + 'px', position: 'absolute', left: 0, top: 0 } }, seasonLabel(doc.season)));
+    var mlines = [];
+    for (var n = d0; n < d0 + days; n++) {
+      var ds = n2d(n), x = LANE_W + (n - d0) * z;
+      if (ds.slice(8) === '01' || n === d0) {
+        head.appendChild(h('div', { class: 'sp-mh', style: { left: x + 'px', width: (d2n(monthEnd(ds.slice(0, 7))) - n + 1) * z + 'px' } }, MON[+ds.slice(5, 7) - 1] + ' ' + ds.slice(2, 4)));
+        mlines.push((n - d0) * z);
+      }
+      if (new Date(n * 864e5).getUTCDay() === 6 && z >= 3) head.appendChild(h('div', { class: 'sp-wk', style: { left: x + 'px' } }, +ds.slice(8)));
+    }
+    var today = todayStr(), tx = today >= r[0] && today <= r[1] ? (d2n(today) - d0) * z : null;
+    var lanes = LANES.map(function (lane) {
+      var list = doc.items.filter(function (it) { return lanesOf(it).indexOf(lane) >= 0 && span(it); });
+      var pk = packLane(list, minDays), H = pk.rows * ROW_H + 6;
+      var track = h('div', { class: 'sp-track', style: { width: W + 'px', height: H + 'px' }, ondblclick: function (e) {
+        if (e.target !== track) return;
+        var rect = track.getBoundingClientRect(), dt = n2d(d0 + Math.floor((e.clientX - rect.left) / z));
+        var g = GROUPS.indexOf(lane) >= 0 ? [lane] : GROUPS.slice(), sch = lane === 'Schedule & deadlines';
+        var it = blankItem({ start: dt, end: dt, month: dt.slice(0, 7), groups: g, infoOnly: lane === 'Info only', status: 'idea', type: sch ? 'schedule' : 'meet', title: sch ? 'New schedule change' : 'New meet' });
+        commit(function (d) { d.items.push(it); }); S.sel = it.id; render();
+      } },
+        mlines.map(function (x) { return h('div', { class: 'sp-mline', style: { left: x + 'px' } }); }),
+        tx != null ? h('div', { class: 'sp-today', style: { left: tx + 'px' }, title: 'Today' }) : null,
+        list.map(function (it) { return bar(it, pk.at[it.id], d0, z, minDays, kindOf[it.id]); }));
+      return h('div', { class: 'sp-lane' }, h('div', { class: 'sp-lab', style: { minHeight: H + 'px' } }, lane), track);
+    });
+    var undated = doc.items.filter(function (it) { return !span(it); });
+    var scroll = h('div', { class: 'sp-scroll' }, h('div', { class: 'sp-grid', style: { width: (W + LANE_W) + 'px' } }, head, lanes));
+    var it = S.sel && itemById(S.sel);
+    return h('div', null,
+      h('div', { class: 'sp-ctl' },
+        button('+ Add meet', function () { addNew('meet'); }, 'ghost'), button('+ Add team event', function () { addNew('team-event'); }, 'ghost'),
+        h('label', null, 'Zoom ', sel([[3, 'Season'], [4, 'Normal'], [6, 'Wide'], [9, 'Widest']], z, function (v) { S.zoom = +v; render(); })),
+        STATUS.map(function (s) { return h('span', { class: 'sp-key' }, h('i', { class: 'sp-bk ' + s[0], style: { position: 'static', height: '12px' } }), s[1]); }),
+        h('span', { class: 'sp-key' }, h('span', { class: 'sp-dot', style: { display: 'inline-block', width: '7px', height: '7px', borderRadius: '50%', background: 'var(--coral)' } }), 'not on the calendar yet / changed'),
+        h('span', { class: 'cp-small' }, 'Drag to move (arrow keys: a day, Shift: a week). Double-click a lane to add.')),
+      h('div', { class: 'sp-main' }, scroll, it ? editor(it) : sidePanel(undated)));
+  }
+  function addNew(type) {
+    var s = seasonOf(todayStr()) === S.cur.doc.season ? todayStr() : seasonRange(S.cur.doc.season)[0];
+    var it = blankItem({ type: type, title: type === 'meet' ? 'New meet' : 'New team event', start: s, end: s, month: s.slice(0, 7) });
+    commit(function (d) { d.items.push(it); }); S.sel = it.id; render();
+  }
+  function bar(it, row, d0, z, minDays, kind) {
+    var sp = span(it), a = d2n(sp[0]) - d0, len = d2n(sp[1]) - d2n(sp[0]) + 1;
+    var el = h('div', {
+      class: 'sp-bk ' + it.status + (it.type === 'meet' ? '' : ' other') + (it.precision === 'month' ? ' month' : '') + (S.sel === it.id ? ' sel' : ''),
+      style: { left: a * z + 'px', top: (3 + row * ROW_H) + 'px', width: Math.max(len, minDays) * z + 'px' },
+      title: it.title + ' · ' + whenText(it) + ' · ' + STATUS.filter(function (s) { return s[0] === it.status; })[0][1] + (kind === 'new' ? ' · not on the calendar yet' : kind === 'update' ? ' · changed since it was published' : ''),
+    }, (kind === 'new' || kind === 'update') ? h('span', { class: 'sp-dot' }) : null, it.title);
+    el.addEventListener('pointerdown', function (e) { if (e.button !== 0) return; startDrag(e, el, it, z); });
+    return el;
+  }
+  var tip = null;
+  function startDrag(e, el, it, z) {
+    e.preventDefault();
+    var x0 = e.clientX, moved = false, n = 0, base = parseFloat(el.style.left);
+    el.setPointerCapture(e.pointerId);
+    function mv(ev) {
+      var dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) < 4) return;
+      moved = true; el.classList.add('drag');
+      n = Math.round(dx / z); el.style.left = (base + n * z) + 'px';
+      var t = clone(it); moveItem(t, n);
+      if (!tip) { tip = h('div', { class: 'sp-tip' }); document.body.appendChild(tip); }
+      tip.textContent = whenText(t); tip.style.left = (ev.clientX + 12) + 'px'; tip.style.top = (ev.clientY + 12) + 'px';
+    }
+    function up() {
+      el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+      if (tip) { tip.remove(); tip = null; }
+      if (moved && n) commit(function () { moveItem(it, n); });
+      else { S.sel = it.id; render(); }
+    }
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+  function sidePanel(undated) {
+    var doc = S.cur.doc, c = {}; STATUS.forEach(function (s) { c[s[0]] = 0; }); doc.items.forEach(function (it) { c[it.status] = (c[it.status] || 0) + 1; });
+    return h('div', { class: 'sp-ed' },
+      h('h3', null, S.cur.name),
+      h('p', { class: 'sp-note' }, doc.items.length + ' items: ' + STATUS.map(function (s) { return c[s[0]] + ' ' + s[1].toLowerCase(); }).join(', ') + '.'),
+      h('p', { class: 'sp-note' }, 'Idea and draft items stay on this board. Tentative and confirmed items go on the public calendar when you publish them.'),
+      undated.length ? h('div', null, h('label', null, 'No date yet'), h('ul', null, undated.map(function (it) { return h('li', null, h('button', { type: 'button', class: 'cp-link', onclick: function () { S.sel = it.id; render(); } }, it.title)); }))) : null,
+      h('label', { for: 'sp-pnote' }, 'Notes on this plan'),
+      h('textarea', { id: 'sp-pnote', rows: 4, onchange: function (e) { S.cur.note = e.target.value; S.dirty = true; render(); } }, S.cur.note || ''),
+      h('p', { class: 'sp-note' }, 'Click a bar to edit it.'));
+  }
+  function editor(it) {
+    var upd = function (fn) { commit(function () { fn(it); }); };
+    var types = S.cal && S.cal.ok ? S.cal.types : [{ key: 'meet', label: 'Meet' }, { key: 'team-event', label: 'Team event' }];
+    if (!types.some(function (t) { return t.key === it.type; })) types = types.concat([{ key: it.type, label: it.type }]);
+    var venues = S.cal && S.cal.ok ? S.cal.venues : [];
+    var row = it.eventId && events().filter(function (r) { return r.id === it.eventId; })[0];
+    var probs = problems(it);
+    return h('div', { class: 'sp-ed' },
+      h('div', { class: 'sp-bar' }, h('h3', { style: { flex: 1, margin: 0 } }, 'Edit'), button('Close', function () { S.sel = null; render(); }, 'ghost')),
+      h('label', { for: 'sp-t' }, 'Name'),
+      h('input', { id: 'sp-t', type: 'text', value: it.title, onchange: function (e) { upd(function (x) { x.title = e.target.value; }); } }),
+      h('div', { class: 'sp-row' },
+        h('div', null, h('label', null, 'Type'), sel(types.map(function (t) { return [t.key, t.label]; }), it.type, function (v) { upd(function (x) { x.type = v; }); })),
+        h('div', null, h('label', null, 'Status'), sel(STATUS, it.status, function (v) { upd(function (x) { x.status = v; }); }))),
+      h('p', { class: 'sp-note' }, STATUS_NOTE[it.status]),
+      h('label', null, 'Dates'),
+      h('div', { class: 'sp-checks' },
+        h('label', null, h('input', { type: 'radio', name: 'sp-prec', checked: it.precision !== 'month', onchange: function () { upd(function (x) { x.precision = 'day'; if (!x.start && x.month) { x.start = x.month + '-01'; x.end = x.start; } }); } }), 'Exact dates'),
+        h('label', null, h('input', { type: 'radio', name: 'sp-prec', checked: it.precision === 'month', onchange: function () { upd(function (x) { x.precision = 'month'; x.month = x.month || (x.start || '').slice(0, 7); }); } }), 'Month only (date TBD)')),
+      it.precision === 'month'
+        ? h('input', { type: 'month', value: it.month || '', 'aria-label': 'Month', onchange: function (e) { upd(function (x) { x.month = e.target.value; }); } })
+        : h('div', { class: 'sp-row' },
+          h('input', { type: 'date', value: it.start || '', 'aria-label': 'Start', onchange: function (e) { upd(function (x) { var len = DATE.test(x.start || '') && DATE.test(x.end || '') ? d2n(x.end) - d2n(x.start) : 0; x.start = e.target.value; x.end = DATE.test(x.start) ? addDays(x.start, Math.max(0, len)) : ''; x.month = (x.start || '').slice(0, 7); }); } }),
+          h('input', { type: 'date', value: it.end || '', 'aria-label': 'End', onchange: function (e) { upd(function (x) { x.end = e.target.value; }); } })),
+      h('label', null, 'Groups'),
+      h('div', { class: 'sp-checks' },
+        h('label', null, h('input', { type: 'checkbox', checked: allGroups(it), onchange: function (e) { upd(function (x) { x.groups = e.target.checked ? GROUPS.slice() : []; }); } }), h('b', null, 'All')),
+        GROUPS.map(function (g) { return h('label', null, h('input', { type: 'checkbox', checked: it.groups.indexOf(g) >= 0, onchange: function (e) { upd(function (x) { x.groups = GROUPS.filter(function (k) { return k === g ? e.target.checked : x.groups.indexOf(k) >= 0; }); }); } }), g); })),
+      h('label', null, 'Venue'),
+      sel([['', '— not set —']].concat(venues.map(function (v) { return [v.key, v.name + (v.city ? ' (' + v.city + ')' : '')]; })).concat(it.venue && !venues.some(function (v) { return v.key === it.venue; }) ? [[it.venue, it.venue + ' (not in venues)']] : []), it.venue, function (v) { upd(function (x) { x.venue = v; }); }),
+      h('p', { class: 'sp-note' }, 'New venues are added in Events & Calendar › Venues.'),
+      h('div', { class: 'sp-checks', style: { marginTop: '8px' } }, h('label', null, h('input', { type: 'checkbox', checked: !!it.infoOnly, onchange: function (e) { upd(function (x) { x.infoOnly = e.target.checked; }); } }), 'For information only: NSEA is not entering swimmers')),
+      h('label', { for: 'sp-n' }, 'Planning note (stays in the planner)'),
+      h('textarea', { id: 'sp-n', rows: 3, onchange: function (e) { upd(function (x) { x.note = e.target.value; }); } }, it.note || ''),
+      probs.length ? h('p', { class: 'sp-note sp-err' }, 'This item ' + probs.join(', ') + '.') : null,
+      h('p', { class: 'sp-note' }, row ? 'On the calendar as “' + row.title + '” (' + row.id + '). Sign-up deadlines, standards, links and the rest are edited in Events & Calendar.' : it.eventId ? 'It was on the calendar (' + it.eventId + ') but is not there now. Publishing adds it again.' : 'Not on the calendar.'),
+      h('div', { class: 'sp-bar', style: { marginTop: '10px' } },
+        button('Duplicate', function () { var c = Object.assign(clone(it), { id: uid(), eventId: null, title: it.title + ' (copy)', status: 'idea' }); commit(function (d) { d.items.push(c); }); S.sel = c.id; render(); }, 'ghost'),
+        button('Remove from plan', function () { removeItem(it); }, 'ghost')));
+  }
+
+  // ---------- list ----------
+  function listTab() {
+    var doc = S.cur.doc, diff = calendarDiff(doc, events(), doc.season), kind = {};
+    diff.items.forEach(function (d) { kind[d.item.id] = d.kind; });
+    var CAL = { private: 'Not published (private)', new: 'Not on the calendar yet', update: 'Changed since published', same: 'On the calendar' };
+    var venueName = {}; (S.cal && S.cal.ok ? S.cal.venues : []).forEach(function (v) { venueName[v.key] = v.name; });
+    var items = doc.items.slice().sort(byDate);
+    return h('div', null,
+      items.length ? h('table', { class: 'sp-tbl' },
+        h('thead', null, h('tr', null, ['When', 'Name', 'Groups', 'Venue', 'Status', 'Calendar'].map(function (t) { return h('th', null, t); }))),
+        h('tbody', null, items.map(function (it) {
+          return h('tr', { class: 'click', onclick: function (e) { if (e.target.tagName === 'SELECT' || e.target.tagName === 'OPTION') return; S.sel = it.id; S.tab = 'board'; render(); } },
+            h('td', null, whenText(it)), h('td', null, it.title, it.infoOnly ? h('span', { class: 'cp-small' }, ' · info only') : null),
+            h('td', null, allGroups(it) ? 'All' : it.groups.join(', ')), h('td', null, venueName[it.venue] || it.venue || '—'),
+            h('td', null, sel(STATUS, it.status, function (v) { commit(function () { it.status = v; }); })),
+            h('td', { class: kind[it.id] === 'update' || kind[it.id] === 'new' ? 'sp-warn' : '' }, CAL[kind[it.id]]));
+        }))) : h('p', { class: 'cp-empty' }, 'No items yet.'));
+  }
+
+  // ---------- publish ----------
+  function publishTab() {
+    if (!S.cal || !S.cal.ok) return h('p', { class: 'cp-msg warn' }, (S.cal && S.cal.error) || 'The calendar is not connected.');
+    var doc = S.cur.doc, diff = calendarDiff(doc, events(), doc.season);
+    var todo = diff.items.filter(function (d) { return d.kind === 'new' || d.kind === 'update'; });
+    var priv = diff.items.filter(function (d) { return d.kind === 'private'; });
+    var same = diff.items.filter(function (d) { return d.kind === 'same'; });
+    if (!S.pick) { S.pick = {}; todo.forEach(function (d) { if (!d.problems.length) S.pick[d.item.id] = true; }); }
+    var chosen = todo.filter(function (d) { return S.pick[d.item.id] && !d.problems.length; });
+    var venueName = {}; S.cal.venues.forEach(function (v) { venueName[v.key] = v.name; });
+    var show = function (f, v) { return !v ? '(blank)' : f === 'venue' ? venueName[v] || v : v; };
+    return h('div', null,
+      h('p', null, 'Publishing puts the checked items on the public calendar (events.nseaswimteam.com and its feeds) in a minute or two. Only the name, dates, type, groups, venue, status and info-only flag are written; deadlines, standards and links stay as set in Events & Calendar.'),
+      todo.length ? h('table', { class: 'sp-tbl' },
+        h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Item'), h('th', null, 'What changes on the calendar'))),
+        h('tbody', null, todo.map(function (d) {
+          var it = d.item;
+          return h('tr', null,
+            h('td', null, h('input', { type: 'checkbox', checked: !!S.pick[it.id] && !d.problems.length, disabled: !!d.problems.length, 'aria-label': 'Publish ' + it.title, onchange: function (e) { S.pick[it.id] = e.target.checked; render(); } })),
+            h('td', null, h('b', null, it.title), h('div', { class: 'cp-small' }, whenText(it) + ' · ' + (it.status === 'confirmed' ? 'Confirmed' : 'Tentative'))),
+            h('td', null, d.problems.length ? h('span', { class: 'sp-err' }, 'Can’t publish yet: it ' + d.problems.join(', ') + '.')
+              : d.kind === 'new' ? h('span', null, d.gone ? 'Added again (it was removed from the calendar).' : 'Added as a new event.')
+              : h('div', { class: 'sp-ch' }, d.changes.map(function (c) { return h('div', null, FIELD_LABEL[c.field] + ': ', h('s', null, show(c.field, c.from)), ' → ', h('b', null, show(c.field, c.to))); }))));
+        }))) : h('p', { class: 'cp-msg ok' }, 'Everything tentative or confirmed in this plan already matches the calendar.'),
+      h('div', { class: 'sp-bar', style: { marginTop: '10px' } },
+        button(S.busy ? 'Publishing…' : 'Publish ' + chosen.length + ' to the calendar', function () { publish(chosen.map(function (d) { return d.item.id; })); }, '', null, !chosen.length || S.busy),
+        S.dirty ? h('span', { class: 'cp-small' }, 'The plan is saved first.') : null),
+      h('p', { class: 'sp-note' }, same.length + ' item' + (same.length === 1 ? '' : 's') + ' already match the calendar. ' + priv.length + ' idea or draft item' + (priv.length === 1 ? ' stays' : 's stay') + ' private.'),
+      diff.missing.length ? h('div', null,
+        h('h3', { style: { fontSize: '15px', margin: '14px 0 4px' } }, 'On the calendar but not in this plan (' + diff.missing.length + ')'),
+        h('p', { class: 'sp-note' }, 'Publishing never removes events. Remove these in Events & Calendar if they should go, or bring them into this plan.'),
+        h('ul', null, diff.missing.map(function (r) {
+          return h('li', null, r.title + ' · ' + whenText(rowToItem(r)) + ' ', button('Bring into plan', function () { commit(function (d) { d.items.push(rowToItem(r)); }); }, 'ghost'));
+        }))) : null);
+  }
+  function publish(ids) {
+    if (!ids.length || S.busy) return;
+    if (!confirm('Publish ' + ids.length + ' item' + (ids.length === 1 ? '' : 's') + ' to the public calendar?')) return;
+    S.busy = true; render();
+    var go = function () {
+      return S.api('POST', '/season/' + S.cur.id + '/publish', { items: ids }).then(function (r) {
+        S.cur.doc = r.doc; S.cur.updated_at = r.plan.updated_at; S.cur.published_at = r.plan.published_at; S.dirty = false; S.pick = null;
+        var n = r.done.filter(function (d) { return d.action === 'added' || d.action === 'updated'; }).length, skipped = r.done.filter(function (d) { return d.action === 'skipped'; });
+        setMsg(n ? 'Published ' + n + ' to the calendar. The public page updates in a minute or two.' + (skipped.length ? ' ' + skipped.length + ' skipped.' : '') : 'Nothing needed publishing.');
+        return reloadCalendar();
+      });
+    };
+    var p = S.dirty || !S.cur.id ? save(false, go) : go();
+    Promise.resolve(p).catch(function (e) { setMsg(e.message, 'err'); }).then(function () { S.busy = false; render(); });
+  }
+
+  // ---------- compare ----------
+  function compareTab() {
+    var others = S.plans.filter(function (p) { return p.id !== S.cur.id; });
+    var opts = [['', '— choose —'], ['calendar', 'The calendar as it is now']].concat(others.map(function (p) { return [String(p.id), seasonLabel(p.season) + ' · ' + p.name]; }));
+    var other = S.cmp === 'calendar' ? { name: 'Calendar now', doc: docFromCalendar(events(), S.cur.doc.season) } : S.cmpDoc && String(S.cmpDoc.id) === S.cmp ? S.cmpDoc : null;
+    var rows = other ? comparePlans(S.cur.doc, other.doc) : [];
+    var cell = function (it) { return it ? h('td', null, whenText(it), h('div', { class: 'cp-small' }, STATUS.filter(function (s) { return s[0] === it.status; })[0][1] + ' · ' + (allGroups(it) ? 'All' : it.groups.join(', ')))) : h('td', { class: 'cp-small' }, 'Not in this plan'); };
+    return h('div', null,
+      h('div', { class: 'sp-bar' }, h('span', null, 'Compare “' + S.cur.name + '” with'),
+        sel(opts, S.cmp, function (v) {
+          S.cmp = v; S.cmpDoc = null;
+          if (v && v !== 'calendar') S.api('GET', '/season/' + v).then(function (r) { S.cmpDoc = { id: r.id, name: r.name, doc: r.doc }; render(); }).catch(function (e) { setMsg(e.message, 'err'); render(); });
+          render();
+        })),
+      S.cmp && !other ? h('p', { class: 'cp-empty' }, 'Loading…') : null,
+      other ? h('div', null,
+        h('p', { class: 'sp-note' }, rows.filter(function (r) { return !r.same; }).length + ' of ' + rows.length + ' items differ (highlighted). To go with the other version, open it and publish from there.'),
+        h('table', { class: 'sp-tbl' },
+          h('thead', null, h('tr', null, h('th', null, 'Item'), h('th', null, S.cur.name), h('th', null, other.name))),
+          h('tbody', null, rows.map(function (r) { return h('tr', { class: r.same ? '' : 'diff' }, h('td', null, (r.a || r.b).title), cell(r.a), cell(r.b)); })))) : null);
+  }
+
+  window.NSEASeason = { mount: mount, _test: { seasonOf: seasonOf, seasonRange: seasonRange, span: span, rowToItem: rowToItem, itemToRow: itemToRow, changesFor: changesFor, docFromCalendar: docFromCalendar, moveItem: moveItem, calendarDiff: calendarDiff, packLane: packLane, comparePlans: comparePlans, lanesOf: lanesOf, problems: problems, nearSeasons: nearSeasons, whenText: whenText, blankItem: blankItem } };
+})();
