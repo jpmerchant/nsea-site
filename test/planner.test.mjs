@@ -18,7 +18,7 @@ const live = {
   roster: { Splash: 5, Tidepool: 16, Riptide: 24, Breakers: 13, Surge: 18, Senior: 6 },
   coaches: [{ id: 1, name: 'JP Merchant', groups: ['Tidepool', 'Breakers', 'Surge', 'Senior'] }, { id: 2, name: 'Devin Lessard', groups: ['Splash', 'Riptide'] }, { id: 3, name: 'Andy Harrison', groups: ['Riptide'] }, { id: 5, name: 'Rachel Soubier', groups: ['Breakers', 'Surge'] }, { id: 7, name: 'Sophie Monica', groups: ['Tidepool', 'Riptide'] }],
   seasons: scheduleDefaults().seasons,
-  grid: { 'school-2026-27': { 'Splash|PM': [[], [2], [2], [2], [2], []], 'Tidepool|PM': [[1, 7], [1, 7], [1], [1, 7], [1, 7], []], 'Riptide|PM': [[3, 7], [3, 7], [2], [3, 7], [3, 7], []], 'Breakers|PM': [[5], [5], [5], [5], [5], []], 'Senior|AM': [[], [1], [], [1], [1], [1]] } },
+  grid: { 'school-2026-27': { 'Splash|PM': [[], [2], [2], [2], [2], []], 'Tidepool|PM': [[1, 7], [1, 7], [1], [1, 7], [1, 7], []], 'Riptide|PM': [[3, 7], [3, 7], [2], [3, 7], [3, 7], []], 'Breakers|PM': [[5], [5], [5], [5], [5], []], 'Senior|AM': [[], [1], [], [1], [1], [1]], 'Surge|PM': [[1], [1, 5], [1], [1, 5], [], []], 'Senior|PM': [[1], [1], [1], [1], [], []] } },
   dryland: [{ id: 'tidepool', label: 'Tidepool dryland', season: 'school-2026-27', groups: ['Tidepool'], days: [1, 3], start: '17:30', end: '18:00', coaches: { 1: [2], 3: [2] } }],
 };
 
@@ -65,6 +65,17 @@ test('base scenario: blocks from the base schedule, dryland split off, coaches f
   assert.deepEqual(plain(doc.coachAvail[1][0][0]), ['16:30', '17:30']); // comp pool + dive well run together
 });
 
+test('Surge and Senior stay separate blocks; side by side with one coach is a warning, not double-booking', () => {
+  const doc = P.baseDoc(live, 'school-2026-27');
+  const mon = doc.blocks.filter((b) => b.day === 0 && b.start === '18:45');
+  assert.deepEqual(plain(mon.map((b) => b.groups[0]).sort()), ['Senior', 'Surge']);
+  const [a, b] = mon, idx = (id) => doc.spaces.findIndex((x) => x.id === id);
+  assert.ok(a.spaces.some((x) => b.spaces.some((y) => Math.abs(idx(x) - idx(y)) === 1)), 'lanes next to each other');
+  const an = P.analyse(doc, live);
+  assert.ok(an.by[a.id].some((x) => x.code === 'sidebyside'));
+  assert.ok(!an.by[a.id].some((x) => x.code === 'double'));
+});
+
 test('analyse: clashes, crowding, coaches, hours, ratio', () => {
   const doc = P.blankDoc();
   const blk = (o) => ({ kind: 'practice', groups: [], label: '', spaces: [], coaches: [], swimmers: null, maxPerLane: null, note: '', ...o });
@@ -78,8 +89,11 @@ test('analyse: clashes, crowding, coaches, hours, ratio', () => {
   ];
   const a = P.analyse(doc, live);
   const codes = (id) => plain((a.by[id] || []).map((x) => x.code).sort());
-  assert.deepEqual(codes('a'), ['clash', 'crowded', 'double', 'ratio']); // 24 for 1 coach at 1:16
-  assert.deepEqual(codes('b'), ['clash', 'double']);
+  assert.deepEqual(codes('a'), ['clash', 'crowded', 'ratio', 'sidebyside']); // 24 for 1 coach at 1:16; Andy's two groups touch
+  assert.deepEqual(codes('b'), ['clash', 'sidebyside']);
+  // the same coach on two groups in lanes apart is double-booked
+  const far = P.analyse({ ...doc, blocks: [doc.blocks[0], { ...doc.blocks[1], spaces: ['L5', 'L6'] }] }, live);
+  assert.ok(far.by.b.some((x) => x.code === 'double'));
   assert.deepEqual(codes('c'), ['hours', 'nocoach']);
   assert.deepEqual(codes('d'), []);
   assert.deepEqual(codes('e'), []);
