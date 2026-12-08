@@ -6,6 +6,7 @@
 <script is:inline src="/assets/rich.js"></script>
 <script is:inline src="/js/report-kit.js"></script>
 <script is:inline src="/admin/reports.js"></script>
+<script is:inline src="/admin/planner.js"></script>
 
 <script is:inline>
 (function () {
@@ -59,7 +60,7 @@
   // The console is split: coaching tools first, club administration second. A heading shows only if its section has something you can open.
   var NAV = [['overview', 'Overview'],
     ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['coaching', 'Meet Coaching', 'coaching'], ['coach', 'Coach’s Corner', 'coach'], ['reports', 'Reports', 'reports'],
-    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
+    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
     ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
   function allowed(n) { return n[0] === '-' || !n[2] || (n[2] === 'owner' ? me.owner : me.modules.indexOf(n[2]) >= 0); }
   function navItems() {
@@ -134,7 +135,7 @@
         el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
     refreshBell();
   }
-  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, carpool: vCarpool, events: vEvents, schedule: vSchedule, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -1923,6 +1924,13 @@
       el('p', null, 'The coaches’ meet-day app: warm-ups, event-by-event heats and lanes for our swimmers, record / Top 10 / cut flags, live results, heat sheet uploads and end-of-session summaries.'),
       el('p', null, el('a', { class: 'btn', href: '/admin/meet/' }, 'Open Meet Day')),
       el('p', { class: 'cp-small' }, 'On a phone, open it once on Wi-Fi and use “Add to Home Screen”. It keeps working with no signal and syncs with the other coaches when you are back online.')));
+  }
+
+  // ---------- pool planner (Dec 8 2026): lives in public/admin/planner.js ----------
+  function vPlanner() {
+    var box = el('div', null, loading()); shell(box);
+    if (!window.NSEAPlanner) { box.replaceChildren(msg('err', 'The Pool Planner could not load. Reload the page.')); return; }
+    window.NSEAPlanner.mount(box, { api: api });
   }
 
   // ---------- reports (coach-only results reports; private storage) ----------
