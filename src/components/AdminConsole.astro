@@ -270,7 +270,7 @@
   function kindLabel(q) { return q.part === 'dryland' ? DRY_LABEL[q.kind] || KIND_LABEL[q.kind] : KIND_LABEL[q.kind]; }
   function kindsFor(part) { return part === 'dryland' ? ['cancel', 'time'] : ['cancel', 'time', 'replace', 'add']; }
   function kindOptions(part, cur) { return kindsFor(part).map(function (k) { return el('option', { value: k, selected: k === cur }, part === 'dryland' ? DRY_LABEL[k] : KIND_LABEL[k]); }); }
-  var SRC_LABEL = { meet: 'Meet', 'team-event': 'Team event', holiday: 'Holiday plan', sheet: 'Holiday sheet', school: 'School day', hs: 'HS meets', wsl: 'WSL', reminder: 'Reminder', manual: 'Added by hand' };
+  var SRC_LABEL = { meet: 'Meet', 'team-event': 'Team event', holiday: 'Holiday plan', sheet: 'Holiday sheet', planner: 'Break schedule', school: 'School day', hs: 'HS meets', wsl: 'WSL', reminder: 'Reminder', manual: 'Added by hand' };
   var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function sday(d) { var t = new Date(d + 'T12:00:00Z'); return DOW[t.getUTCDay()] + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); }
   function vSchedule() {

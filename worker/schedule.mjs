@@ -155,41 +155,45 @@ function guessSession(cfg, d, g, v) {
   const h = parseInt(cleanTime(v), 10);
   return h >= 5 && h <= 10 ? 'AM' : 'PM';
 }
-// Returns the differences from the base schedule: [{ section, date, group, session, kind, value }].
-export function parseHolidaySheet(rows, cfg) {
+// The differences one block makes to the base schedule: [{ section, date, group, session, kind, value }].
+// block: [{ group, session: '' | 'AM' | 'PM', cells: [one per date] }]. A group with one row describes its whole day.
+export function blockDiffs(cfg, section, dates, block) {
+  const out = [];
+  if (!dates || !block.length) return out;
+  const byGroup = new Map();
+  for (const b of block) { const l = byGroup.get(b.group) || []; l.push(b); byGroup.set(b.group, l); }
+  for (const [g, list] of byGroup) {
+    const whole = list.length === 1;
+    dates.forEach((d, i) => {
+      if (!d) return;
+      const want = {}; // session -> 'Off' | time ; missing = no change
+      for (const r of list) {
+        const raw = String((r.cells || [])[i] || '').trim();
+        if (!raw || /^normal$/i.test(raw)) continue;
+        if (/^off$/i.test(raw) || /^no practice$/i.test(raw)) {
+          if (whole) SESSIONS.forEach((s) => { want[s] = 'Off'; }); else want[r.session || 'PM'] = 'Off';
+          continue;
+        }
+        const s = ampm(raw) || r.session || guessSession(cfg, d, g, raw);
+        want[s] = cleanTime(raw);
+        if (whole) SESSIONS.forEach((x) => { if (x !== s && !want[x]) want[x] = 'Off'; });
+      }
+      for (const s of SESSIONS) {
+        if (!(s in want)) continue;
+        const base = baseTime(cfg, d, g, s);
+        const cur = base || 'Off';
+        if (want[s] === cur || (base === null && want[s] === 'Off')) continue;
+        out.push({ section, date: d, group: g, session: s, kind: want[s] === 'Off' ? 'cancel' : 'time', value: want[s] === 'Off' ? '' : want[s] });
+      }
+    });
+  }
+  return out;
+}
+// The sheet as blocks, cells as typed: [{ section, dates: [7 dates or null], rows: [{ group, session, cells }] }].
+export function parseSheetBlocks(rows) {
   const out = [];
   let section = '', dates = null, block = [];
-  const flush = () => {
-    if (!dates || !block.length) { block = []; return; }
-    const byGroup = new Map();
-    for (const b of block) { const l = byGroup.get(b.group) || []; l.push(b); byGroup.set(b.group, l); }
-    for (const [g, list] of byGroup) {
-      const whole = list.length === 1;
-      dates.forEach((d, i) => {
-        if (!d) return;
-        const want = {}; // session -> 'Off' | time ; missing = no change
-        for (const r of list) {
-          const raw = String(r.cells[i] || '').trim();
-          if (!raw || /^normal$/i.test(raw)) continue;
-          if (/^off$/i.test(raw) || /^no practice$/i.test(raw)) {
-            if (whole) SESSIONS.forEach((s) => { want[s] = 'Off'; }); else want[r.session || 'PM'] = 'Off';
-            continue;
-          }
-          const s = ampm(raw) || r.session || guessSession(cfg, d, g, raw);
-          want[s] = cleanTime(raw);
-          if (whole) SESSIONS.forEach((x) => { if (x !== s && !want[x]) want[x] = 'Off'; });
-        }
-        for (const s of SESSIONS) {
-          if (!(s in want)) continue;
-          const base = baseTime(cfg, d, g, s);
-          const cur = base || 'Off';
-          if (want[s] === cur || (base === null && want[s] === 'Off')) continue;
-          out.push({ section, date: d, group: g, session: s, kind: want[s] === 'Off' ? 'cancel' : 'time', value: want[s] === 'Off' ? '' : want[s] });
-        }
-      });
-    }
-    block = [];
-  };
+  const flush = () => { if (dates && block.length) out.push({ section, dates, rows: block }); block = []; };
   let lastGroup = '';
   for (const r of rows) {
     const a = String(r[0] || '').trim(), rest = r.slice(1).map((x) => String(x || '').trim());
@@ -200,7 +204,7 @@ export function parseHolidaySheet(rows, cfg) {
       if (!dates) continue;
       const group = g || lastGroup;
       lastGroup = group;
-      block.push({ group, session: /^(AM|PM)$/i.test(rest[0] || '') ? rest[0].toUpperCase() : '', cells: r.slice(2, 9) });
+      block.push({ group, session: /^(AM|PM)$/i.test(rest[0] || '') ? rest[0].toUpperCase() : '', cells: r.slice(2, 9).map((x) => String(x || '').trim()) });
       continue;
     }
     if (a && rest.every((x) => !x)) {
@@ -213,12 +217,57 @@ export function parseHolidaySheet(rows, cfg) {
   flush();
   return out;
 }
+export function parseHolidaySheet(rows, cfg) {
+  return parseSheetBlocks(rows).flatMap((b) => blockDiffs(cfg, b.section, b.dates, b.rows));
+}
 const slug = (s) => String(s || 'holiday').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'holiday';
-export function sheetSuggestions(cfg, rows, from, to) {
-  return parseHolidaySheet(rows, cfg).filter((x) => x.date >= from && x.date <= to).map((x) => ({
+export function sheetSuggestions(cfg, rows, from, to, skip = new Set()) {
+  return parseHolidaySheet(rows, cfg).filter((x) => x.date >= from && x.date <= to && !skip.has(x.date)).map((x) => ({
     source_ref: `sheet:${slug(x.section)}:${x.date}:${x.group}:${x.session}`, date: x.date, group_name: x.group, session: x.session,
     kind: x.kind, value: x.value, note: x.section, reason: `${x.section || 'Holiday schedule'} (Holiday Break sheet)`, source: 'sheet', confidence: 'likely',
   }));
+}
+
+// ---------- break schedules from the Season Planner ----------
+// The planner sends the break grids of a season's published plan to site_data 'season-breaks:<season>':
+// { plan, name, sent_by, sent_at, breaks: [{ key, title, start, end, rows: [{ group, session }], cells: [[per day]] }] }.
+// They take the place of the Holiday Break sheet for the days they cover.
+export async function loadBreaks(env) {
+  const { results } = await env.DB.prepare(`SELECT key, json FROM site_data WHERE key LIKE 'season-breaks:%'`).all();
+  const out = [];
+  for (const r of results) { try { out.push(...(JSON.parse(r.json).breaks || [])); } catch { /* skip */ } }
+  return out;
+}
+export function breakDays(breaks) {
+  const s = new Set();
+  for (const b of breaks || []) if (DATE.test(b.start || '')) datesBetween(b.start, DATE.test(b.end || '') && b.end >= b.start ? b.end : b.start).forEach((d) => s.add(d));
+  return s;
+}
+export function breakSuggestions(cfg, breaks, from, to) {
+  const out = [];
+  for (const b of breaks || []) {
+    if (!DATE.test(b.start || '')) continue;
+    const dates = datesBetween(b.start, DATE.test(b.end || '') && b.end >= b.start ? b.end : b.start);
+    const block = (b.rows || []).filter((r) => SCHED_GROUPS.includes(r.group)).map((r, i) => ({ group: r.group, session: SESSIONS.includes(r.session) ? r.session : '', cells: (b.cells || [])[i] || [] }));
+    for (const x of blockDiffs(cfg, b.title, dates, block)) {
+      if (x.date < from || x.date > to) continue;
+      out.push({ source_ref: `planner:${b.key}:${x.date}:${x.group}:${x.session}`, date: x.date, group_name: x.group, session: x.session,
+        kind: x.kind, value: x.value, note: b.title, reason: `${b.title} (break schedule, Season Planner)`, source: 'planner', confidence: 'likely' });
+    }
+  }
+  return out;
+}
+// Puts the planner's break changes in the queue now (from tomorrow on) and drops undecided ones that no longer apply.
+export async function syncBreaks(env) {
+  const cfg = await loadConfig(env);
+  const today = etToday(), from = addDays(today, 1), to = addDays(today, 400);
+  const list = breakSuggestions(cfg, await loadBreaks(env), from, to);
+  const r = await saveSuggestions(env, list);
+  const keep = new Set(list.map((s) => s.source_ref));
+  const { results } = await env.DB.prepare(`SELECT id, source_ref FROM sched_changes WHERE status = 'suggested' AND source = 'planner' AND date >= ? AND date <= ?`).bind(from, to).all();
+  let removed = 0;
+  for (const x of results) if (!keep.has(x.source_ref)) { await env.DB.prepare(`DELETE FROM sched_changes WHERE id = ?`).bind(x.id).run(); removed++; }
+  return { ...r, removed, found: list.length };
 }
 
 // ---------- the rules ----------
@@ -240,7 +289,7 @@ export function suggest(cfg, from, to, inputs, today = from) {
     if (e.type === 'schedule') {
       if (days.length > 1) days.forEach((d) => planned.add(d));
       push({ source_ref: `holiday:${e.id}`, date: e.start, group_name: 'All', session: 'PM', kind: 'info', value: '',
-        reason: days.length > 1 ? `${e.title} (${short(e.start)} – ${short(end)}). The times come from the Holiday Break sheet (suggestions marked “Holiday sheet”); add anything it doesn’t cover.` : `${e.title}.`,
+        reason: days.length > 1 ? `${e.title} (${short(e.start)} – ${short(end)}). The times come from its break schedule in the Season Planner, or else the Holiday Break sheet; add anything they don’t cover.` : `${e.title}.`,
         source: 'holiday', confidence: 'fyi' });
       continue;
     }
@@ -681,7 +730,10 @@ export async function runCheck(env, by = 'cron', fetchImpl = fetch, now = new Da
   const from = addDays(today, 1), to = addDays(today, cfg.check.lookaheadDays || 21);
   const { inputs, problems } = await gather(cfg, fetchImpl);
   const list = suggest(cfg, from, to, inputs, today);
-  if (inputs.sheet) list.push(...sheetSuggestions(cfg, inputs.sheet, from, to));
+  let breaks = [];
+  try { breaks = await loadBreaks(env); } catch (e) { problems.push(`Season Planner break schedules: ${e.message}`); }
+  list.push(...breakSuggestions(cfg, breaks, from, to));
+  if (inputs.sheet) list.push(...sheetSuggestions(cfg, inputs.sheet, from, to, breakDays(breaks)));
   const { added } = await saveSuggestions(env, list);
   let removed = 0;
   // Only clear stale suggestions from sources that were actually read this time.
@@ -691,6 +743,7 @@ export async function runCheck(env, by = 'cron', fetchImpl = fetch, now = new Da
   if (cfg.check.hsUrl && !problems.some((p) => p.startsWith('High school'))) okSources.add('hs');
   if (inputs.wsl.length) okSources.add('wsl');
   if (inputs.sheet) okSources.add('sheet');
+  if (!problems.some((p) => p.startsWith('Season Planner'))) okSources.add('planner');
   const keep = new Set(list.map((s) => s.source_ref));
   const { results } = await env.DB.prepare(`SELECT id, source_ref, source FROM sched_changes WHERE status = 'suggested' AND source_ref IS NOT NULL AND date >= ? AND date <= ?`).bind(from, to).all();
   for (const r of results) {
@@ -796,7 +849,7 @@ export async function handleScheduleAdmin(env, me, method, path, body, audit, fe
     try { rows = parseCSV(await getText(csv, fetchImpl)); } catch (e) { return fail(502, `Could not read the sheet (${e.message}). Is it shared “anyone with the link can view”?`); }
     if (!rows.length || /<html/i.test(rows[0].join(''))) return fail(502, 'That link did not return a sheet. Check it is shared “anyone with the link can view”.');
     const today = etToday();
-    const list = sheetSuggestions(cfg, rows, addDays(today, 1), addDays(today, 400));
+    const list = sheetSuggestions(cfg, rows, addDays(today, 1), addDays(today, 400), breakDays(await loadBreaks(env)));
     const r = await saveSuggestions(env, list);
     const sections = [...new Set(list.map((x) => x.note).filter(Boolean))];
     await audit('schedule', 'import holiday sheet', `${r.added} new, ${r.updated} updated`);

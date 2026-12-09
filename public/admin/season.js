@@ -163,6 +163,53 @@
     });
   }
   function leftOut(list) { return list.length ? ' Left out as this season only: ' + list.map(function (it) { return it.title; }).join(', ') + '.' : ''; }
+  // ---------- break schedules (a grid on a schedule item: group rows, one cell per day; '' = Normal) ----------
+  function days(it) { var sp = span(it); if (!sp || it.precision === 'month') return []; var out = []; for (var n = d2n(sp[0]); n <= d2n(sp[1]) && out.length < 60; n++) out.push(n2d(n)); return out; }
+  function blankGrid() { return { rows: GROUPS.map(function (g) { return { group: g, session: '', cells: [] }; }) }; }
+  function cleanCell(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 40); }
+  function isNormal(v) { v = cleanCell(v); return !v || /^normal$/i.test(v); }
+  function gridChanges(it) { var n = days(it).length, c = 0; ((it.grid || {}).rows || []).forEach(function (r) { for (var i = 0; i < n; i++) if (!isNormal(r.cells[i])) c++; }); return c; }
+  // what the server sends to Practice Schedule (worker/season.mjs breaksOf), to tell whether it changed since
+  function breaksOf(doc) {
+    return doc.items.filter(function (it) { return it.type === 'schedule' && publishable(it) && it.precision !== 'month' && DATE.test(it.start || '') && it.grid && (it.grid.rows || []).length; }).map(function (it) {
+      var end = DATE.test(it.end || '') && it.end >= it.start ? it.end : it.start, n = Math.min(d2n(end) - d2n(it.start) + 1, 60);
+      var rows = it.grid.rows.filter(function (r) { return GROUPS.indexOf(r.group) >= 0; }).slice(0, 24);
+      return { key: String(it.id), title: cleanCell(it.title).slice(0, 120) || 'Break', start: it.start, end: end, rows: rows.map(function (r) { return { group: r.group, session: r.session === 'AM' || r.session === 'PM' ? r.session : '' }; }),
+        cells: rows.map(function (r) { var a = []; for (var i = 0; i < n; i++) a.push(cleanCell((r.cells || [])[i] || '')); return a; }) };
+    });
+  }
+  function sameBreaks(a, b) { var k = function (l) { return JSON.stringify((l || []).map(function (x) { return [x.key, x.title, x.start, x.end, x.rows, x.cells]; })); }; return k(a) === k(b); }
+  // Fill a break's grid from the Holiday Break sheet blocks ({ dates, rows: [{ group, session, cells }] }) that overlap it.
+  // A group the sheet splits into AM and PM gets AM and PM rows; a whole-day cell then goes to both
+  // (Off / Normal), or to the session its time belongs to, with the other session Off.
+  function fillFromSheet(it, blocks) {
+    var ds = days(it), at = {}; ds.forEach(function (d, i) { at[d] = i; });
+    var use = (blocks || []).filter(function (b) { return (b.dates || []).some(function (d) { return d && d in at; }); });
+    if (!use.length) return 0;
+    var split = {}; use.forEach(function (b) { var c = {}; b.rows.forEach(function (r) { c[r.group] = (c[r.group] || 0) + 1; }); for (var g in c) if (c[g] > 1) split[g] = true; });
+    var rows = [], idx = {};
+    GROUPS.forEach(function (g) { (split[g] ? ['AM', 'PM'] : ['']).forEach(function (s) { idx[g + '|' + s] = rows.length; rows.push({ group: g, session: s, cells: ds.map(function () { return ''; }) }); }); });
+    var n = 0;
+    use.forEach(function (b) {
+      var c = {}; b.rows.forEach(function (r) { c[r.group] = (c[r.group] || 0) + 1; });
+      b.rows.forEach(function (r) {
+        if (GROUPS.indexOf(r.group) < 0) return;
+        b.dates.forEach(function (d, j) {
+          if (!d || !(d in at)) return;
+          var v = isNormal(r.cells[j]) ? '' : cleanCell(r.cells[j]), i = at[d];
+          if (!split[r.group]) { rows[idx[r.group + '|']].cells[i] = v; n++; return; }
+          if (c[r.group] > 1) { rows[idx[r.group + '|' + (r.session || 'PM')]].cells[i] = v; n++; return; }
+          // one sheet row, split grid
+          var am = rows[idx[r.group + '|AM']], pm = rows[idx[r.group + '|PM']];
+          if (isNormal(v) || /^(off|no practice)$/i.test(v)) { am.cells[i] = v; pm.cells[i] = v; }
+          else { var morning = /a\.?m\.?\s*$/i.test(v) || (!/p\.?m\.?\s*$/i.test(v) && (function (h) { return h >= 5 && h <= 10; })(parseInt(v, 10))); (morning ? am : pm).cells[i] = v; (morning ? pm : am).cells[i] = 'Off'; }
+          n++;
+        });
+      });
+    });
+    it.grid = { rows: rows };
+    return n;
+  }
   function prevSeason(s) { var y = +s.slice(0, 4) - 1; return y + '-' + String((y + 1) % 100).padStart(2, '0'); }
 
   // Each item against the calendar: private (idea/draft), new, update (with field changes) or same.
@@ -285,17 +332,30 @@
     '.sp-tbl tr.sel td{background:#E6F4F1}.sp-tbl td.c{text-align:center}',
     '.sp-x{background:none;border:0;color:#a32a14;font-size:16px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}.sp-x:hover{background:#FCE8E4}',
     '.sp-wrap{flex:1;min-width:0;overflow:auto}',
+    '.sp-grid-ed{margin-top:12px;border:1px solid var(--sp-line);border-radius:8px;padding:10px 12px;background:#fff}',
+    '.sp-grid-ed h3{margin:0;font-size:16px}',
+    '.sp-gscroll{overflow:auto;max-width:100%}',
+    '.sp-gt{border-collapse:collapse;font-size:12px}.sp-gt th,.sp-gt td{border:1px solid var(--sp-line);padding:2px;text-align:center}',
+    '.sp-gt th{font:600 11px var(--f-head);background:#F6F8F8;white-space:nowrap;padding:3px 4px}.sp-gt th.we,.sp-gt td.we{background:#F0F2F3}',
+    '.sp-gt td.g{text-align:left;white-space:nowrap;padding:2px 6px;font-weight:600;position:sticky;left:0;background:#fff;z-index:1}',
+    '.sp-gt td.g select{font-size:11px;margin-left:4px}',
+    '.sp-gt input{width:112px;font:11px var(--f-mono);border:1px solid transparent;border-radius:3px;padding:3px 2px;text-align:center;box-sizing:border-box;background:transparent}',
+    '.sp-gt input:focus{border-color:#1B2325;background:#fff;outline:none}',
+    '.sp-gt input.off{background:#FCE8E4;color:#a32a14}.sp-gt input.time{background:#E6F4F1;color:#0b4a52;font-weight:600}',
+    '.sp-gt tr.all td{background:#FFFBEA}.sp-gt tr.all input::placeholder{color:#b49a3a}',
     '@media(max-width:900px){.sp-main{flex-direction:column}.sp-ed{width:100%}}',
   ].join('\n');
 
   // ---------- state ----------
-  var S = { root: null, api: null, me: null, cal: null, plans: [], cur: null, dirty: false, past: [], future: [], tab: 'board', zoom: 4, full: false, sel: null, msg: '', cmp: '', pick: null, busy: false, newSeason: null, f: { groups: [], type: '' }, focus: null };
+  var S = { root: null, api: null, me: null, cal: null, plans: [], cur: null, dirty: false, past: [], future: [], tab: 'board', zoom: 4, full: false, sel: null, msg: '', cmp: '', pick: null, busy: false, newSeason: null, f: { groups: [], type: '' }, focus: null, sent: {}, sheet: null };
   function setMsg(t, kind) { S.msg = t ? { t: t, kind: kind || 'ok' } : ''; }
   function events() { return S.cal && S.cal.ok ? S.cal.events : []; }
   function commit(fn) {
     S.past.push(JSON.stringify(S.cur.doc)); if (S.past.length > 80) S.past.shift();
     S.future = []; fn(S.cur.doc); S.dirty = true; render();
   }
+  // grid typing: apply now, redraw after the focus has moved (Tab), and keep the focus where it went
+  function commitSoon(fn) { S.past.push(JSON.stringify(S.cur.doc)); if (S.past.length > 80) S.past.shift(); S.future = []; fn(S.cur.doc); S.dirty = true; setTimeout(render, 0); }
   function undo() { if (!S.past.length) return; S.future.push(JSON.stringify(S.cur.doc)); S.cur.doc = JSON.parse(S.past.pop()); S.dirty = true; render(); }
   function redo() { if (!S.future.length) return; S.past.push(JSON.stringify(S.cur.doc)); S.cur.doc = JSON.parse(S.future.pop()); S.dirty = true; render(); }
   function itemById(id) { return S.cur.doc.items.filter(function (x) { return x.id === id; })[0]; }
@@ -312,7 +372,7 @@
     S.root = h('div', { class: 'sp' });
     box.replaceChildren(h('p', { class: 'cp-empty' }, 'Loading…'));
     S.api('GET', '/season').then(function (o) {
-      S.me = o.me; S.cal = o.calendar; S.plans = o.plans;
+      S.me = o.me; S.cal = o.calendar; S.plans = o.plans; S.sent = o.breaks_sent || {};
       if (!S.cur) {
         var season = seasonOf(todayStr());
         openDoc({ name: 'Calendar now (' + seasonLabel(season) + ')' }, docFromCalendar(events(), season));
@@ -323,7 +383,7 @@
     }).catch(function (e) { box.replaceChildren(h('p', { class: 'cp-msg err' }, e.message)); });
   }
   function reloadCalendar() {
-    return S.api('GET', '/season').then(function (o) { S.cal = o.calendar; S.plans = o.plans; });
+    return S.api('GET', '/season').then(function (o) { S.cal = o.calendar; S.plans = o.plans; S.sent = o.breaks_sent || {}; });
   }
 
   var listening = false;
@@ -356,6 +416,8 @@
     if (!S.root) return;
     listen();
     var keep = S.root.querySelector('.sp-scroll'), sl = keep ? keep.scrollLeft : null, st = keep ? keep.scrollTop : null;
+    var ae = document.activeElement, fid = ae && S.root.contains(ae) && ae.id && /^sp-g/.test(ae.id) ? ae.id : null;
+    var gs = S.root.querySelector('.sp-gscroll'), gsl = gs ? gs.scrollLeft : 0;
     if (S.shown !== S.cur.doc.season) { sl = null; st = null; S.shown = S.cur.doc.season; } // another season: start at today, or its start
     S.root.className = 'sp' + (S.full ? ' sp-full' : '');
     var content = { board: boardTab, list: listTab, publish: publishTab, compare: compareTab }[S.tab]();
@@ -368,6 +430,8 @@
         return h('button', { type: 'button', 'aria-pressed': S.tab === t[0] ? 'true' : 'false', onclick: function () { S.tab = t[0]; render(); } }, t[1]);
       })),
       content].filter(Boolean));
+    var g2 = S.root.querySelector('.sp-gscroll'); if (g2) g2.scrollLeft = gsl;
+    if (fid) { var fe = document.getElementById(fid); if (fe) fe.focus(); }
     if (S.focus) { var fi = S.root.querySelector('#sp-ln-' + S.focus) || (S.tab === 'board' && S.root.querySelector('#sp-t')); S.focus = null; if (fi) { fi.focus(); fi.select(); } }
     var sc = S.root.querySelector('.sp-scroll');
     if (sc && sl != null) { sc.scrollLeft = sl; sc.scrollTop = st; }
@@ -509,7 +573,8 @@
         STATUS.map(function (s) { return h('span', { class: 'sp-key' }, h('i', { class: 'sp-bk ' + s[0], style: { position: 'static', height: '12px' } }), s[1]); }),
         h('span', { class: 'sp-key' }, h('span', { class: 'sp-dot', style: { display: 'inline-block', width: '7px', height: '7px', borderRadius: '50%', background: 'var(--coral)' } }), 'not on the calendar yet / changed'),
         h('span', { class: 'cp-small' }, 'Drag to move (arrow keys: a day, Shift: a week). Double-click a lane to add.')),
-      h('div', { class: 'sp-main' }, scroll, it ? editor(it) : sidePanel(undated)));
+      h('div', { class: 'sp-main' }, scroll, it ? editor(it) : sidePanel(undated)),
+      gridPanel(it));
   }
   var NEW_TITLE = { meet: 'New meet', 'team-event': 'New team event', schedule: 'New schedule change', deadline: 'New deadline' };
   function addNew(type) {
@@ -596,6 +661,11 @@
       h('label', null, 'Next season'),
       h('div', { class: 'sp-checks' }, h('label', null, h('input', { type: 'checkbox', checked: !repeats(it), onchange: function (e) { upd(function (x) { if (e.target.checked) x.carry = false; else delete x.carry; }); } }), 'This season only: don’t copy it to next season')),
       repeats(it) ? sel([['weekday', 'Copy it keeping the weekday (nearest same day of the week)'], ['date', 'Copy it keeping the calendar date']], shiftRule(it), function (v) { upd(function (x) { x.shift = v; }); }, { 'aria-label': 'How the dates move when copied' }) : null,
+      it.type === 'schedule' ? h('div', null,
+        h('label', null, 'Break schedule'),
+        it.grid ? h('p', { class: 'sp-note' }, gridChanges(it) + ' entr' + (gridChanges(it) === 1 ? 'y' : 'ies') + ' in the grid below.')
+          : h('div', null, h('p', { class: 'sp-note' }, 'Practice times by group and day for this break. Practice Schedule turns them into suggested changes.'),
+            button('Add a break schedule', function () { upd(function (x) { x.grid = blankGrid(); }); }, 'ghost', null, it.precision === 'month'))) : null,
       h('label', { for: 'sp-n' }, 'Planning note (stays in the planner)'),
       h('textarea', { id: 'sp-n', rows: 3, onchange: function (e) { upd(function (x) { x.note = e.target.value; }); } }, it.note || ''),
       probs.length ? h('p', { class: 'sp-note sp-err' }, 'This item ' + probs.join(', ') + '.') : null,
@@ -603,6 +673,53 @@
       h('div', { class: 'sp-bar', style: { marginTop: '10px' } },
         button('Duplicate', function () { var c = Object.assign(clone(it), { id: uid(), eventId: null, title: it.title + ' (copy)', status: 'idea' }); commit(function (d) { d.items.push(c); }); S.sel = c.id; render(); }, 'ghost'),
         button('Remove from plan', function () { removeItem(it); }, 'ghost')));
+  }
+
+  // ---------- break schedule grid ----------
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function cellClass(v) { return isNormal(v) ? '' : /^(off|no practice)$/i.test(cleanCell(v)) ? 'off' : 'time'; }
+  function gridPanel(it) {
+    if (!it || it.type !== 'schedule' || !it.grid) return null;
+    var ds = days(it);
+    if (!ds.length) return h('div', { class: 'sp-grid-ed' }, h('p', { class: 'sp-note' }, 'Give “' + it.title + '” exact dates to fill in its break schedule.'));
+    var rows = it.grid.rows;
+    var setCell = function (ri, i, v) { commitSoon(function () { var r = it.grid.rows[ri]; while (r.cells.length < ds.length) r.cells.push(''); r.cells[i] = isNormal(v) ? '' : cleanCell(v); }); };
+    var setAll = function (i, v) { if (!cleanCell(v)) return; commitSoon(function () { it.grid.rows.forEach(function (r) { while (r.cells.length < ds.length) r.cells.push(''); r.cells[i] = isNormal(v) ? '' : cleanCell(v); }); }); };
+    var split = function (ri) { commit(function () { var r = it.grid.rows[ri]; var am = { group: r.group, session: 'AM', cells: r.cells.slice() }, pm = { group: r.group, session: 'PM', cells: r.cells.map(function (c) { return /^(off|no practice)$/i.test(cleanCell(c)) ? c : ''; }) }; it.grid.rows.splice(ri, 1, am, pm); }); };
+    var join = function (g) { commit(function () { var l = it.grid.rows.filter(function (r) { return r.group === g; }), at = it.grid.rows.indexOf(l[0]); it.grid.rows = it.grid.rows.filter(function (r) { return r.group !== g; }); it.grid.rows.splice(at, 0, { group: g, session: '', cells: l[0].cells.slice() }); }); };
+    var fill = function () {
+      var go = function (blocks) {
+        var c = clone(it), n = fillFromSheet(c, blocks);
+        if (!n) { setMsg('The Holiday Break sheet has nothing for ' + whenText(it) + '.', 'err'); render(); return; }
+        if (gridChanges(it) && !confirm('Replace this break schedule with what the Holiday Break sheet has for ' + whenText(it) + '?')) return;
+        setMsg('Filled from the Holiday Break sheet. Check it, then publish or send it to Practice Schedule.'); commit(function () { it.grid = c.grid; });
+      };
+      if (S.sheet) return go(S.sheet);
+      setMsg('Reading the Holiday Break sheet…'); render();
+      S.api('GET', '/season/holiday-sheet').then(function (r) { S.sheet = r.blocks; setMsg(''); go(r.blocks); }).catch(function (e) { setMsg(e.message, 'err'); render(); });
+    };
+    var we = function (d) { var w = new Date(d2n(d) * 864e5).getUTCDay(); return w === 0 || w === 6; };
+    var nc = gridChanges(it);
+    return h('div', { class: 'sp-grid-ed' },
+      h('div', { class: 'sp-bar' },
+        h('h3', null, 'Break schedule: ' + it.title), h('span', { class: 'cp-small' }, whenText(it) + ' · ' + nc + ' entr' + (nc === 1 ? 'y' : 'ies') + ' (blank = the normal practice)'),
+        h('span', { class: 'sp-sp' }),
+        button('Fill from the Holiday Break sheet', fill, 'ghost', 'Copy what the Google Sheet has for these dates'),
+        button('Clear', function () { if (confirm('Set every day back to Normal?')) commit(function () { it.grid = blankGrid(); }); }, 'ghost'),
+        button('Remove break schedule', function () { if (confirm('Remove the break schedule from “' + it.title + '”?')) commit(function () { delete it.grid; }); }, 'ghost')),
+      h('p', { class: 'sp-note' }, 'Type Off, a time (6:30 - 8:30am) or leave it blank for the normal practice. A group with one row is its whole day; split it into AM and PM when both change. The yellow row sets a day for every group. Practice Schedule gets these when the break is tentative or confirmed and you publish (or send) it; coaches still approve each change.'),
+      h('datalist', { id: 'sp-cellvals' }, ['Normal', 'Off'].map(function (v) { return h('option', { value: v }); })),
+      h('div', { class: 'sp-gscroll' }, h('table', { class: 'sp-gt' },
+        h('thead', null, h('tr', null, h('th', null, ''), ds.map(function (d) { return h('th', { class: we(d) ? 'we' : '' }, DOW[new Date(d2n(d) * 864e5).getUTCDay()], h('br'), +d.slice(5, 7) + '/' + +d.slice(8)); }))),
+        h('tbody', null,
+          h('tr', { class: 'all' }, h('td', { class: 'g' }, 'All groups'), ds.map(function (d, i) { return h('td', { class: we(d) ? 'we' : '' }, h('input', { type: 'text', id: 'sp-ga-' + i, list: 'sp-cellvals', placeholder: 'set all', 'aria-label': 'All groups on ' + d, onchange: function (e) { setAll(i, e.target.value); } })); })),
+          rows.map(function (r, ri) {
+            return h('tr', null,
+              h('td', { class: 'g' }, r.group + (r.session ? ' ' + r.session : ''),
+                r.session ? (r.session === 'AM' ? h('button', { type: 'button', class: 'cp-link', style: { marginLeft: '6px', fontSize: '11px' }, onclick: function () { join(r.group); } }, 'whole day') : null)
+                  : h('button', { type: 'button', class: 'cp-link', style: { marginLeft: '6px', fontSize: '11px' }, onclick: function () { split(ri); } }, 'AM / PM')),
+              ds.map(function (d, i) { var v = r.cells[i] || ''; return h('td', { class: we(d) ? 'we' : '' }, h('input', { type: 'text', id: 'sp-g-' + ri + '-' + i, class: cellClass(v), value: v, placeholder: 'Normal', list: 'sp-cellvals', onfocus: function (e) { e.target.select(); }, 'aria-label': r.group + (r.session ? ' ' + r.session : '') + ' on ' + d, onchange: function (e) { setCell(ri, i, e.target.value); } })); }));
+          })))));
   }
 
   // ---------- list ----------
@@ -640,7 +757,8 @@
         button('+ Add meet', function () { addNew('meet'); }, 'ghost'), button('+ Add team event', function () { addNew('team-event'); }, 'ghost'),
         button('+ Add schedule change', function () { addNew('schedule'); }, 'ghost'), button('+ Add deadline', function () { addNew('deadline'); }, 'ghost'),
         h('span', { class: 'cp-small' }, 'Edit dates, names, category and status right in the table. Click a row for groups, venue and the rest. ✕ deletes from this plan (Undo brings it back).')),
-      h('div', { class: 'sp-main' }, h('div', { class: 'sp-wrap' }, table), it ? editor(it) : null));
+      h('div', { class: 'sp-main' }, h('div', { class: 'sp-wrap' }, table), it ? editor(it) : null),
+      gridPanel(it));
   }
 
   // ---------- publish ----------
@@ -671,12 +789,43 @@
         button(S.busy ? 'Publishing…' : 'Publish ' + chosen.length + ' to the calendar', function () { publish(chosen.map(function (d) { return d.item.id; })); }, '', null, !chosen.length || S.busy),
         S.dirty ? h('span', { class: 'cp-small' }, 'The plan is saved first.') : null),
       h('p', { class: 'sp-note' }, same.length + ' item' + (same.length === 1 ? '' : 's') + ' already match the calendar. ' + priv.length + ' idea or draft item' + (priv.length === 1 ? ' stays' : 's stay') + ' private.'),
+      breakSection(),
       diff.missing.length ? h('div', null,
         h('h3', { style: { fontSize: '15px', margin: '14px 0 4px' } }, 'On the calendar but not in this plan (' + diff.missing.length + ')'),
         h('p', { class: 'sp-note' }, 'Publishing never removes events. Remove these in Events & Calendar if they should go, or bring them into this plan.'),
         h('ul', null, diff.missing.map(function (r) {
           return h('li', null, r.title + ' · ' + whenText(rowToItem(r)) + ' ', button('Bring into plan', function () { commit(function (d) { d.items.push(rowToItem(r)); }); }, 'ghost'));
         }))) : null);
+  }
+  function breakSection() {
+    var doc = S.cur.doc, mine = breaksOf(doc), sent = S.sent[doc.season];
+    var drafts = doc.items.filter(function (it) { return it.type === 'schedule' && it.grid && !publishable(it); });
+    if (!mine.length && !drafts.length && !sent) return null;
+    var fromHere = sent && S.cur.id && sent.plan === S.cur.id, same = sent && sameBreaks(mine, sent.breaks || []);
+    var when = sent ? new Date(sent.sent_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    return h('div', null,
+      h('h3', { style: { fontSize: '15px', margin: '14px 0 4px' } }, 'Break schedules for Practice Schedule'),
+      mine.length ? h('ul', null, mine.map(function (b) { var it = itemById(b.key); return h('li', null, b.title + ' · ' + whenText(it) + ' · ' + gridChanges(it) + ' entr' + (gridChanges(it) === 1 ? 'y' : 'ies')); })) : h('p', { class: 'sp-note' }, 'No tentative or confirmed break in this plan has a break schedule.'),
+      drafts.length ? h('p', { class: 'sp-note' }, 'Not sent while still an idea or draft: ' + drafts.map(function (x) { return x.title; }).join(', ') + '.') : null,
+      h('p', { class: 'sp-note' }, !sent ? 'Nothing has been sent for ' + seasonLabel(doc.season) + ' yet.'
+        : (fromHere ? 'Sent from this plan ' : 'Practice Schedule has the break schedules sent from “' + sent.name + '” ') + when + ' by ' + sent.sent_by + '. ' + (same ? 'They match this plan.' : 'This plan’s are different; sending replaces them.')),
+      h('div', { class: 'sp-bar' },
+        button(S.busy ? 'Sending…' : 'Send to Practice Schedule', sendBreaksNow, sent && same ? 'ghost' : '', 'Practice Schedule suggests each change in its queue; a coach approves them', S.busy || (!mine.length && !sent)),
+        h('span', { class: 'cp-small' }, 'Publishing also sends them. Days a break schedule covers no longer come from the Holiday Break sheet.')));
+  }
+  function sendBreaksNow() {
+    if (S.busy) return;
+    var n = breaksOf(S.cur.doc).length;
+    if (!confirm(n ? 'Send ' + n + ' break schedule' + (n === 1 ? '' : 's') + ' to Practice Schedule? Its queue gets the changes as suggestions.' : 'Nothing in this plan has a break schedule. Clear what was sent for ' + seasonLabel(S.cur.doc.season) + '?')) return;
+    S.busy = true; render();
+    var go = function () {
+      return S.api('POST', '/season/' + S.cur.id + '/breaks', {}).then(function (r) {
+        S.sent[S.cur.doc.season] = r.sent;
+        setMsg('Sent to Practice Schedule: ' + r.added + ' new suggestion' + (r.added === 1 ? '' : 's') + (r.updated ? ', ' + r.updated + ' updated' : '') + (r.same ? ', ' + r.same + ' already approved' : '') + (r.removed ? ', ' + r.removed + ' no longer needed' : '') + '. Coaches approve them in Practice Schedule.');
+      });
+    };
+    var p = S.dirty || !S.cur.id ? save(false, go) : go();
+    Promise.resolve(p).catch(function (e) { setMsg(e.message, 'err'); }).then(function () { S.busy = false; render(); });
   }
   function publish(ids) {
     if (!ids.length || S.busy) return;
@@ -685,6 +834,7 @@
     var go = function () {
       return S.api('POST', '/season/' + S.cur.id + '/publish', { items: ids }).then(function (r) {
         S.cur.doc = r.doc; S.cur.updated_at = r.plan.updated_at; S.cur.published_at = r.plan.published_at; S.dirty = false; S.pick = null;
+        if (r.breaks_sent) S.sent[S.cur.doc.season] = r.breaks_sent;
         var n = r.done.filter(function (d) { return d.action === 'added' || d.action === 'updated'; }).length, skipped = r.done.filter(function (d) { return d.action === 'skipped'; });
         setMsg(n ? 'Published ' + n + ' to the calendar. The public page updates in a minute or two.' + (skipped.length ? ' ' + skipped.length + ' skipped.' : '') : 'Nothing needed publishing.');
         return reloadCalendar();
@@ -716,5 +866,5 @@
           h('tbody', null, rows.map(function (r) { return h('tr', { class: r.same ? '' : 'diff' }, h('td', null, (r.a || r.b).title), cell(r.a), cell(r.b)); })))) : null);
   }
 
-  window.NSEASeason = { mount: mount, _test: { seasonOf: seasonOf, seasonRange: seasonRange, span: span, rowToItem: rowToItem, itemToRow: itemToRow, changesFor: changesFor, docFromCalendar: docFromCalendar, moveItem: moveItem, calendarDiff: calendarDiff, packLane: packLane, comparePlans: comparePlans, lanesOf: lanesOf, problems: problems, nearSeasons: nearSeasons, whenText: whenText, blankItem: blankItem, nextYearDate: nextYearDate, copyForward: copyForward, shiftRule: shiftRule, prevSeason: prevSeason, matches: matches, lanesFor: lanesFor, oneOffs: oneOffs, repeats: repeats, markOneOffs: markOneOffs } };
+  window.NSEASeason = { mount: mount, _test: { seasonOf: seasonOf, seasonRange: seasonRange, span: span, rowToItem: rowToItem, itemToRow: itemToRow, changesFor: changesFor, docFromCalendar: docFromCalendar, moveItem: moveItem, calendarDiff: calendarDiff, packLane: packLane, comparePlans: comparePlans, lanesOf: lanesOf, problems: problems, nearSeasons: nearSeasons, whenText: whenText, blankItem: blankItem, nextYearDate: nextYearDate, copyForward: copyForward, shiftRule: shiftRule, prevSeason: prevSeason, matches: matches, lanesFor: lanesFor, days: days, blankGrid: blankGrid, gridChanges: gridChanges, breaksOf: breaksOf, sameBreaks: sameBreaks, fillFromSheet: fillFromSheet, oneOffs: oneOffs, repeats: repeats, markOneOffs: markOneOffs } };
 })();

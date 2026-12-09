@@ -7,6 +7,7 @@
 // columns the planner owns (PLAN_FIELDS) so everything else set in the Events editor (deadlines, standards, links…) stays.
 import { json, fail, clean } from './util.mjs';
 import { configured, branch, upstream } from './events.mjs';
+import { loadConfig, sheetCsvUrl, parseCSV as parseSheetCSV, parseSheetBlocks, syncBreaks } from './schedule.mjs';
 
 export const GROUPS = ['Splash', 'Tidepool', 'Riptide', 'Breakers', 'Surge', 'Senior'];
 export const STATUSES = ['idea', 'draft', 'tentative', 'confirmed'];
@@ -180,6 +181,32 @@ async function publish(env, me, items, f) {
   throw new Error('The calendar changed while publishing. Try again.');
 }
 
+// ---------- break schedules ----------
+// A schedule item (Thanksgiving, Christmas / New Year, Spring Break) can carry a grid: rows of group (+ AM/PM),
+// one cell per day of the break: '' or Normal = the usual practice, Off, or a time. Tentative and confirmed ones
+// are sent to Practice Schedule, which suggests the changes in its queue (a coach still approves each one).
+const BREAK_DATE = /^\d{4}-\d\d-\d\d$/;
+const dayCount = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5) + 1;
+export function breaksOf(doc) {
+  return (doc.items || []).filter((it) => it.type === 'schedule' && publishable(it) && it.precision !== 'month' && BREAK_DATE.test(it.start || '') && it.grid && (it.grid.rows || []).length).map((it) => {
+    const end = BREAK_DATE.test(it.end || '') && it.end >= it.start ? it.end : it.start, n = Math.min(dayCount(it.start, end), 60);
+    const rows = it.grid.rows.filter((r) => GROUPS.includes(r.group)).slice(0, 24);
+    return { key: String(it.id), title: clean(it.title, 120) || 'Break', start: it.start, end, rows: rows.map((r) => ({ group: r.group, session: r.session === 'AM' || r.session === 'PM' ? r.session : '' })),
+      cells: rows.map((r) => Array.from({ length: n }, (_, i) => clean(String(((r.cells || [])[i]) || ''), 40))) };
+  });
+}
+async function sentBreaks(env, season) {
+  const r = await env.DB.prepare(`SELECT json FROM site_data WHERE key = ?`).bind(`season-breaks:${season}`).first();
+  try { return r ? JSON.parse(r.json) : null; } catch { return null; }
+}
+async function sendBreaks(env, me, cur, doc) {
+  const breaks = breaksOf(doc);
+  const data = { plan: cur.id, name: cur.name, sent_by: me.email, sent_at: new Date().toISOString(), breaks };
+  await env.DB.prepare(`INSERT INTO site_data (key, json, updated_by) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json, updated_at = datetime('now'), updated_by = excluded.updated_by`)
+    .bind(`season-breaks:${cur.season}`, JSON.stringify(data), me.email).run();
+  return { sent: data, ...(await syncBreaks(env)) };
+}
+
 // ---------- plans ----------
 function checkDoc(doc) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return 'The plan is empty.';
@@ -196,14 +223,24 @@ const meta = (r) => ({ id: r.id, season: r.season, name: r.name, note: r.note, s
 export async function handleSeasonAdmin(env, me, method, path, body, audit, f = fetch) {
   if (method === 'GET' && path === '/season') {
     const [calendar, list] = await Promise.all([readCalendar(env, f), env.DB.prepare(`${LIST} WHERE archived = 0 ORDER BY season DESC, updated_at DESC`).all()]);
-    return json({ me: { email: me.email, owner: isOwner(me) }, calendar, plans: list.results.filter((r) => canSee(me, r)).map(meta) });
+    const sent = {};
+    for (const r of (await env.DB.prepare(`SELECT key, json FROM site_data WHERE key LIKE 'season-breaks:%'`).all()).results) { try { sent[r.key.slice(14)] = JSON.parse(r.json); } catch { /* skip */ } }
+    return json({ me: { email: me.email, owner: isOwner(me) }, calendar, plans: list.results.filter((r) => canSee(me, r)).map(meta), breaks_sent: sent });
   }
   let m = path.match(/^\/season\/(\d+)$/);
   if (method === 'GET' && m) {
     const r = await env.DB.prepare(`SELECT * FROM season_plans WHERE id = ? AND archived = 0`).bind(+m[1]).first();
     if (!r || !canSee(me, r)) return fail(404, 'That plan is gone or is not shared with you.');
     let doc; try { doc = JSON.parse(r.json); } catch { doc = { items: [] }; }
-    return json({ ...meta(r), doc });
+    return json({ ...meta(r), doc, breaks_sent: await sentBreaks(env, r.season) });
+  }
+  if (method === 'GET' && path === '/season/holiday-sheet') {
+    const csv = sheetCsvUrl((await loadConfig(env)).check.holidaySheet);
+    if (!csv) return fail(400, 'Practice Schedule has no Holiday Break sheet link (Practice Schedule › Settings).');
+    let rows;
+    try { rows = parseSheetCSV(await (await f(csv)).text()); } catch (e) { return fail(502, `Could not read the sheet (${e.message}).`); }
+    if (!rows.length || /<html/i.test(rows[0].join(''))) return fail(502, 'That link did not return a sheet. Check it is shared “anyone with the link can view”.');
+    return json({ blocks: parseSheetBlocks(rows) });
   }
   if (method === 'POST' && path === '/season') {
     const name = clean(body.name, 80);
@@ -216,7 +253,7 @@ export async function handleSeasonAdmin(env, me, method, path, body, audit, f = 
     await audit('season', 'new plan', `${body.season}: ${name}`);
     return json({ ok: true, plan: meta(await env.DB.prepare(`${LIST} WHERE id = ?`).bind(r.meta.last_row_id).first()) });
   }
-  m = path.match(/^\/season\/(\d+)\/(save|delete|share|publish)$/);
+  m = path.match(/^\/season\/(\d+)\/(save|delete|share|publish|breaks)$/);
   if (method === 'POST' && m) {
     const id = +m[1];
     const cur = await env.DB.prepare(`SELECT * FROM season_plans WHERE id = ? AND archived = 0`).bind(id).first();
@@ -247,6 +284,12 @@ export async function handleSeasonAdmin(env, me, method, path, body, audit, f = 
       await env.DB.prepare(`UPDATE season_plans SET ${sets.join(', ')}, updated_at = datetime('now'), updated_by = ? WHERE id = ?`).bind(...binds, me.email, id).run();
       return json({ ok: true, plan: meta(await env.DB.prepare(`${LIST} WHERE id = ?`).bind(id).first()) });
     }
+    if (m[2] === 'breaks') {
+      let doc; try { doc = JSON.parse(cur.json); } catch { return fail(400, 'The plan could not be read.'); }
+      const r = await sendBreaks(env, me, cur, doc);
+      await audit('season', 'send break schedules', `${cur.name}: ${r.sent.breaks.length} break(s), ${r.added} new suggestion(s)`);
+      return json({ ok: true, ...r });
+    }
     // publish: the saved plan's chosen items go to the calendar; new events get their calendar id written back.
     if (!configured(env)) return fail(503, 'The events calendar connection is not set up yet.');
     let doc; try { doc = JSON.parse(cur.json); } catch { return fail(400, 'The plan could not be read.'); }
@@ -258,8 +301,11 @@ export async function handleSeasonAdmin(env, me, method, path, body, audit, f = 
     for (const d of res.done) if (d.eventId) { const it = doc.items.find((i) => i.id === d.itemId); if (it) it.eventId = d.eventId; }
     await env.DB.prepare(`UPDATE season_plans SET json = ?, published_at = CASE WHEN ? THEN datetime('now') ELSE published_at END, updated_at = datetime('now'), updated_by = ? WHERE id = ?`)
       .bind(JSON.stringify(doc), res.commit ? 1 : 0, me.email, id).run();
+    // a plan with break schedules sends them along, so Practice Schedule matches what was just published
+    let breaks = null;
+    if (breaksOf(doc).length) { try { breaks = await sendBreaks(env, me, { ...cur, json: JSON.stringify(doc) }, doc); } catch { breaks = null; } }
     if (res.commit) await audit('season', 'publish to calendar', `${cur.name}: ${res.done.filter((d) => d.action === 'added' || d.action === 'updated').length} event(s), ${res.commit.slice(0, 7)}`);
-    return json({ ok: true, done: res.done, commit: res.commit, doc, plan: meta(await env.DB.prepare(`${LIST} WHERE id = ?`).bind(id).first()) });
+    return json({ ok: true, done: res.done, commit: res.commit, doc, breaks, breaks_sent: breaks ? breaks.sent : await sentBreaks(env, cur.season), plan: meta(await env.DB.prepare(`${LIST} WHERE id = ?`).bind(id).first()) });
   }
   return null;
 }

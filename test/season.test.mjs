@@ -267,3 +267,67 @@ test('"this season only" items are not copied forward', () => {
   // copies of repeating items don't inherit a flag
   assert.ok(d.items.every((i) => !('carry' in i)));
 });
+
+// ---------- break schedules ----------
+const S = await import('../worker/schedule.mjs');
+const { scheduleDefaults } = await import('../src/data/schedule-defaults.mjs');
+const SHEET_ROWS = S.parseCSV(readFileSync(new URL('./fixtures/holiday-sheet-2026.csv', import.meta.url), 'utf8'));
+
+test('break schedule filled from the Holiday Break sheet makes the same practice changes as the sheet', () => {
+  const cfg = scheduleDefaults();
+  const blocks = S.parseSheetBlocks(SHEET_ROWS);
+  for (const [title, start, end] of [['Christmas / New Year', '2026-12-18', '2027-01-03'], ['Thanksgiving', '2026-11-23', '2026-11-29']]) {
+    const it = P.blankItem({ title, type: 'schedule', start, end, status: 'confirmed' });
+    assert.ok(P.fillFromSheet(it, blocks) > 0);
+    const client = plain(P.breaksOf({ items: [it] })), server = W.breaksOf({ items: [plain(it)] });
+    assert.deepEqual(client, server); // the planner can tell whether what was sent is current
+    const key = (x) => `${x.date} ${x.group} ${x.session} ${x.kind} ${x.value}`;
+    const fromSheet = S.parseHolidaySheet(SHEET_ROWS, cfg).filter((x) => x.date >= start && x.date <= end).map(key).sort();
+    const fromPlanner = S.breakSuggestions(cfg, server, start, end).map((x) => key({ ...x, group: x.group_name })).sort();
+    assert.ok(fromSheet.length > 10);
+    assert.deepEqual(fromPlanner, fromSheet, title);
+  }
+});
+
+test('break grid: blank grid changes nothing, copies forward with its break, draft breaks are not sent', () => {
+  const cfg = scheduleDefaults();
+  const it = P.blankItem({ title: 'Spring Break', type: 'schedule', start: '2027-04-02', end: '2027-04-11', status: 'tentative', grid: P.blankGrid() });
+  assert.equal(P.days(it).length, 10); assert.equal(P.gridChanges(it), 0);
+  assert.equal(S.breakSuggestions(cfg, W.breaksOf({ items: [it] }), '2027-01-01', '2027-12-31').length, 0);
+  it.grid.rows[0].cells[3] = '9:00 - 10:00am'; // Splash, Mon 4/5: a morning swim
+  assert.equal(P.gridChanges(it), 1);
+  const sug = S.breakSuggestions(cfg, W.breaksOf({ items: [it] }), '2027-01-01', '2027-12-31');
+  assert.ok(sug.some((x) => x.session === 'AM' && x.kind === 'time' && x.value === '9:00 - 10:00'));
+  assert.ok(sug.every((x) => x.date === '2027-04-05' && x.group_name === 'Splash' && x.source === 'planner'));
+  const next = P.copyForward([it], '2026-27').items[0];
+  assert.equal(next.start, '2028-03-31'); assert.equal(next.grid.rows[0].cells[3], '9:00 - 10:00am'); // still the Monday
+  assert.equal(W.breaksOf({ items: [{ ...plain(it), status: 'draft' }] }).length, 0);
+  // the sheet steps aside for the days a planner break covers
+  assert.ok(S.breakDays(W.breaksOf({ items: [it] })).has('2027-04-11'));
+});
+
+test('sending break schedules puts them in the Practice Schedule queue, and resending tidies up', { skip: !DatabaseSync }, async () => {
+  const env = d1();
+  const jp = { email: 'jp@nseaswim.com', roles: ['owner'] };
+  const call = async (method, path, body = {}) => { const r = await W.handleSeasonAdmin(env, jp, method, path, body, async () => {}); return { status: r.status, json: await r.json() }; };
+  // a break that starts on a Monday a few weeks from now (the queue looks from tomorrow on)
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  let k = 21; while (new Date(day(k) + 'T12:00:00Z').getUTCDay() !== 1) k++;
+  const mon = day(k), season = P.seasonOf(mon);
+  const it = P.blankItem({ title: 'Spring Break', type: 'schedule', start: mon, end: day(k + 4), status: 'confirmed', grid: P.blankGrid() });
+  it.grid.rows.forEach((r) => { r.cells[0] = '7:00 - 8:30am'; }); // a Monday morning practice for everyone
+  const plan = (await call('POST', '/season', { name: 'Plan', season: season, doc: { v: 1, season: season, items: [plain(it)] } })).json.plan;
+  const r = await call('POST', '/season/' + plan.id + '/breaks');
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.ok(r.json.added > 0); assert.equal(r.json.sent.breaks.length, 1);
+  const q = env.db.prepare(`SELECT date, source, kind, status FROM sched_changes`).all();
+  assert.ok(q.length === r.json.added && q.every((x) => x.date === mon && x.source === 'planner' && x.status === 'suggested'));
+  assert.equal((await call('GET', '/season')).json.breaks_sent[season].plan, plan.id);
+  assert.equal((await call('GET', '/season/' + plan.id)).json.breaks_sent.breaks[0].title, 'Spring Break');
+  // Monday back to normal: resending clears those suggestions
+  it.grid.rows.forEach((x) => { x.cells[0] = ''; });
+  await call('POST', '/season/' + plan.id + '/save', { name: 'Plan', doc: { v: 1, season: season, items: [plain(it)] }, force: true });
+  const r2 = await call('POST', '/season/' + plan.id + '/breaks');
+  assert.equal(r2.json.removed, q.length);
+  assert.equal(env.db.prepare(`SELECT COUNT(*) n FROM sched_changes`).get().n, 0);
+});
