@@ -202,3 +202,36 @@ test('no calendar connection: plans still work, publish says why', { skip: !Data
   const plan = (await call('POST', '/season', { name: 'Blank', season: '2027-28', doc: { v: 1, season: '2027-28', items: [] } })).json.plan;
   assert.equal((await call('POST', '/season/' + plan.id + '/publish', { items: ['a'] })).status, 503);
 });
+
+test('copying a season forward: weekday by default, deadlines keep the date', () => {
+  // meets, breaks and holiday schedules keep their weekday, on the nearest such day a year later
+  assert.equal(P.nextYearDate('2026-11-13', 'weekday'), '2027-11-12'); // GAME Fri → Fri
+  assert.equal(P.nextYearDate('2026-11-25', 'weekday'), '2027-11-24'); // day before Thanksgiving
+  assert.equal(P.nextYearDate('2026-12-18', 'weekday'), '2027-12-17'); // Christmas break start, Friday
+  assert.equal(P.nextYearDate('2027-12-17', 'weekday'), '2028-12-15'); // across a leap year, still Friday
+  assert.equal(P.nextYearDate('2027-03-01', 'date'), '2028-03-01');
+  assert.equal(P.nextYearDate('2028-02-29', 'date'), '2029-02-28');
+  const { rows } = W.parseCSV(`id,title,start,end,precision,month_hint,type,groups,venue,status
+game,GAME Turkey Invitational,2026-11-13,2026-11-15,day,,meet,Breakers;Surge;Senior,USC,Confirmed
+winter-break,Christmas / New Year's Practice Schedule & Break,2026-12-18,2027-01-03,day,,schedule,All,,Confirmed
+spring-optout,Spring Opt-Out Deadline,2027-03-01,2027-03-01,day,,deadline,All,,Tentative
+team-lcm-may,Team LCM Meet,,,month,2027-05,meet,All,TBD,Tentative
+`);
+  const src = P.docFromCalendar(rows, '2026-27');
+  src.items[0].note = 'Hotel at the Hampton';
+  const d = P.copyForward(src.items, '2026-27');
+  assert.equal(d.season, '2027-28');
+  const by = Object.fromEntries(d.items.map((i) => [i.title, i]));
+  assert.equal(by['GAME Turkey Invitational'].start, '2027-11-12'); assert.equal(by['GAME Turkey Invitational'].end, '2027-11-14');
+  assert.equal(by['GAME Turkey Invitational'].note, 'Last season: Nov 13–15, 2026. Hotel at the Hampton');
+  const wb = by["Christmas / New Year's Practice Schedule & Break"];
+  assert.equal(wb.start, '2027-12-17'); assert.equal(wb.end, '2028-01-02');
+  assert.equal(by['Spring Opt-Out Deadline'].start, '2028-03-01');
+  assert.equal(by['Team LCM Meet'].month, '2028-05');
+  assert.ok(d.items.every((i) => i.status === 'draft' && i.eventId === null));
+  assert.ok(d.items.every((i) => P.seasonOf(P.span(i)[0]) === '2027-28'));
+  // a per-item switch wins over the type default
+  const it = P.blankItem({ type: 'deadline', shift: 'weekday', start: '2027-03-01', end: '2027-03-01' });
+  assert.equal(P.shiftRule(it), 'weekday');
+  assert.equal(P.prevSeason('2027-28'), '2026-27');
+});
