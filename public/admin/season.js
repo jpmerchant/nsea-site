@@ -126,8 +126,8 @@
   }
   function copyForward(items, fromSeason) {
     var to = (+fromSeason.slice(0, 4) + 1) + '-' + String((+fromSeason.slice(0, 4) + 2) % 100).padStart(2, '0');
-    var out = items.map(function (src) {
-      var it = Object.assign(clone(src), { id: uid(), eventId: null, status: 'draft' });
+    var out = items.filter(repeats).map(function (src) {
+      var it = Object.assign(clone(src), { id: uid(), eventId: null, status: 'draft' }); delete it.carry;
       var was = whenText(src);
       if (it.precision === 'month') { if (MONTH.test(it.month || '')) it.month = (+it.month.slice(0, 4) + 1) + it.month.slice(4); }
       else if (DATE.test(it.start || '')) {
@@ -139,6 +139,30 @@
     });
     return { v: 1, season: to, items: out.sort(byDate) };
   }
+  function repeats(it) { return it.carry !== false; }
+  // a "this season only" item (pool closed for maintenance, a one-off clinic) is left out when copying forward
+  function oneOffs(items) { return items.filter(function (it) { return !repeats(it); }); }
+  // the calendar can't hold the flag, so "From last season" takes it from that season's saved plans (by event id)
+  function markOneOffs(items, docs) {
+    var ids = {};
+    (docs || []).forEach(function (d) { (d.items || []).forEach(function (it) { if (!repeats(it) && it.eventId) ids[it.eventId] = true; }); });
+    return items.map(function (it) { return it.eventId && ids[it.eventId] ? Object.assign({}, it, { carry: false }) : it; });
+  }
+  // filters: groups (any overlap; an all-team item shows under every group) and category (calendar type)
+  function noFilter(f) { return !f || (!(f.groups || []).length && !f.type); }
+  function matches(it, f) {
+    if (noFilter(f)) return true;
+    if (f.type && it.type !== f.type) return false;
+    if ((f.groups || []).length && !f.groups.some(function (g) { return (it.groups || []).indexOf(g) >= 0; })) return false;
+    return true;
+  }
+  function lanesFor(f, items) {
+    return LANES.filter(function (lane) {
+      if (GROUPS.indexOf(lane) >= 0) return !(f && (f.groups || []).length) || f.groups.indexOf(lane) >= 0;
+      return noFilter(f) || items.some(function (it) { return lanesOf(it).indexOf(lane) >= 0; });
+    });
+  }
+  function leftOut(list) { return list.length ? ' Left out as this season only: ' + list.map(function (it) { return it.title; }).join(', ') + '.' : ''; }
   function prevSeason(s) { var y = +s.slice(0, 4) - 1; return y + '-' + String((y + 1) % 100).padStart(2, '0'); }
 
   // Each item against the calendar: private (idea/draft), new, update (with field changes) or same.
@@ -251,11 +275,21 @@
     '.sp-tbl tr.diff td{background:#FFF7E0}.sp-tbl tr.click{cursor:pointer}.sp-tbl tr.click:hover td{background:#F3F8F8}',
     '.sp-ch{font:12px var(--f-mono);color:#454b4d}.sp-ch s{color:#b42318}.sp-ch b{color:#047857;font-weight:600}',
     '.sp-warn{color:#7a5a00}.sp-err{color:#a32a14}',
+    '.sp-filter{background:#F6F8F8;border:1px solid var(--sp-line);border-radius:8px;padding:6px 10px}',
+    '.sp-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid #c9cfd1;border-radius:999px;padding:2px 9px;background:#fff;cursor:pointer;font-size:12px}',
+    '.sp-chip.on{background:var(--teal-dark,#0b5560);border-color:var(--teal-dark,#0b5560);color:#fff}.sp-chip input{position:absolute;opacity:0;pointer-events:none}',
+    '.sp-chip:focus-within{outline:2px solid #1B2325;outline-offset:1px}',
+    '.sp-tbl input[type=text],.sp-tbl input[type=date],.sp-tbl input[type=month],.sp-tbl select{font:inherit;font-size:12px;padding:2px 4px;border:1px solid #c9cfd1;border-radius:4px;box-sizing:border-box;background:#fff}',
+    '.sp-tbl input[type=text]{width:100%;min-width:180px}.sp-tbl input[type=date]{width:128px}',
+    '.sp-tbl td.when{white-space:nowrap}.sp-tbl td.when input+input{margin-left:4px}',
+    '.sp-tbl tr.sel td{background:#E6F4F1}.sp-tbl td.c{text-align:center}',
+    '.sp-x{background:none;border:0;color:#a32a14;font-size:16px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}.sp-x:hover{background:#FCE8E4}',
+    '.sp-wrap{flex:1;min-width:0;overflow:auto}',
     '@media(max-width:900px){.sp-main{flex-direction:column}.sp-ed{width:100%}}',
   ].join('\n');
 
   // ---------- state ----------
-  var S = { root: null, api: null, me: null, cal: null, plans: [], cur: null, dirty: false, past: [], future: [], tab: 'board', zoom: 4, full: false, sel: null, msg: '', cmp: '', pick: null, busy: false, newSeason: null };
+  var S = { root: null, api: null, me: null, cal: null, plans: [], cur: null, dirty: false, past: [], future: [], tab: 'board', zoom: 4, full: false, sel: null, msg: '', cmp: '', pick: null, busy: false, newSeason: null, f: { groups: [], type: '' }, focus: null };
   function setMsg(t, kind) { S.msg = t ? { t: t, kind: kind || 'ok' } : ''; }
   function events() { return S.cal && S.cal.ok ? S.cal.events : []; }
   function commit(fn) {
@@ -300,10 +334,10 @@
       var t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable), mod = e.ctrlKey || e.metaKey;
       if (mod && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-      if (typing || S.tab !== 'board') return;
+      if (typing || (S.tab !== 'board' && S.tab !== 'list')) return;
       var it = S.sel && itemById(S.sel);
       if (e.key === 'Escape') { if (S.full && !it) S.full = false; else S.sel = null; render(); return; }
-      if (!it) return;
+      if (!it || S.tab !== 'board') return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeItem(it); return; }
       var dl = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (dl) { e.preventDefault(); commit(function () { moveItem(it, dl * (e.shiftKey ? 7 : 1)); }); }
@@ -313,7 +347,8 @@
   function removeItem(it) {
     if (it.eventId && !confirm('Remove “' + it.title + '” from this plan? It stays on the public calendar; remove it there in Events & Calendar if it should go.')) return;
     commit(function (d) { d.items = d.items.filter(function (x) { return x.id !== it.id; }); });
-    S.sel = null; render();
+    if (S.sel === it.id) S.sel = null;
+    setMsg('Removed “' + it.title + '” from the plan. Undo (↶ or Ctrl+Z) brings it back.'); render();
   }
 
   // ---------- render ----------
@@ -333,6 +368,7 @@
         return h('button', { type: 'button', 'aria-pressed': S.tab === t[0] ? 'true' : 'false', onclick: function () { S.tab = t[0]; render(); } }, t[1]);
       })),
       content].filter(Boolean));
+    if (S.focus) { var fi = S.root.querySelector('#sp-ln-' + S.focus) || (S.tab === 'board' && S.root.querySelector('#sp-t')); S.focus = null; if (fi) { fi.focus(); fi.select(); } }
     var sc = S.root.querySelector('.sp-scroll');
     if (sc && sl != null) { sc.scrollLeft = sl; sc.scrollTop = st; }
     else if (sc) { var td = S.root.querySelector('.sp-today'); sc.scrollLeft = td ? Math.max(0, parseFloat(td.style.left) - 200) : 0; sc.scrollTop = 0; }
@@ -365,14 +401,18 @@
           if (!okToLeave()) return;
           var prev = prevSeason(ns), src = docFromCalendar(events(), prev);
           if (!src.items.length) { setMsg('The calendar has nothing for ' + seasonLabel(prev) + ' to copy. Open a saved ' + seasonLabel(prev) + ' plan and use “Copy to next season” instead.', 'err'); render(); return; }
-          openDoc({ name: seasonLabel(ns) + ' – from last season' }, copyForward(src.items, prev)); S.tab = 'board';
-          setMsg('Copied ' + src.items.length + ' items from the ' + seasonLabel(prev) + ' calendar, moved a year on (same weekday; deadlines keep their date). All are drafts with last season’s dates in their notes. Nothing is saved until you press Save.'); render();
+          var saved = S.plans.filter(function (p) { return p.season === prev; });
+          Promise.all(saved.map(function (p) { return S.api('GET', '/season/' + p.id).then(function (r) { return r.doc; }, function () { return null; }); })).then(function (docs) {
+            var items = markOneOffs(src.items, docs.filter(Boolean)), left = oneOffs(items), d = copyForward(items, prev);
+            openDoc({ name: seasonLabel(ns) + ' – from last season' }, d); S.tab = 'board';
+            setMsg('Copied ' + d.items.length + ' items from the ' + seasonLabel(prev) + ' calendar, moved a year on (same weekday; deadlines keep their date). All are drafts with last season’s dates in their notes.' + leftOut(left) + ' Nothing is saved until you press Save.'); render();
+          });
         }, 'ghost', 'Copy last season’s calendar into a new plan, with the dates moved a year on'),
         button('Copy this plan to next season', function () {
           if (!okToLeave()) return;
-          var from = S.cur.doc.season, d = copyForward(S.cur.doc.items, from);
+          var from = S.cur.doc.season, left = oneOffs(S.cur.doc.items), d = copyForward(S.cur.doc.items, from);
           openDoc({ name: seasonLabel(d.season) + ' – from ' + S.cur.name }, d); S.tab = 'board'; S.newSeason = d.season;
-          setMsg('Copied ' + d.items.length + ' items into a new ' + seasonLabel(d.season) + ' plan, moved a year on. All are drafts. Nothing is saved until you press Save.'); render();
+          setMsg('Copied ' + d.items.length + ' items into a new ' + seasonLabel(d.season) + ' plan, moved a year on. All are drafts.' + leftOut(left) + ' Nothing is saved until you press Save.'); render();
         }, 'ghost'),
         button('Blank', function () { if (!okToLeave()) return; openDoc({ name: seasonLabel(ns) + ' – blank' }, blankDoc(ns)); S.tab = 'board'; setMsg('Blank plan. Double-click a lane to add a meet or event.'); render(); }, 'ghost'),
         h('span', { class: 'sp-sp' }),
@@ -404,6 +444,27 @@
     }).catch(function (e) { setMsg(e.message, 'err'); render(); });
   }
 
+  // ---------- filters ----------
+  function typeList() {
+    var t = S.cal && S.cal.ok ? S.cal.types.slice() : [{ key: 'meet', label: 'Meet' }, { key: 'team-event', label: 'Team event' }, { key: 'schedule', label: 'Schedule' }, { key: 'deadline', label: 'Deadline' }];
+    S.cur.doc.items.forEach(function (it) { if (it.type && !t.some(function (x) { return x.key === it.type; })) t.push({ key: it.type, label: it.type }); });
+    return t;
+  }
+  function typeLabel(k) { var t = typeList().filter(function (x) { return x.key === k; })[0]; return t ? t.label : k; }
+  function filterBar(shown, total) {
+    var f = S.f;
+    return h('div', { class: 'sp-ctl sp-filter' },
+      h('b', null, 'Show'),
+      GROUPS.map(function (g) {
+        var on = f.groups.indexOf(g) >= 0;
+        return h('label', { class: 'sp-chip' + (on ? ' on' : ''), title: 'Only items for ' + g + ' (team-wide items included)' },
+          h('input', { type: 'checkbox', checked: on, onchange: function (e) { f.groups = GROUPS.filter(function (k) { return k === g ? e.target.checked : f.groups.indexOf(k) >= 0; }); render(); } }), g);
+      }),
+      h('label', null, 'Category ', sel([['', 'All categories']].concat(typeList().map(function (t) { return [t.key, t.label]; })), f.type, function (v) { f.type = v; render(); }, { 'aria-label': 'Category' })),
+      noFilter(f) ? h('span', { class: 'cp-small' }, 'All groups and categories (' + total + ' items)')
+        : [h('span', { class: 'cp-small' }, 'Showing ' + shown + ' of ' + total + ' items'), button('Clear filters', function () { S.f = { groups: [], type: '' }; render(); }, 'ghost')]);
+  }
+
   // ---------- board ----------
   function boardTab() {
     var doc = S.cur.doc, r = seasonRange(doc.season), d0 = d2n(r[0]), days = d2n(r[1]) - d0 + 1, z = S.zoom, W = days * z;
@@ -421,13 +482,14 @@
       if (new Date(n * 864e5).getUTCDay() === 6 && z >= 3) head.appendChild(h('div', { class: 'sp-wk', style: { left: x + 'px' } }, +ds.slice(8)));
     }
     var today = todayStr(), tx = today >= r[0] && today <= r[1] ? (d2n(today) - d0) * z : null;
-    var lanes = LANES.map(function (lane) {
-      var list = doc.items.filter(function (it) { return lanesOf(it).indexOf(lane) >= 0 && span(it); });
+    var vis = doc.items.filter(function (it) { return matches(it, S.f); });
+    var lanes = lanesFor(S.f, vis).map(function (lane) {
+      var list = vis.filter(function (it) { return lanesOf(it).indexOf(lane) >= 0 && span(it); });
       var pk = packLane(list, minDays), H = pk.rows * ROW_H + 6;
       var track = h('div', { class: 'sp-track', style: { width: W + 'px', height: H + 'px' }, ondblclick: function (e) {
         if (e.target !== track) return;
         var rect = track.getBoundingClientRect(), dt = n2d(d0 + Math.floor((e.clientX - rect.left) / z));
-        var g = GROUPS.indexOf(lane) >= 0 ? [lane] : GROUPS.slice(), sch = lane === 'Schedule & deadlines';
+        var g = GROUPS.indexOf(lane) >= 0 ? [lane] : S.f.groups.length && lane !== 'Whole team' ? S.f.groups.slice() : GROUPS.slice(), sch = lane === 'Schedule & deadlines';
         var it = blankItem({ start: dt, end: dt, month: dt.slice(0, 7), groups: g, infoOnly: lane === 'Info only', status: 'idea', type: sch ? 'schedule' : 'meet', title: sch ? 'New schedule change' : 'New meet' });
         commit(function (d) { d.items.push(it); }); S.sel = it.id; render();
       } },
@@ -436,10 +498,11 @@
         list.map(function (it) { return bar(it, pk.at[it.id], d0, z, minDays, kindOf[it.id]); }));
       return h('div', { class: 'sp-lane' }, h('div', { class: 'sp-lab', style: { minHeight: H + 'px' } }, lane), track);
     });
-    var undated = doc.items.filter(function (it) { return !span(it); });
+    var undated = vis.filter(function (it) { return !span(it); });
     var scroll = h('div', { class: 'sp-scroll' }, h('div', { class: 'sp-grid', style: { width: (W + LANE_W) + 'px' } }, head, lanes));
     var it = S.sel && itemById(S.sel);
     return h('div', null,
+      filterBar(vis.length, doc.items.length),
       h('div', { class: 'sp-ctl' },
         button('+ Add meet', function () { addNew('meet'); }, 'ghost'), button('+ Add team event', function () { addNew('team-event'); }, 'ghost'),
         h('label', null, 'Zoom ', sel([[3, 'Season'], [4, 'Normal'], [6, 'Wide'], [9, 'Widest']], z, function (v) { S.zoom = +v; render(); })),
@@ -448,17 +511,19 @@
         h('span', { class: 'cp-small' }, 'Drag to move (arrow keys: a day, Shift: a week). Double-click a lane to add.')),
       h('div', { class: 'sp-main' }, scroll, it ? editor(it) : sidePanel(undated)));
   }
+  var NEW_TITLE = { meet: 'New meet', 'team-event': 'New team event', schedule: 'New schedule change', deadline: 'New deadline' };
   function addNew(type) {
     var s = seasonOf(todayStr()) === S.cur.doc.season ? todayStr() : seasonRange(S.cur.doc.season)[0];
-    var it = blankItem({ type: type, title: type === 'meet' ? 'New meet' : 'New team event', start: s, end: s, month: s.slice(0, 7) });
-    commit(function (d) { d.items.push(it); }); S.sel = it.id; render();
+    var it = blankItem({ type: type, title: NEW_TITLE[type] || 'New item', start: s, end: s, month: s.slice(0, 7), groups: S.f.groups.length ? S.f.groups.slice() : GROUPS.slice() });
+    if (S.f.type && S.f.type !== type) S.f.type = ''; // keep the new item in view
+    commit(function (d) { d.items.push(it); }); S.sel = it.id; S.focus = it.id; render();
   }
   function bar(it, row, d0, z, minDays, kind) {
     var sp = span(it), a = d2n(sp[0]) - d0, len = d2n(sp[1]) - d2n(sp[0]) + 1;
     var el = h('div', {
       class: 'sp-bk ' + it.status + (it.type === 'meet' ? '' : ' other') + (it.precision === 'month' ? ' month' : '') + (S.sel === it.id ? ' sel' : ''),
       style: { left: a * z + 'px', top: (3 + row * ROW_H) + 'px', width: Math.max(len, minDays) * z + 'px' },
-      title: it.title + ' · ' + whenText(it) + ' · ' + STATUS.filter(function (s) { return s[0] === it.status; })[0][1] + (kind === 'new' ? ' · not on the calendar yet' : kind === 'update' ? ' · changed since it was published' : ''),
+      title: it.title + ' · ' + whenText(it) + ' · ' + STATUS.filter(function (s) { return s[0] === it.status; })[0][1] + (kind === 'new' ? ' · not on the calendar yet' : kind === 'update' ? ' · changed since it was published' : '') + (repeats(it) ? '' : ' · this season only'),
     }, (kind === 'new' || kind === 'update') ? h('span', { class: 'sp-dot' }) : null, it.title);
     el.addEventListener('pointerdown', function (e) { if (e.button !== 0) return; startDrag(e, el, it, z); });
     return el;
@@ -528,8 +593,9 @@
       sel([['', '— not set —']].concat(venues.map(function (v) { return [v.key, v.name + (v.city ? ' (' + v.city + ')' : '')]; })).concat(it.venue && !venues.some(function (v) { return v.key === it.venue; }) ? [[it.venue, it.venue + ' (not in venues)']] : []), it.venue, function (v) { upd(function (x) { x.venue = v; }); }),
       h('p', { class: 'sp-note' }, 'New venues are added in Events & Calendar › Venues.'),
       h('div', { class: 'sp-checks', style: { marginTop: '8px' } }, h('label', null, h('input', { type: 'checkbox', checked: !!it.infoOnly, onchange: function (e) { upd(function (x) { x.infoOnly = e.target.checked; }); } }), 'For information only: NSEA is not entering swimmers')),
-      h('label', null, 'When copied to next season'),
-      sel([['weekday', 'Keep the weekday (nearest same day of the week)'], ['date', 'Keep the calendar date']], shiftRule(it), function (v) { upd(function (x) { x.shift = v; }); }),
+      h('label', null, 'Next season'),
+      h('div', { class: 'sp-checks' }, h('label', null, h('input', { type: 'checkbox', checked: !repeats(it), onchange: function (e) { upd(function (x) { if (e.target.checked) x.carry = false; else delete x.carry; }); } }), 'This season only: don’t copy it to next season')),
+      repeats(it) ? sel([['weekday', 'Copy it keeping the weekday (nearest same day of the week)'], ['date', 'Copy it keeping the calendar date']], shiftRule(it), function (v) { upd(function (x) { x.shift = v; }); }, { 'aria-label': 'How the dates move when copied' }) : null,
       h('label', { for: 'sp-n' }, 'Planning note (stays in the planner)'),
       h('textarea', { id: 'sp-n', rows: 3, onchange: function (e) { upd(function (x) { x.note = e.target.value; }); } }, it.note || ''),
       probs.length ? h('p', { class: 'sp-note sp-err' }, 'This item ' + probs.join(', ') + '.') : null,
@@ -543,19 +609,38 @@
   function listTab() {
     var doc = S.cur.doc, diff = calendarDiff(doc, events(), doc.season), kind = {};
     diff.items.forEach(function (d) { kind[d.item.id] = d.kind; });
-    var CAL = { private: 'Not published (private)', new: 'Not on the calendar yet', update: 'Changed since published', same: 'On the calendar' };
-    var venueName = {}; (S.cal && S.cal.ok ? S.cal.venues : []).forEach(function (v) { venueName[v.key] = v.name; });
-    var items = doc.items.slice().sort(byDate);
+    var CAL = { private: 'Private', new: 'Not on the calendar yet', update: 'Changed since published', same: 'On the calendar' };
+    var types = typeList().map(function (t) { return [t.key, t.label]; });
+    var items = doc.items.filter(function (it) { return matches(it, S.f); }).sort(byDate);
+    var upd = function (it, fn) { commit(function () { fn(it); }); };
+    var stop = function (e) { e.stopPropagation(); };
+    var whenCell = function (it) {
+      if (it.precision === 'month') return h('td', { class: 'when' }, h('input', { type: 'month', value: it.month || '', 'aria-label': 'Month for ' + it.title, onclick: stop, onchange: function (e) { upd(it, function (x) { x.month = e.target.value; }); } }), h('div', { class: 'cp-small' }, 'month only'));
+      return h('td', { class: 'when' },
+        h('input', { type: 'date', value: it.start || '', 'aria-label': 'Start of ' + it.title, onclick: stop, onchange: function (e) { upd(it, function (x) { var len = DATE.test(x.start || '') && DATE.test(x.end || '') ? d2n(x.end) - d2n(x.start) : 0; x.start = e.target.value; x.end = DATE.test(x.start) ? addDays(x.start, Math.max(0, len)) : ''; x.month = (x.start || '').slice(0, 7); }); } }),
+        h('input', { type: 'date', value: it.end || '', 'aria-label': 'End of ' + it.title, onclick: stop, onchange: function (e) { upd(it, function (x) { x.end = e.target.value; }); } }));
+    };
+    var it = S.sel && itemById(S.sel);
+    var table = items.length ? h('table', { class: 'sp-tbl' },
+      h('thead', null, h('tr', null, ['When', 'Name', 'Category', 'Groups', 'Status', 'Repeats next season', 'Calendar', ''].map(function (t) { return h('th', null, t); }))),
+      h('tbody', null, items.map(function (x) {
+        return h('tr', { class: 'click' + (S.sel === x.id ? ' sel' : ''), onclick: function (e) { if (/^(INPUT|SELECT|OPTION|BUTTON)$/.test(e.target.tagName)) return; S.sel = x.id; render(); } },
+          whenCell(x),
+          h('td', null, h('input', { type: 'text', id: 'sp-ln-' + x.id, value: x.title, 'aria-label': 'Name', onclick: stop, onchange: function (e) { upd(x, function (y) { y.title = e.target.value; }); } }), x.infoOnly ? h('div', { class: 'cp-small' }, 'info only') : null),
+          h('td', null, sel(types, x.type, function (v) { upd(x, function (y) { y.type = v; }); }, { 'aria-label': 'Category', onclick: stop })),
+          h('td', { title: 'Click the row to change groups' }, allGroups(x) ? 'All' : (x.groups.join(', ') || h('span', { class: 'sp-err' }, 'none'))),
+          h('td', null, sel(STATUS, x.status, function (v) { upd(x, function (y) { y.status = v; }); }, { 'aria-label': 'Status', onclick: stop })),
+          h('td', { class: 'c' }, h('input', { type: 'checkbox', checked: repeats(x), 'aria-label': 'Copy ' + x.title + ' to next season', title: repeats(x) ? 'Copied to next season' : 'This season only', onclick: stop, onchange: function (e) { upd(x, function (y) { if (e.target.checked) delete y.carry; else y.carry = false; }); } })),
+          h('td', { class: kind[x.id] === 'update' || kind[x.id] === 'new' ? 'sp-warn' : '' }, CAL[kind[x.id]]),
+          h('td', null, h('button', { type: 'button', class: 'sp-x', title: 'Delete “' + x.title + '” from this plan', 'aria-label': 'Delete ' + x.title, onclick: function (e) { e.stopPropagation(); removeItem(x); } }, '✕')));
+      }))) : h('p', { class: 'cp-empty' }, doc.items.length ? 'Nothing matches the filters.' : 'No items yet. Add one above.');
     return h('div', null,
-      items.length ? h('table', { class: 'sp-tbl' },
-        h('thead', null, h('tr', null, ['When', 'Name', 'Groups', 'Venue', 'Status', 'Calendar'].map(function (t) { return h('th', null, t); }))),
-        h('tbody', null, items.map(function (it) {
-          return h('tr', { class: 'click', onclick: function (e) { if (e.target.tagName === 'SELECT' || e.target.tagName === 'OPTION') return; S.sel = it.id; S.tab = 'board'; render(); } },
-            h('td', null, whenText(it)), h('td', null, it.title, it.infoOnly ? h('span', { class: 'cp-small' }, ' · info only') : null),
-            h('td', null, allGroups(it) ? 'All' : it.groups.join(', ')), h('td', null, venueName[it.venue] || it.venue || '—'),
-            h('td', null, sel(STATUS, it.status, function (v) { commit(function () { it.status = v; }); })),
-            h('td', { class: kind[it.id] === 'update' || kind[it.id] === 'new' ? 'sp-warn' : '' }, CAL[kind[it.id]]));
-        }))) : h('p', { class: 'cp-empty' }, 'No items yet.'));
+      filterBar(items.length, doc.items.length),
+      h('div', { class: 'sp-ctl' },
+        button('+ Add meet', function () { addNew('meet'); }, 'ghost'), button('+ Add team event', function () { addNew('team-event'); }, 'ghost'),
+        button('+ Add schedule change', function () { addNew('schedule'); }, 'ghost'), button('+ Add deadline', function () { addNew('deadline'); }, 'ghost'),
+        h('span', { class: 'cp-small' }, 'Edit dates, names, category and status right in the table. Click a row for groups, venue and the rest. ✕ deletes from this plan (Undo brings it back).')),
+      h('div', { class: 'sp-main' }, h('div', { class: 'sp-wrap' }, table), it ? editor(it) : null));
   }
 
   // ---------- publish ----------
@@ -631,5 +716,5 @@
           h('tbody', null, rows.map(function (r) { return h('tr', { class: r.same ? '' : 'diff' }, h('td', null, (r.a || r.b).title), cell(r.a), cell(r.b)); })))) : null);
   }
 
-  window.NSEASeason = { mount: mount, _test: { seasonOf: seasonOf, seasonRange: seasonRange, span: span, rowToItem: rowToItem, itemToRow: itemToRow, changesFor: changesFor, docFromCalendar: docFromCalendar, moveItem: moveItem, calendarDiff: calendarDiff, packLane: packLane, comparePlans: comparePlans, lanesOf: lanesOf, problems: problems, nearSeasons: nearSeasons, whenText: whenText, blankItem: blankItem, nextYearDate: nextYearDate, copyForward: copyForward, shiftRule: shiftRule, prevSeason: prevSeason } };
+  window.NSEASeason = { mount: mount, _test: { seasonOf: seasonOf, seasonRange: seasonRange, span: span, rowToItem: rowToItem, itemToRow: itemToRow, changesFor: changesFor, docFromCalendar: docFromCalendar, moveItem: moveItem, calendarDiff: calendarDiff, packLane: packLane, comparePlans: comparePlans, lanesOf: lanesOf, problems: problems, nearSeasons: nearSeasons, whenText: whenText, blankItem: blankItem, nextYearDate: nextYearDate, copyForward: copyForward, shiftRule: shiftRule, prevSeason: prevSeason, matches: matches, lanesFor: lanesFor, oneOffs: oneOffs, repeats: repeats, markOneOffs: markOneOffs } };
 })();
