@@ -235,3 +235,35 @@ team-lcm-may,Team LCM Meet,,,month,2027-05,meet,All,TBD,Tentative
   assert.equal(P.shiftRule(it), 'weekday');
   assert.equal(P.prevSeason('2027-28'), '2026-27');
 });
+
+test('filters by group and category', () => {
+  const meet = P.blankItem({ title: 'Surge meet', type: 'meet', groups: ['Surge', 'Senior'], start: '2026-11-13', end: '2026-11-15' });
+  const all = P.blankItem({ title: 'Banquet', type: 'team-event', start: '2027-05-01', end: '2027-05-01' });
+  const brk = P.blankItem({ title: 'Winter break', type: 'schedule', start: '2026-12-18', end: '2027-01-03' });
+  const items = [meet, all, brk];
+  const pick = (f) => items.filter((i) => P.matches(i, f)).map((i) => i.title);
+  assert.deepEqual(pick({ groups: [], type: '' }), ['Surge meet', 'Banquet', 'Winter break']);
+  assert.deepEqual(pick({ groups: ['Senior'], type: '' }), ['Surge meet', 'Banquet', 'Winter break']); // team-wide items show for every group
+  assert.deepEqual(pick({ groups: ['Splash'], type: '' }), ['Banquet', 'Winter break']);
+  assert.deepEqual(pick({ groups: ['Splash', 'Surge'], type: 'meet' }), ['Surge meet']);
+  assert.deepEqual(pick({ groups: [], type: 'schedule' }), ['Winter break']);
+  // board lanes: only the chosen groups, plus the shared lanes that still have something in them
+  assert.deepEqual(plain(P.lanesFor({ groups: ['Surge'], type: 'meet' }, [meet])), ['Surge']);
+  assert.deepEqual(plain(P.lanesFor({ groups: ['Splash'], type: '' }, [all, brk])), ['Splash', 'Whole team', 'Schedule & deadlines']);
+  assert.equal(P.lanesFor({ groups: [], type: '' }, []).length, 9);
+});
+
+test('"this season only" items are not copied forward', () => {
+  const closed = P.blankItem({ title: 'Earl Jackson closed for maintenance', type: 'schedule', start: '2026-08-17', end: '2026-08-28', eventId: 'ej-closed', carry: false });
+  const meet = P.blankItem({ title: 'GAME Turkey Invitational', start: '2026-11-13', end: '2026-11-15', eventId: 'game' });
+  assert.equal(P.repeats(closed), false); assert.equal(P.repeats(meet), true);
+  const d = P.copyForward([closed, meet], '2026-27');
+  assert.deepEqual(plain(d.items.map((i) => i.title)), ['GAME Turkey Invitational']);
+  assert.deepEqual(plain(P.oneOffs([closed, meet]).map((i) => i.title)), ['Earl Jackson closed for maintenance']);
+  // from the calendar (which has no such flag): the flag comes from last season's saved plans, by event id
+  const fromCal = [Object.assign({}, closed, { carry: undefined }), meet].map((i) => { const c = Object.assign({}, i); delete c.carry; return c; });
+  const marked = P.markOneOffs(fromCal, [{ items: [closed] }]);
+  assert.deepEqual(plain(P.copyForward(marked, '2026-27').items.map((i) => i.title)), ['GAME Turkey Invitational']);
+  // copies of repeating items don't inherit a flag
+  assert.ok(d.items.every((i) => !('carry' in i)));
+});
