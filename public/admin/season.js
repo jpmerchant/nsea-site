@@ -110,6 +110,37 @@
     var len = DATE.test(it.end || '') ? d2n(it.end) - d2n(it.start) : 0;
     it.start = addDays(it.start, n); it.end = addDays(it.start, Math.max(0, len)); it.month = it.start.slice(0, 7);
   }
+  // ---------- copying a season forward ----------
+  // How an item moves to next season (jp, 2026-12-09): by default it keeps its weekday, landing on the same weekday
+  // nearest the same date a year later (a Fri–Sun meet stays Fri–Sun, the Christmas break keeps lining up with the
+  // school break, the day before Thanksgiving stays the day before). Deadlines keep their calendar date instead.
+  // Any item can be switched in the editor (it.shift = 'weekday' | 'date').
+  function shiftRule(it) { return it.shift === 'date' || it.shift === 'weekday' ? it.shift : it.type === 'deadline' ? 'date' : 'weekday'; }
+  function sameDateNextYear(d) { var md = d.slice(5) === '02-29' ? '02-28' : d.slice(5); return (+d.slice(0, 4) + 1) + '-' + md; }
+  function nextYearDate(d, rule) {
+    var t = sameDateNextYear(d);
+    if (rule === 'date') return t;
+    var want = new Date(d2n(d) * 864e5).getUTCDay();
+    for (var k = 0; k <= 3; k++) for (var sg = -1; sg <= 1; sg += 2) { var c = d2n(t) + sg * k; if (new Date(c * 864e5).getUTCDay() === want) return n2d(c); }
+    return t;
+  }
+  function copyForward(items, fromSeason) {
+    var to = (+fromSeason.slice(0, 4) + 1) + '-' + String((+fromSeason.slice(0, 4) + 2) % 100).padStart(2, '0');
+    var out = items.map(function (src) {
+      var it = Object.assign(clone(src), { id: uid(), eventId: null, status: 'draft' });
+      var was = whenText(src);
+      if (it.precision === 'month') { if (MONTH.test(it.month || '')) it.month = (+it.month.slice(0, 4) + 1) + it.month.slice(4); }
+      else if (DATE.test(it.start || '')) {
+        var len = DATE.test(it.end || '') ? Math.max(0, d2n(it.end) - d2n(it.start)) : 0;
+        it.start = nextYearDate(it.start, shiftRule(src)); it.end = addDays(it.start, len); it.month = it.start.slice(0, 7);
+      }
+      it.note = ('Last season: ' + was + (src.note ? '. ' + src.note : '')).slice(0, 500);
+      return it;
+    });
+    return { v: 1, season: to, items: out.sort(byDate) };
+  }
+  function prevSeason(s) { var y = +s.slice(0, 4) - 1; return y + '-' + String((y + 1) % 100).padStart(2, '0'); }
+
   // Each item against the calendar: private (idea/draft), new, update (with field changes) or same.
   function calendarDiff(doc, events, season) {
     var byId = {}; (events || []).forEach(function (r) { byId[r.id] = r; });
@@ -330,6 +361,19 @@
         h('span', { class: 'cp-small' }, 'New plan for'),
         sel(seasons.map(function (s) { return [s, seasonLabel(s)]; }), ns, function (v) { S.newSeason = v; render(); }, { 'aria-label': 'Season for a new plan' }),
         button('From the calendar', function () { if (!okToLeave()) return; openDoc({ name: seasonLabel(ns) + ' – draft' }, docFromCalendar(events(), ns)); S.tab = 'board'; setMsg('Started from what is on the calendar for ' + seasonLabel(ns) + '. Nothing is saved until you press Save, and nothing reaches the calendar until you publish.'); render(); }, 'ghost'),
+        button('From last season', function () {
+          if (!okToLeave()) return;
+          var prev = prevSeason(ns), src = docFromCalendar(events(), prev);
+          if (!src.items.length) { setMsg('The calendar has nothing for ' + seasonLabel(prev) + ' to copy. Open a saved ' + seasonLabel(prev) + ' plan and use “Copy to next season” instead.', 'err'); render(); return; }
+          openDoc({ name: seasonLabel(ns) + ' – from last season' }, copyForward(src.items, prev)); S.tab = 'board';
+          setMsg('Copied ' + src.items.length + ' items from the ' + seasonLabel(prev) + ' calendar, moved a year on (same weekday; deadlines keep their date). All are drafts with last season’s dates in their notes. Nothing is saved until you press Save.'); render();
+        }, 'ghost', 'Copy last season’s calendar into a new plan, with the dates moved a year on'),
+        button('Copy this plan to next season', function () {
+          if (!okToLeave()) return;
+          var from = S.cur.doc.season, d = copyForward(S.cur.doc.items, from);
+          openDoc({ name: seasonLabel(d.season) + ' – from ' + S.cur.name }, d); S.tab = 'board'; S.newSeason = d.season;
+          setMsg('Copied ' + d.items.length + ' items into a new ' + seasonLabel(d.season) + ' plan, moved a year on. All are drafts. Nothing is saved until you press Save.'); render();
+        }, 'ghost'),
         button('Blank', function () { if (!okToLeave()) return; openDoc({ name: seasonLabel(ns) + ' – blank' }, blankDoc(ns)); S.tab = 'board'; setMsg('Blank plan. Double-click a lane to add a meet or event.'); render(); }, 'ghost'),
         h('span', { class: 'sp-sp' }),
         S.cur.id && mine() ? button('Delete plan', function () {
@@ -484,6 +528,8 @@
       sel([['', '— not set —']].concat(venues.map(function (v) { return [v.key, v.name + (v.city ? ' (' + v.city + ')' : '')]; })).concat(it.venue && !venues.some(function (v) { return v.key === it.venue; }) ? [[it.venue, it.venue + ' (not in venues)']] : []), it.venue, function (v) { upd(function (x) { x.venue = v; }); }),
       h('p', { class: 'sp-note' }, 'New venues are added in Events & Calendar › Venues.'),
       h('div', { class: 'sp-checks', style: { marginTop: '8px' } }, h('label', null, h('input', { type: 'checkbox', checked: !!it.infoOnly, onchange: function (e) { upd(function (x) { x.infoOnly = e.target.checked; }); } }), 'For information only: NSEA is not entering swimmers')),
+      h('label', null, 'When copied to next season'),
+      sel([['weekday', 'Keep the weekday (nearest same day of the week)'], ['date', 'Keep the calendar date']], shiftRule(it), function (v) { upd(function (x) { x.shift = v; }); }),
       h('label', { for: 'sp-n' }, 'Planning note (stays in the planner)'),
       h('textarea', { id: 'sp-n', rows: 3, onchange: function (e) { upd(function (x) { x.note = e.target.value; }); } }, it.note || ''),
       probs.length ? h('p', { class: 'sp-note sp-err' }, 'This item ' + probs.join(', ') + '.') : null,
@@ -585,5 +631,5 @@
           h('tbody', null, rows.map(function (r) { return h('tr', { class: r.same ? '' : 'diff' }, h('td', null, (r.a || r.b).title), cell(r.a), cell(r.b)); })))) : null);
   }
 
-  window.NSEASeason = { mount: mount, _test: { seasonOf: seasonOf, seasonRange: seasonRange, span: span, rowToItem: rowToItem, itemToRow: itemToRow, changesFor: changesFor, docFromCalendar: docFromCalendar, moveItem: moveItem, calendarDiff: calendarDiff, packLane: packLane, comparePlans: comparePlans, lanesOf: lanesOf, problems: problems, nearSeasons: nearSeasons, whenText: whenText, blankItem: blankItem } };
+  window.NSEASeason = { mount: mount, _test: { seasonOf: seasonOf, seasonRange: seasonRange, span: span, rowToItem: rowToItem, itemToRow: itemToRow, changesFor: changesFor, docFromCalendar: docFromCalendar, moveItem: moveItem, calendarDiff: calendarDiff, packLane: packLane, comparePlans: comparePlans, lanesOf: lanesOf, problems: problems, nearSeasons: nearSeasons, whenText: whenText, blankItem: blankItem, nextYearDate: nextYearDate, copyForward: copyForward, shiftRule: shiftRule, prevSeason: prevSeason } };
 })();
