@@ -1,10 +1,10 @@
 # NSEA Swim site rebuild: migration inventory
 
-_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 110 pages in the new structure._
+_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 114 pages in the new structure._
 
 Status key: **ready** = already built, HTML saved in `legacy/` · **pull** = lives on BUILD, content must be pulled · **rebuild** = exists today but merged/redesigned · **new** = does not exist yet.
 
-Counts: rebuild 16 · done 77 · ready 14 · new 3
+Counts: rebuild 15 · done 82 · ready 14 · new 3
 
 ## 1. Live page -> new location
 
@@ -55,7 +55,7 @@ Counts: rebuild 16 · done 77 · ready 14 · new 3
 | `/safe-sport` | `/about/safe-sport/` | done |
 | `/newsletters` | `/families/newsletter/` + `/families/newsletter/archive/` | rebuild, done |
 | `/team-records---lcm` | `/times/records/individual/` | ready |
-| `/imx-progress` | `/times/standards/imx-imr/` + `/times/standards/imx-imr/about/` | rebuild, done |
+| `/imx-progress` | `/times/imx-imr/` | ready |
 | `/current` | `/families/newsletter/` + `/families/newsletter/current/` | rebuild, done |
 | `/lcm---relay-team-records` | `/times/records/relays/` | ready |
 | `/top-5-relays---lcm` | `/times/top-times/` + `/times/top-times/relays/` | rebuild, ready |
@@ -70,7 +70,7 @@ Counts: rebuild 16 · done 77 · ready 14 · new 3
 | `/training-zone-cheat-sheet` | `/training/zones/` | done |
 | `/swim-suit-guide` | `/meets/uniform/` | done |
 | `/test-page` | _retired: Test page_ | retired |
-| `/imr-/-imx-progress` | `/times/standards/imx-imr/` + `/times/standards/imx-imr/progress/` | rebuild, ready |
+| `/imr-/-imx-progress` | `/times/imx-imr/` | ready |
 | `/agility` | `/training/same/agility/` | done |
 | `/rpe-information` | `/training/rpe/` | done |
 | `/caffeine---energy-drinks--a-quick-guide` | `/training/same/education/caffeine-guide/` | done |
@@ -167,8 +167,11 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/families/how-to/opt-out-of-meets/` | Opt Out of Meets | page | done | `/opt-out-of-meets` | - |
 | `/families/how-to/session-opt-out/` | Session & Season Opt-Out | page | done | `/opt-out---intent-information` | 2026 - 27/2026 - 27 Session and Season Opt Out.odt |
 | `/families/newsletter/` | Newsletter | hub | rebuild | `/current`, `/newsletters` | - |
-| `/families/newsletter/current/` | Current Issue | tool | done | `/current` | content/newsletters/nsea-newsletter-10-17-2026.html |
-| `/families/newsletter/archive/` | Newsletter Archive | page | done | `/newsletters` | content/newsletters/nsea-newsletter-10-03-2026.html |
+| `/families/newsletter/current/` | Current Issue | tool | done | `/current` | Newest issue in src/data/newsletters.mjs (add issues with scripts/add-newsletter.mjs) |
+| `/families/newsletter/archive/` | Newsletter Archive | page | done | `/newsletters` | Issues listed in src/data/newsletters.mjs; earlier PDF issues in src/content/families/newsletter/archive.md |
+| `/families/newsletter/issues/2026-12-04/` | Newsletter, Week of 12/04/2026 | page | done | - | - |
+| `/families/newsletter/issues/2026-10-17/` | Newsletter, Week of 10/17/2026 | page | done | - | - |
+| `/families/newsletter/issues/2026-10-03/` | Newsletter, Week of 10/03/2026 | page | done | - | - |
 | `/families/newsletter/thought-of-the-month/` | Thought of the Month | tool | done | - | The archive is edited in the admin console (Content, Thought of the Month) |
 | `/families/newsletter/athlete-spotlights/` | Athlete Spotlights | page | done | - | Edited in the admin console (Content, Athlete Spotlights) |
 | `/families/newsletter/athlete-recognition/` | Athlete Recognition | page | done | - | Edited in the admin console (Content, Recognition) |
@@ -187,6 +190,8 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/meets/uniform/` | Meet Uniform | page | done | `/swim-suit-guide` | Pictures/NSEA/Caps/Meet Caps (cap proofs); FINIS Suit Guide.pdf |
 | `/meets/pools/` | Meet Pools | page | done | `/meet-pools` | - |
 | `/meets/recaps/` | Meet Recaps | hub | new | - | content/recaps/ |
+| `/meets/recaps/game-thanksgiving-2026/` | GAME Thanksgiving Turkey Invite 2026 | tool | done | - | Project: claude/newsletter-inserts/meet-recap-game-thanksgiving-2026.html |
+| `/meets/recaps/halloween-bash-2026/` | Halloween Bash 2026 (BAC) | tool | done | - | Project: claude/newsletter-inserts/meet-recap-halloween-bash-2026.html |
 | `/meets/recaps/october-suprise-2026/` | October Suprise 2026 | tool | done | - | content/recaps/meet-recap-october-suprise-2026.html; content/recaps/october-suprise-2026-analysis.html |
 | `/meets/recaps/october-suprise-2026-analysis/` | October Suprise 2026: Analysis | tool | done | - | content/recaps/october-suprise-2026-analysis.html |
 | `/meets/recaps/fall-frenzy-2026/` | Fall Frenzy 2026 (BAC v NSEA) | tool | done | - | Project: claude/newsletter-inserts/meet-recap-fall-frenzy-2026.html |
@@ -197,9 +202,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/times/standards/compare-all-ages/` | Comparison, All Ages | tool | done | `/scy---comparison-all-ages` | tools/standards/NSEA SCY Time Standards - All Ages Ranked.html |
 | `/times/standards/national-qualifiers/` | National Meet Qualifiers | page | done | `/national--meet--qualifiers` | - |
 | `/times/standards/power-points/` | About Power Points | page | done | `/power-points-explained` | - |
-| `/times/standards/imx-imr/` | IMX / IMR | hub | rebuild | `/imx-progress`, `/imr-/-imx-progress` | - |
-| `/times/standards/imx-imr/about/` | About IMX / IMR | page | done | `/imx-progress` | - |
-| `/times/standards/imx-imr/progress/` | IMX / IMR Progress Board | tool | ready | `/imr-/-imx-progress` | tools/boards/imx-imr-scy.html |
+| `/times/imx-imr/` | IMX / IMR Progress | tool | ready | `/imx-progress`, `/imr-/-imx-progress` | tools/boards/imx-imr-scy.html |
 | `/times/data-hub/` | Data Hub | tool | done | `/check-my-time`, `/nc-age-group-championships`, `/nc-senior-championships` | tools/standards/nsea-standards-explorer.html; tools/standards/ncs-ag-champs-standards-embed.html; tools/standards/ncs-senior-standards-embed.html |
 | `/times/top-times/` | Top Times | hub | rebuild | `/top-times`, `/top-times---lcm`, `/top-10-swims---scy`, `/top-10-swims--lcm`, `/top-5-relays---scy`, `/top-5-relays---lcm` | - |
 | `/times/top-times/swimmers/` | Top 10 Swimmers | tool | ready | `/top-times`, `/top-times---lcm` | tools/boards/top10-performers-*.html |
@@ -225,6 +228,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/training/rpe/` | RPE & Session RPE | tool | done | `/rpe-information` | content/guides/rpe-session-rpe-handout.html; Project: claude/rpe-session-rpe-reference.md |
 | `/training/race-planner/` | Race Planner | tool | done | - | Claude artifact: NSEA Race Pacer; Project: claude/race-data-extracts.md; Project: claude/race-planner-reference-notes.md |
 | `/training/technique-change/` | How Long Does a Technique Change Take? | tool | done | - | Claude artifact: Technique Change Tank |
+| `/training/pace-clock/` | How to Read the Pace Clock | tool | done | - | Claude artifact: Reading the Pace Clock |
 | `/training/same/` | S.A.M.E. | hub | rebuild | - | - |
 | `/training/same/strength/` | Strength: Shoulder Care | tool | done | `/strength`, `/shoulder-strength` | Project: claude/nsea-shoulder-care-guide.html |
 | `/training/same/agility/` | Agility | page | done | `/agility` | - |
