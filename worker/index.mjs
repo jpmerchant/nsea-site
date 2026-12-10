@@ -1,4 +1,4 @@
-// NSEA Swim Worker. Only /api/* reaches this code; everything else is static assets.
+// NSEA Swim Worker. Only /api/* and /meetday/f/* reach this code; everything else is static assets.
 import { fail } from './util.mjs';
 import { handleCarpool } from './carpool.mjs';
 import { handleAdmin } from './admin.mjs';
@@ -6,7 +6,7 @@ import { handleContent } from './content.mjs';
 import { handleAssessmentPublic } from './assessment-public.mjs';
 import { syncAll } from './alumni.mjs';
 import { handleMeetdayNotify } from './meetday.mjs';
-import { handleMeetdayFamily, runFamilyAlerts } from './meetday-family.mjs';
+import { handleMeetdayFamily, handleMeetdayFamilyPage, runFamilyAlerts } from './meetday-family.mjs';
 import { handleHub } from './hub.mjs';
 import { runCheck } from './schedule.mjs';
 import { handleThanksPublic } from './thanks.mjs';
@@ -22,6 +22,8 @@ export default {
     if (url.pathname.startsWith('/api/content/')) return handleContent(req, env, url);
     if (url.pathname === '/api/meetday/notify') return handleMeetdayNotify(req, env, url);
     if (url.pathname.startsWith('/api/meetday/family/')) return handleMeetdayFamily(req, env, url);
+    // A family's private Meet Day page (the key is in the path so a Home Screen install keeps it)
+    if (url.pathname.startsWith('/meetday/f/')) return handleMeetdayFamilyPage(req, env, url);
     if (url.pathname.startsWith('/api/admin/')) return handleAdmin(req, env, url);
     if (url.pathname.startsWith('/api/hub/')) return handleHub(req, env, url);
     if (url.pathname.startsWith('/api/roads/')) return handleRoads(req, env, url);

@@ -1,6 +1,6 @@
 // Meet Day family side (JP, Nov 26 2026; first test with a few families at 2026 STAR Triad Tropic).
 //
-// A family opens a private link (/meetday/#k=<token>) that a coach made in Meet Day › Tools › Families. The link
+// A family opens a private link (/meetday/f/<token>/; older links were /meetday/#k=<token>) that a coach made in Meet Day › Tools › Families. The link
 // belongs to a roster family (roster_family email) and lasts the season: at every meet whose family view is on, the
 // family sees its own swimmers (matched by USA Swimming ID, then name). Everything a family sees is built here on the
 // server from the coaches' package + ops (worker/meetday-family-view.mjs), so nothing private reaches the phone.
@@ -99,6 +99,30 @@ async function familyMeets(env, roster) {
   return out;
 }
 
+// The family's page lives at /meetday/f/<key>/ so the key is in the address itself. An iPhone's Home Screen app
+// starts from its manifest's start_url (or the page address) and does not share Safari's storage, and a key kept only
+// in #k=… or in Safari's storage was lost on install. The page is the same static shell; only its manifest link changes.
+export const familyUrl = (origin, token) => `${origin}/meetday/f/${token}/`;
+export function familyManifest(k) {
+  const start = `/meetday/f/${k}/`;
+  return { id: start, name: 'NSEA Meet Day', short_name: 'Meet Day', description: 'NSEA Swim Meet Day for families', start_url: start, scope: '/meetday/', display: 'standalone', background_color: '#FAFBFB', theme_color: '#008675',
+    icons: [{ src: '/meetday/icon.svg', sizes: 'any', type: 'image/svg+xml' }, { src: '/meetday/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/meetday/icon-512.png', sizes: '512x512', type: 'image/png' }] };
+}
+const manifestResponse = (k) => new Response(JSON.stringify(familyManifest(k)), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'private, no-store' } });
+export async function handleMeetdayFamilyPage(req, env, url) {
+  const m = url.pathname.match(/^\/meetday\/f\/([^/]+)(\/.*)?$/);
+  const k = m ? m[1] : '';
+  if (!TOKEN.test(k) || req.method !== 'GET') return fail(404, 'Not found');
+  const rest = m[2] || '';
+  if (!rest) return Response.redirect(`${url.origin}/meetday/f/${k}/${url.search}`, 301);
+  if (rest === '/manifest.webmanifest') return manifestResponse(k);
+  if (rest !== '/' && rest !== '/index.html') return fail(404, 'Not found');
+  const shell = await env.ASSETS.fetch(new Request(new URL('/meetday/', url.origin), { headers: { accept: 'text/html' } }));
+  if (!shell.ok) return shell;
+  const html = (await shell.text()).replace('href="/meetday/manifest.webmanifest"', `href="/meetday/f/${k}/manifest.webmanifest"`);
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-cache', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' } });
+}
+
 export async function handleMeetdayFamily(req, env, url) {
   const path = url.pathname.replace(/^\/api\/meetday\/family/, '') || '/';
   if (path === '/push-key' && req.method === 'GET') return json({ key: (await vapidKeys(env)).pub });
@@ -114,11 +138,10 @@ export async function handleMeetdayFamily(req, env, url) {
   }
   const roster = await familySwimmers(env, link.email);
 
-  // Home-screen install: the start address carries the key (an iPhone's home-screen app has its own storage).
+  // Home-screen install (older pages asked here; the page at /meetday/f/<key>/ links its own manifest).
   if (req.method === 'GET' && path === '/manifest') {
     const k = String(req.headers.get('x-family-key') || url.searchParams.get('k') || '');
-    return new Response(JSON.stringify({ name: 'NSEA Meet Day', short_name: 'Meet Day', description: 'NSEA Swim Meet Day for families', start_url: `/meetday/#k=${k}`, scope: '/meetday/', display: 'standalone', background_color: '#FAFBFB', theme_color: '#008675',
-      icons: [{ src: '/meetday/icon.svg', sizes: 'any', type: 'image/svg+xml' }, { src: '/meetday/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/meetday/icon-512.png', sizes: '512x512', type: 'image/png' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'private, no-store' } });
+    return manifestResponse(k);
   }
   if (req.method === 'GET' && path === '/me') {
     const meets = await familyMeets(env, roster);
@@ -202,7 +225,7 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     for (const l of links) {
       const sw = roster.filter((x) => x.email.toLowerCase() === l.email.toLowerCase());
       const mine = st ? findSwimmers(st.pkg, sw) : new Set();
-      out.push({ id: l.id, url: `${url.origin}/meetday/#k=${l.token}`, email: l.email, label: l.label || l.family_name || l.email, swimmers: sw.map((x) => x.name),
+      out.push({ id: l.id, url: familyUrl(url.origin, l.token), email: l.email, label: l.label || l.family_name || l.email, swimmers: sw.map((x) => x.name),
         inMeet: st ? st.model.rows.filter((x) => mine.has(x.swimmerId) && !x.scratched).length : null, created: l.created_at, by: l.created_by, revoked: l.revoked_at, seen: l.last_seen_at, views: l.views, phones: l.phones });
     }
     const swimmers = st ? st.pkg.swimmers.map((s) => {
@@ -238,7 +261,7 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     const label = clean(body.label, 60) || fam.family_name || email;
     await env.DB.prepare(`INSERT INTO meetday_family_link (token, email, label, created_by) VALUES (?, ?, ?, ?)`).bind(token, fam.email, label, me.email).run();
     await audit('meetday', 'family link', label);
-    return json({ ok: true, url: `${url.origin}/meetday/#k=${token}` });
+    return json({ ok: true, url: familyUrl(url.origin, token) });
   }
   // Match a meet swimmer to a roster swimmer by hand (e.g. "Annelise" in the entry file, "AJ" in Captyn, and a meet file
   // built without USA Swimming IDs): writes that roster swimmer's USA ID into the meet file, so families and links follow.

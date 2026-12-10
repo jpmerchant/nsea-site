@@ -130,8 +130,8 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   assert.equal((await admin('POST', '/meetday/meet', { pkg: P })).status, 200);
   const made = await admin('POST', '/meetday/family-link', { email: 'FISH@x.org' });
   assert.equal(made.status, 200);
-  const token = made.json.url.split('#k=')[1];
-  assert.ok(made.json.url.startsWith('https://x.test/meetday/#k='));
+  const token = made.json.url.match(/\/meetday\/f\/([^/]+)\/$/)[1];
+  assert.ok(made.json.url.startsWith('https://x.test/meetday/f/'));
   assert.equal((await admin('POST', '/meetday/family-link', { email: 'nobody@x.org' })).status, 404);
 
   const fam = async (method, path, { key = token, body, qs = '' } = {}) => {
@@ -242,4 +242,24 @@ test('family view: open warm-up shows the pool opening, the arrival times and th
   assert.equal(b.owu.opens, '08:00 AM'); assert.equal(b.owu.extra.name, 'Dive well');
   assert.deepEqual(b.owu.arrive, [{ swimmer: 1, name: 'Coral Fishman', time: '08:30 AM', label: '100 BK' }], 'only their own swimmer');
   assert.equal(V.days[0].blocks.find((x) => x.n === 4).owu, null);
+});
+
+test('family page: key in the path, its own manifest, old links still move', async () => {
+  const { handleMeetdayFamilyPage, familyManifest } = await import('../worker/meetday-family.mjs');
+  const k = 'Abc_def-1234567890XYZ';
+  const shell = readFileSync(new URL('../public/meetday/index.html', import.meta.url), 'utf8');
+  const env = { ASSETS: { fetch: async (r) => (new URL(r.url).pathname === '/meetday/' ? new Response(shell, { headers: { 'content-type': 'text/html' } }) : new Response('nope', { status: 404 })) } };
+  const page = (p) => handleMeetdayFamilyPage(new Request('https://x.test' + p), env, new URL('https://x.test' + p));
+  const r = await page(`/meetday/f/${k}/`);
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.ok(html.includes(`href="/meetday/f/${k}/manifest.webmanifest"`), 'page links its own manifest');
+  assert.ok(html.includes('src="/meetday/family.mjs"'), 'assets are absolute so they load under /f/<key>/');
+  assert.equal((await page(`/meetday/f/${k}`)).status, 301);
+  const m = await (await page(`/meetday/f/${k}/manifest.webmanifest`)).json();
+  assert.equal(m.start_url, `/meetday/f/${k}/`);
+  assert.equal(m.scope, '/meetday/');
+  assert.deepEqual(m, familyManifest(k));
+  assert.equal((await page('/meetday/f/short/')).status, 404);
+  assert.equal((await page(`/meetday/f/${k}/other.js`)).status, 404);
 });

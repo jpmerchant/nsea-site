@@ -1,7 +1,7 @@
 // Meet Day for families: the app shell is cached so it opens with no signal (the family's data is kept in the page's
 // own storage). Phone alerts: a push carries no data; this fetches the family's latest alerts and shows them.
-const SHELL = 'meetday-family-v5';
-const FILES = ['./', 'index.html', 'family.mjs', 'family.css', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const SHELL = 'meetday-family-v6';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'family.mjs', 'family.css', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -33,7 +33,7 @@ self.addEventListener('push', (e) => {
     const fresh = alerts.filter((a) => !seen.has(a.key) && !shown.has(a.key)).reverse();
     if (!fresh.length) fresh.push({ key: 'update', title: 'NSEA Meet Day', body: 'New update for your swimmer.' });
     for (const a of fresh.slice(-4)) {
-      await self.registration.showNotification(a.title, { body: a.body || '', tag: a.key, icon: '/meetday/icon-192.png', badge: '/meetday/icon-192.png', data: { url: '/meetday/#/today' } });
+      await self.registration.showNotification(a.title, { body: a.body || '', tag: a.key, icon: '/meetday/icon-192.png', badge: '/meetday/icon-192.png', data: { url: k ? `/meetday/f/${k}/#/today` : '/meetday/#/today' } });
       seen.add(a.key);
     }
     await seenC.put('/meetday/__seen', new Response(JSON.stringify([...seen].slice(-200))));
@@ -45,6 +45,6 @@ self.addEventListener('notificationclick', (e) => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const c = list.find((x) => new URL(x.url).pathname.startsWith('/meetday/'));
     if (c) { await c.focus(); return; }
-    await self.clients.openWindow('/meetday/#/today');
+    await self.clients.openWindow((e.notification.data && e.notification.data.url) || '/meetday/#/today');
   })());
 });
