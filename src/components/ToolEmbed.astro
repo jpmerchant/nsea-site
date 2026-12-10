@@ -24,8 +24,9 @@ const first = variants ? variants[keys[0]] : src;
       frame.src = b.dataset.src;
     });
   });
-  // Same-origin embeds (/embeds/*) size themselves to their content.
-  if (frame && frame.getAttribute('src')?.startsWith('/embeds/')) {
+  // Same-origin embeds (/embeds/*, /newsletters/*) size themselves to their content.
+  const src0 = frame?.getAttribute('src') || '';
+  if (frame && src0.startsWith('/') && !src0.startsWith('//')) {
     const fit = () => {
       try {
         const d = frame.contentDocument;
