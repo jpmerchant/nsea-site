@@ -31,6 +31,9 @@
 //   height    iframe height for embeds (px)
 // =============================================================================
 
+import { newsletters } from './newsletters.mjs';
+import { recaps } from './recaps.mjs';
+
 const BOARDS = 'https://jpmerchant.github.io/nsea-swim-boards';
 const EVENTS = 'https://events.nseaswimteam.com';
 
@@ -110,8 +113,10 @@ export const pages = [
   { path: '/families/how-to/opt-out-of-meets/', type: 'page', title: 'Opt Out of Meets', desc: '', status: 'done', from: ['/opt-out-of-meets'], also: ['/meets/'] },
   { path: '/families/how-to/session-opt-out/', type: 'page', title: 'Session & Season Opt-Out', desc: '', status: 'done', from: ['/opt-out---intent-information'], legacy: ['2026 - 27/2026 - 27 Session and Season Opt Out.odt'] },
   { path: '/families/newsletter/', type: 'hub', title: 'Newsletter', desc: 'The current issue and every past issue.', status: 'rebuild', from: ['/current', '/newsletters'] },
-  { path: '/families/newsletter/current/', type: 'tool', title: 'Current Issue', desc: '', embed: '/embeds/newsletter-current.html', status: 'done', from: ['/current'], legacy: ['content/newsletters/nsea-newsletter-10-17-2026.html'] },
-  { path: '/families/newsletter/archive/', type: 'page', title: 'Newsletter Archive', desc: '', status: 'done', from: ['/newsletters'], legacy: ['content/newsletters/nsea-newsletter-10-03-2026.html'] },
+  { path: '/families/newsletter/current/', type: 'tool', title: 'Current Issue', desc: '', embed: `/newsletters/${newsletters[0].date}.html`, status: 'done', from: ['/current'], height: 4000, legacy: ['Newest issue in src/data/newsletters.mjs (add issues with scripts/add-newsletter.mjs)'] },
+  { path: '/families/newsletter/archive/', type: 'page', title: 'Newsletter Archive', desc: 'Every issue this season, newest first.', newsletterArchive: true, status: 'done', from: ['/newsletters'], legacy: ['Issues listed in src/data/newsletters.mjs; earlier PDF issues in src/content/families/newsletter/archive.md'] },
+  // One page per issue (not in the menu; listed on the archive page).
+  ...newsletters.map((n) => ({ path: `/families/newsletter/issues/${n.date}/`, type: 'page', title: `Newsletter, ${n.title}`, desc: '', embed: `/newsletters/${n.date}.html`, status: 'done', height: 4000, issue: true })),
   { path: '/families/newsletter/thought-of-the-month/', type: 'tool', title: 'Thought of the Month', desc: 'This month\'s thought, and every past one.', embed: '/embeds/thought-of-the-month.html', status: 'done', legacy: ['The archive is edited in the admin console (Content, Thought of the Month)'], height: 1100 },
   { path: '/families/newsletter/athlete-spotlights/', type: 'page', title: 'Athlete Spotlights', desc: 'Swimmers we are proud to feature.', spotlights: true, status: 'done', legacy: ['Edited in the admin console (Content, Athlete Spotlights)'] },
   { path: '/families/newsletter/athlete-recognition/', type: 'page', title: 'Athlete Recognition', desc: 'Monthly recognition and running totals.', recognition: true, status: 'done', legacy: ['Edited in the admin console (Content, Recognition)'] },
@@ -132,6 +137,7 @@ export const pages = [
   { path: '/meets/uniform/', type: 'page', title: 'Meet Uniform', desc: 'What swimmers wear on deck.', status: 'done', from: ['/swim-suit-guide'], legacy: ['Pictures/NSEA/Caps/Meet Caps (cap proofs)', 'FINIS Suit Guide.pdf'] },
   { path: '/meets/pools/', type: 'page', title: 'Meet Pools', desc: 'Where we compete and how to get there.', status: 'done', from: ['/meet-pools'] },
   { path: '/meets/recaps/', type: 'hub', title: 'Meet Recaps', desc: 'Highlights and results from recent meets.', status: 'new', legacy: ['content/recaps/'] },
+  ...recaps.map((r) => ({ path: `/meets/recaps/${r.slug}/`, type: 'tool', title: r.title, desc: '', embed: `/embeds/recap-${r.slug}.html`, status: 'done', legacy: [`Project: claude/newsletter-inserts/meet-recap-${r.slug}.html`] })),
   { path: '/meets/recaps/october-suprise-2026/', type: 'tool', title: 'October Suprise 2026', desc: '', embed: '/embeds/recap-october-suprise-2026.html', status: 'done', legacy: ['content/recaps/meet-recap-october-suprise-2026.html', 'content/recaps/october-suprise-2026-analysis.html'] },
   { path: '/meets/recaps/october-suprise-2026-analysis/', type: 'tool', title: 'October Suprise 2026: Analysis', desc: 'A deeper look at the meet results.', embed: '/embeds/recap-october-suprise-2026-analysis.html', status: 'done', legacy: ['content/recaps/october-suprise-2026-analysis.html'] },
   { path: '/meets/recaps/fall-frenzy-2026/', type: 'tool', title: 'Fall Frenzy 2026 (BAC v NSEA)', desc: '', embed: '/embeds/recap-fall-frenzy-2026.html', status: 'done', legacy: ['Project: claude/newsletter-inserts/meet-recap-fall-frenzy-2026.html'] },
@@ -145,9 +151,8 @@ export const pages = [
   { path: '/times/standards/compare-all-ages/', type: 'tool', title: 'Comparison, All Ages', desc: 'All standards ranked fastest to slowest, short course or long course.', variants: { SCY: '/embeds/scy-comparison-all-ages.html', LCM: '/embeds/lcm-comparison-all-ages.html' }, status: 'done', from: ['/scy---comparison-all-ages'], legacy: ['tools/standards/NSEA SCY Time Standards - All Ages Ranked.html'], height: 1400 },
   { path: '/times/standards/national-qualifiers/', type: 'page', title: 'National Meet Qualifiers', desc: 'NSEA swimmers who have reached national meets.', status: 'done', from: ['/national--meet--qualifiers'] },
   { path: '/times/standards/power-points/', type: 'page', title: 'About Power Points', desc: 'How USA Swimming scores a swim.', status: 'done', from: ['/power-points-explained'] },
-  { path: '/times/standards/imx-imr/', type: 'hub', title: 'IMX / IMR', desc: 'Individual medley progress.', status: 'rebuild', from: ['/imx-progress', '/imr-/-imx-progress'] },
-  { path: '/times/standards/imx-imr/about/', type: 'page', title: 'About IMX / IMR', desc: '', status: 'done', from: ['/imx-progress'] },
-  { path: '/times/standards/imx-imr/progress/', type: 'tool', title: 'IMX / IMR Progress Board', desc: '', status: 'ready', from: ['/imr-/-imx-progress'], embed: BOARDS + '/imx-imr-scy.html', legacy: ['tools/boards/imx-imr-scy.html'], height: 1400 },
+
+  { path: '/times/imx-imr/', type: 'tool', title: 'IMX / IMR Progress', desc: 'Who has finished IM Ready and IM Xtreme this season, and what each program asks for.', status: 'ready', from: ['/imx-progress', '/imr-/-imx-progress'], embed: BOARDS + '/imx-imr-scy.html', contentAfter: true, legacy: ['tools/boards/imx-imr-scy.html'], height: 1400 },
 
   { path: '/times/data-hub/', type: 'tool', title: 'Data Hub', desc: 'Look up any NSEA swimmer, list top times for any event, age, season and meet, check a time against every standard, and compare to championship placings and records.', embed: '/embeds/data-hub.html', status: 'done', feature: true, from: ['/check-my-time', '/nc-age-group-championships', '/nc-senior-championships'], legacy: ['tools/standards/nsea-standards-explorer.html', 'tools/standards/ncs-ag-champs-standards-embed.html', 'tools/standards/ncs-senior-standards-embed.html'], also: ['/times/standards/', '/times/top-times/', '/times/records/'], height: 1800 },
 
@@ -215,6 +220,9 @@ export const moved = [
   { path: '/times/standards/nc-age-group/', to: '/times/data-hub/?tab=compare&series=NC_SC_AG&age=12', title: 'NC Age Group Championships', note: 'NC Age Group Championships placings and standards are now in the Data Hub (Compare tab).', when: '2026-11-18' },
   { path: '/times/standards/nc-senior/', to: '/times/data-hub/?tab=compare&series=NC_SC_SR&age=16', title: 'NC Senior Championships', note: 'NC Senior Championships placings and standards are now in the Data Hub (Compare tab).', when: '2026-11-18' },
   { path: '/times/records/this-season/', to: '/times/achievements/2025-26/', title: 'Records Set This Season', note: 'This page showed the 2025–26 records, which are now on the 2025–26 Achievements page. This season\'s records are on New Board Additions.', when: '2026-11-18' },
+  { path: '/times/standards/imx-imr/', to: '/times/imx-imr/', title: 'IMX / IMR', note: 'IMX / IMR now has its own page under Times & Records.', when: '2026-12-10' },
+  { path: '/times/standards/imx-imr/about/', to: '/times/imx-imr/', title: 'About IMX / IMR', note: 'About IMX / IMR is now on the IMX / IMR Progress page.', when: '2026-12-10' },
+  { path: '/times/standards/imx-imr/progress/', to: '/times/imx-imr/', title: 'IMX / IMR Progress Board', note: 'The IMX / IMR Progress Board now has its own page under Times & Records.', when: '2026-12-10' },
 ];
 
 // Pages that are not part of the menu tree

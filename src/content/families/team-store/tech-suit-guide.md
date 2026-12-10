@@ -10,4 +10,4 @@ Sizing and tech sheets for the suits we order.
 - [Male Hydrox Techsheet](/assets/cdn/pdf/HydroX_Male_Measurement_Guide.pdf)
 - [R3 Ascent](/assets/cdn/pdf/R3Ascent_TechSheet.pdf)
 
-Ready to order? Use the [Tech Suit Order Form](/families/team-store/tech-suit-order/).
+Ready to order? Use the [Tech Suit Order Form](https://form.jotform.com/jpmerchant/tech-suit-orders).

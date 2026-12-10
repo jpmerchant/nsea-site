@@ -1,0 +1,49 @@
+---
+// Newsletter Archive: every HTML issue in src/data/newsletters.mjs, by season and month, newest first.
+// Seasons run September to August; late-August issues open the coming season.
+import { newsletters } from '../data/newsletters.mjs';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const seasonOf = (y, m) => (m >= 8 ? `${y} – ${y + 1}` : `${y - 1} – ${y}`);
+const seasons = [];
+for (const n of newsletters) {
+  const [y, m] = n.date.split('-').map(Number);
+  const s = seasonOf(y, m);
+  let season = seasons.find((x) => x.name === s);
+  if (!season) seasons.push((season = { name: s, months: [] }));
+  let month = season.months.find((x) => x.m === m);
+  if (!month) season.months.push((month = { m, name: MONTHS[m - 1], issues: [] }));
+  month.issues.push(n);
+}
+const current = newsletters[0];
+---
+{current && (
+  <p class="nl-current">The newest issue, the <a href="/families/newsletter/current/">{current.title}</a>, is also on the Current Issue page.</p>
+)}
+{seasons.map((s) => (
+  <section class="nl-season">
+    <h2>{s.name} Season</h2>
+    <div class="nl-months">
+      {s.months.map((mo) => (
+        <div class="nl-month">
+          <h3>{mo.name}</h3>
+          <ul>
+            {mo.issues.map((n) => (
+              <li><a href={`/families/newsletter/issues/${n.date}/`}>{n.title}</a>{n === current && <span class="chip new">Current</span>}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+))}
+<style>
+  .nl-current{color:var(--gray);margin:0 0 8px}
+  .nl-season{margin-top:28px}
+  .nl-months{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:10px}
+  .nl-month{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px}
+  .nl-month h3{margin:0 0 8px}
+  .nl-month ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .nl-month li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .nl-month .chip{margin:0;vertical-align:middle}
+</style>

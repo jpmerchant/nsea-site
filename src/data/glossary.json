@@ -474,7 +474,7 @@
    "term": "IM",
    "def": "Individual Medley. A swimming event using all 4 competitive strokes over consecutive lengths of the race. The order must be: Butterfly, Backstroke, Breaststroke, Freestyle. Equal distances of each stroke are swum. Distances offered: 100 yards, 200 yards/meters, 400 yards/meters.",
    "id": "im",
-   "html": "Individual Medley. A swimming event using all 4 competitive strokes over consecutive lengths of the race. The order must be: Butterfly, Backstroke, Breaststroke, Freestyle. Equal distances of each stroke are swum. Distances offered: 100 yards, 200 yards/meters, 400 yards/meters. See NSEA’s <a href=\"/times/standards/imx-imr/\">IMX / IMR programs guide</a> for how the IM fits into those programs."
+   "html": "Individual Medley. A swimming event using all 4 competitive strokes over consecutive lengths of the race. The order must be: Butterfly, Backstroke, Breaststroke, Freestyle. Equal distances of each stroke are swum. Distances offered: 100 yards, 200 yards/meters, 400 yards/meters. See NSEA’s <a href=\"/times/imx-imr/\">IMX / IMR programs guide</a> for how the IM fits into those programs."
   },
   {
    "term": "Interval",
