@@ -181,7 +181,7 @@ test('time off: request → push + chat + pending calendar event; cover confirms
   assert.equal(pushes.length, 1); assert.match(pushes[0].headers.Title, /Andy Harrison/);
   // chat: only the day within 7 days
   const chats = f.of('chat.googleapis.com');
-  if (cs.datesBetween(now, nextThu).length - 1 <= 7) {
+  if (cs.datesBetween(now, nextThu).length - 1 < 7) { // short notice = fewer than 7 days ahead (isShortNotice); on a Thursday next Thursday is exactly 7
     assert.equal(chats.length, 1);
     const text = JSON.parse(chats[0].body).text;
     assert.match(text, /\*Andy Harrison\* · (short-notice )?time off/); assert.match(text, /pending/); assert.doesNotMatch(text, new RegExp(String(+farThu.slice(8))+'\\b.*late'));
