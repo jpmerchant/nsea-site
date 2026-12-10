@@ -1,4 +1,4 @@
-// NSEA Meet Day for families. Opened from a private link (/meetday/#k=<key>) that a coach made in Meet Day › Tools ›
+// NSEA Meet Day for families. Opened from a private link (/meetday/f/<key>/) that a coach made in Meet Day › Tools ›
 // Families. Read-only: the server sends only this family's swimmers in full plus teammates' names (worker/meetday-family.mjs).
 // Keeps the last copy on the phone so it opens with no signal, and checks for changes every 25 seconds.
 const $ = (s, r = document) => r.querySelector(s);
@@ -17,12 +17,24 @@ function toast(t, ms = 2600) { const el = $('#toast'); el.textContent = t; el.hi
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem('md-' + k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('md-' + k, JSON.stringify(v)); } catch { /* full or private */ } } };
 
 // ---------- key ----------
-// The key comes in the link's #k=…; it's kept on the phone (and in the address, so Add to Home Screen keeps it).
+// The family's page is /meetday/f/<key>/, so the key is in the address and a Home Screen install keeps it (an
+// iPhone's Home Screen app starts from that address and has its own storage, apart from Safari's). Older links
+// (/meetday/#k=…) and a bare /meetday/ with a key kept on this phone move to that address.
+const KEY_RE = /^[A-Za-z0-9_-]{20,64}$/;
+const fromPath = (location.pathname.match(/^\/meetday\/f\/([A-Za-z0-9_-]{20,64})\/?/) || [])[1];
 const fromHash = (location.hash.match(/[#&]k=([A-Za-z0-9_-]{20,64})/) || [])[1];
-const KEY = fromHash || store.get('key');
-if (fromHash) store.set('key', fromHash);
+const KEY = fromPath || fromHash || store.get('key');
+const pageOf = (k) => `/meetday/f/${k}/`;
+if (KEY) store.set('key', KEY);
+// A key pasted from the link (whole link or just the key), for a Home Screen app that opens with no key.
+const keyFrom = (t) => { t = String(t || '').trim(); const m = t.match(/(?:\/meetday\/f\/|[#&]k=)([A-Za-z0-9_-]{20,64})/); return m ? m[1] : (KEY_RE.test(t) ? t : null); };
+const MOVING = !!KEY && !fromPath;
+if (MOVING) {
+  const h = location.hash.replace(/^#?k=[^/&]*&?/, '').replace(/^#/, '');
+  location.replace(pageOf(KEY) + (h && h !== '/' ? '#' + h.replace(/^\/?/, '/') : ''));
+}
 if (KEY) {
-  $('#manifest').href = `/api/meetday/family/manifest?k=${KEY}`;
+  $('#manifest').href = pageOf(KEY) + 'manifest.webmanifest';
   caches.open('meetday-family-key').then((c) => c.put('/meetday/__key', new Response(KEY))).catch(() => {});
 }
 
@@ -88,8 +100,20 @@ function tabs(r) {
 }
 function renderNoKey() {
   $('#tabs').innerHTML = '';
-  app.innerHTML = `<div class="card"><h1>Meet Day</h1><p>${S.err && S.err.status === 401 ? 'This family link isn’t working any more.' : 'Open Meet Day from the private link your coach sent you.'}</p>
+  const gone = S.err && S.err.status === 401;
+  app.innerHTML = `<div class="card"><h1>Meet Day</h1><p>${gone ? 'This family link isn’t working any more.' : 'Open Meet Day from the private link your coach sent you.'}</p>
+    <form id="keyform" class="stack" autocomplete="off">
+      <label for="keyin" class="small">${gone ? 'Have a new link? Paste it here:' : 'Added Meet Day to your Home Screen? Copy the private link from the coach’s email (press and hold the link › Copy Link), then paste it here once:'}</label>
+      <input id="keyin" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://nseaswim.com/meetday/…" style="width:100%;font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px;margin:6px 0">
+      <button type="submit" class="btn solid">Open Meet Day</button>
+    </form>
     <p class="small muted">Ask a coach for a new link, or email team@nseaswim.com.</p></div>`;
+  $('#keyform').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const k = keyFrom($('#keyin').value);
+    if (!k) { toast('That doesn’t look like a Meet Day link'); return; }
+    store.set('key', k); location.replace(pageOf(k));
+  });
 }
 function noMeet() {
   return `<div class="hello"><p class="kicker">${esc(S.me.family ? S.me.family + ' family' : 'Your family')}</p><h1>No meet open yet</h1></div>
@@ -363,10 +387,10 @@ window.addEventListener('online', () => { S.online = true; refresh(); });
 window.addEventListener('offline', () => { S.online = false; syncBadge(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
 
-// Keep #k=… in the address only on the first page so Add to Home Screen keeps the key; move to the Today view.
-if (fromHash) history.replaceState(null, '', `/meetday/#k=${fromHash}`);
+// An old-style #k=… left on the family page's address comes off (the key is in the path now).
+if (fromPath && fromHash) history.replaceState(null, '', pageOf(fromPath));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/meetday/sw.js', { scope: '/meetday/' }).catch(() => {});
 if (S.meetId) S.view = store.get('view:' + S.meetId);
-render(); syncBadge(); refresh();
+if (!MOVING) { render(); syncBadge(); refresh(); }
 setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 25000);
 setInterval(() => { if (document.visibilityState === 'visible' && route().v === 'today' && document.activeElement?.id !== 'fb') render(); }, 60000);
