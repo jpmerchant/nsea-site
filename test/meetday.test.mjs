@@ -308,11 +308,12 @@ test('notifications match the running session, never override typed times, list 
   op('mmnotify', { text: 'Results: Penny Lane - 59.10 (unofficial), Girls 13&O 100 Yard Back (Evt. #11)' }, '2026-11-14T23:31:00.000Z');
   op('mmnotify', { text: 'Results: Some Stranger - 58.00 (unofficial), Girls 13&O 100 Yard Back (Evt. #11)' }, '2026-11-14T23:32:00.000Z');
   op('mmnotify', { text: 'gibberish' }, '2026-11-14T23:33:00.000Z');
+  op('mmnotify', { text: 'Results: garbled line' }, '2026-11-14T23:33:30.000Z');
   let M = derive(P, ops);
   const fish = M.rows.filter((r) => r.swimmer.name.startsWith('Fishman') && r.event === 11);
   assert.equal(fish.find((r) => r.round === 'Finals').result.time, 6410);
   assert.ok(!fish.find((r) => r.round === 'Prelims')?.result);
-  assert.deepEqual(M.notices.map((n) => n.status), ['matched', 'matched', 'not-ours', 'unread']);
+  assert.deepEqual(M.notices.map((n) => n.status), ['matched', 'matched', 'not-ours', 'other', 'unread']);
   // a coach's typed time wins over a later notification
   const penny = M.rows.find((r) => r.swimmer.name.startsWith('Lane') && r.event === 11 && r.round === 'Finals');
   op('result', { entry: penny.id, time: 5900, status: 'OK', source: 'manual' }, '2026-11-14T23:40:00.000Z');
@@ -320,6 +321,11 @@ test('notifications match the running session, never override typed times, list 
   M = derive(P, ops);
   assert.equal(M.rows.find((r) => r.id === penny.id).result.time, 5900);
   assert.equal(M.notices.slice(-1)[0].status, 'kept');
+  // the same time a coach already typed agrees with it
+  op('mmnotify', { text: 'Results: Penny Lane - 59.00 (unofficial), Girls 13&O 100 Yard Back (Evt. #11)Meet Mobile' }, '2026-11-14T23:42:00.000Z');
+  op('mmnotify', { text: 'Meet Results are now available for Northside Elite Aquatics team.Meet Mobile' }, '2026-11-14T23:43:00.000Z');
+  M = derive(P, ops);
+  assert.deepEqual(M.notices.slice(-2).map((n) => n.status), ['same', 'other']);
 });
 
 test('worker: notify endpoint needs the meet key and dedupes re-posts', { skip: !DatabaseSync }, async () => {
