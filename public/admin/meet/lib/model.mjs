@@ -617,7 +617,8 @@ function localNow(at, tz) {
 export function applyNotify(pkg, sessions, entries, swimmers, results, d, o = {}) {
   const n = parseMmNotify(d.text);
   const base = { text: d.text, at: o.at, op: o.id };
-  if (!n) return { ...base, status: 'unread' };
+  // Anything without "Results:" ("Meet Results are now available…", MacroDroid's test) isn't a swim.
+  if (!n) return { ...base, status: /Results:/i.test(d.text || '') ? 'unread' : 'other' };
   const sw = [...swimmers.values()].filter((x) => sameSwimmer(x.name, n.name));
   const cands = [...entries.values()].filter((e) => e.event === n.event && sw.some((x) => x.id === e.swimmerId));
   if (!cands.length) return { ...base, ...n, status: sw.length ? 'no-entry' : 'not-ours' };
@@ -630,7 +631,7 @@ export function applyNotify(pkg, sessions, entries, swimmers, results, d, o = {}
     pick = live || cands.find((e) => !results.has(e.id)) || cands[cands.length - 1];
   }
   const prev = results.get(pick.id);
-  if (prev && prev.source !== 'mm-notify' && (prev.source === 'manual' || prev.official)) return { ...base, ...n, entry: pick.id, status: 'kept' };
+  if (prev && prev.source !== 'mm-notify' && (prev.source === 'manual' || prev.official)) return { ...base, ...n, entry: pick.id, status: prev.time === n.time && prev.status === n.status ? 'same' : 'kept' };
   results.set(pick.id, { entry: pick.id, time: n.time, status: n.status, source: 'mm-notify', official: n.official, by: 'Meet Mobile', at: o.at, op: o.id });
   return { ...base, ...n, entry: pick.id, status: 'matched' };
 }
