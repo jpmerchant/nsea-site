@@ -41,11 +41,31 @@ export function pdfLines(pages) {
     const head = items.filter((it) => it.y > H - 72).sort((a, b) => b.y - a.y || a.x - b.x);
     for (const l of rows(head)) out.push({ text: l, header: true });
     const body = items.filter((it) => it.y <= H - 72);
-    const twoCol = body.some((it) => it.x > W * 0.5 + 4 && /^Event\b|^Heat\b|^\d{1,2}$/.test(it.str.trim()));
-    const cols = twoCol ? [body.filter((it) => it.x < W / 2), body.filter((it) => it.x >= W / 2)] : [body];
+    const starts = colStarts(body, W);
+    let cols;
+    if (starts.length > 1) {
+      cols = starts.map(() => []);
+      for (const it of body) { let k = 0; while (k + 1 < starts.length && it.x >= starts[k + 1] - 6) k++; cols[k].push(it); }
+    } else {
+      const twoCol = body.some((it) => it.x > W * 0.5 + 4 && /^Event\b|^Heat\b|^\d{1,2}$/.test(it.str.trim()));
+      cols = twoCol ? [body.filter((it) => it.x < W / 2), body.filter((it) => it.x >= W / 2)] : [body];
+    }
     for (const c of cols) for (const l of rows(c)) out.push({ text: l });
   }
   return out;
+}
+// Column left edges, from where "Event"/"#7"/"Heat"/"Lane"/"Alternates" headings start (Hy-Tek prints
+// heat sheets in 1, 2 or 3 columns; finals programs are often 3). A page whose last column has no
+// heading is filled in from the column pitch.
+function colStarts(body, W) {
+  const xs = body.filter((it) => /^(?:#\s*\d+|Event|Heat|Lane|Alternates)\b/.test(it.str.trim())).map((it) => it.x).sort((a, b) => a - b);
+  const cl = [];
+  for (const x of xs) { const c = cl[cl.length - 1]; if (c && x - c.x < 40) c.n++; else cl.push({ x, n: 1 }); }
+  const st = cl.filter((c) => c.n >= 2).map((c) => c.x);
+  if (st.length < 2 || st.some((x, i) => i && x - st[i - 1] < 120)) return st.length ? [st[0]] : [];
+  const pitch = st[1] - st[0];
+  while (st[st.length - 1] + pitch < W - 60 && body.some((it) => it.x >= st[st.length - 1] + pitch - 6)) st.push(st[st.length - 1] + pitch);
+  return st;
 }
 function rows(items) {
   const s = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
@@ -59,7 +79,8 @@ function rows(items) {
 }
 
 // ---------- Layer 2: heat sheets ----------
-const EVENT_RE = /^(?:#\s*)?Event\s+(\d+)\s+(Girls|Boys|Women|Men|Mixed|Female|Male)\s+(.+?)\s+(\d{2,4})\s+(Yard|Meter|LC Meter|SC Meter)s?\s+(Freestyle Relay|Medley Relay|Freestyle|Backstroke|Breaststroke|Butterfly|IM|Individual Medley)/i;
+// "Event 7 Girls ...", "#Event 7 ..." or, in some finals programs, "#7 Girls 13 & Over 50 Yard Freestyle".
+const EVENT_RE = /^(?:#\s*Event\s+|Event\s+#?\s*|#\s*)(\d+)\s+(Girls|Boys|Women|Men|Mixed|Female|Male)\s+(.+?)\s+(\d{2,4})\s+(Yard|Meter|LC Meter|SC Meter)s?\s+(Freestyle Relay|Medley Relay|Freestyle|Backstroke|Breaststroke|Butterfly|IM|Individual Medley)/i;
 // "Heat 1 of 2 Finals Starts at 06:24 PM", or in finals programs "Heat 1 D - Final Starts at 06:20 PM" (no "of N").
 const HEAT_RE = /^Heat\s+(\d+)(?:\s+of\s+(\d+))?\s*(?:([A-H])\s*-\s*Finals?|(Prelims|Finals|Timed Finals|Swim-?off))?\s*(?:\(#\d+[^)]*\)?)?\s*(?:Starts at\s+(\d{1,2}:\d{2}\s*[AP]M))?/i;
 const HEAT_CONT_RE = /^Heat\s+(\d+)\s+(Prelims|Finals|Timed Finals)?\s*\(#(\d+)\s/i;
@@ -149,6 +170,11 @@ export function parseHeatSheet(lines) {
 // A heat that starts at the bottom of one column and continues in the next loses its "of N" and start time.
 function fillHeats(hs) {
   const of = Math.max(0, ...hs.map((h) => h.of || 0)) || hs.length;
+  // A final continued from the previous column ("Heat 4 (#10 Boys ...)") loses its "A - Final" label:
+  // finals are numbered slowest first, so the last heat is the A final.
+  const lettered = hs.filter((h) => /^[A-H] Final$/.test(h.final || ''));
+  if (lettered.length && lettered.every((h) => h.final.charCodeAt(0) === 65 + hs.length - h.heat))
+    for (const h of hs) if (!h.final && h.heat <= hs.length) h.final = `${String.fromCharCode(65 + hs.length - h.heat)} Final`;
   hs.forEach((h, i) => {
     h.of = h.of || of;
     if (!h.start) {

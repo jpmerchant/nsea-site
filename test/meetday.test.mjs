@@ -69,6 +69,27 @@ test('pdf lines: two columns read left column first, page header kept apart', ()
   assert.equal(lines[0].header, true);
 });
 
+test('finals program: three columns, "#7" event headings, A final continued from the previous column', () => {
+  const it = (x, y, str) => ({ x, y, w: 10, str });
+  const lane = (x, y, n, name, age, team, t) => [it(x + 9, y, String(n)), it(x + 18, y, name), it(x + 74, y, String(age)), it(x + 90, y, team), it(x + 140, y, t)];
+  const items = [it(244, 727, 'Meet Program - Saturday Finals'),
+    it(18, 702, '#7 Girls 13 & Over 50 Yard Freestyle'), it(18, 691, 'Lane'), it(18, 680, 'Heat'), it(37, 680, '1'), it(46, 680, 'D - Final'),
+    ...lane(18, 671, 1, 'Ware, Georgeanne C', 14, 'WAVE-NC', '26.31'),
+    it(18, 660, 'Alternates'), ...lane(18, 650, 1, 'Deters, Piper', 14, 'BAQ-NC', '26.50'),
+    it(212, 702, 'Heat'), it(231, 702, '2'), it(240, 702, 'A - Final'),
+    ...lane(212, 691, 1, 'Witmer, Gentry', 14, 'NSEA-NC', '24.85'),
+    it(212, 680, '#10 Boys 13 & Over 100 Yard Breaststroke'), it(212, 670, 'Lane'), it(212, 660, 'Heat'), it(231, 660, '1'), it(240, 660, 'B - Final'),
+    ...lane(212, 650, 1, 'Kim, Bo', 15, 'RSA-NC', '1:01.00'),
+    it(407, 702, 'Heat'), it(426, 702, '2 (#10 Boys 13 & Over 100 Yard Breaststroke)'),
+    ...lane(407, 691, 6, 'Petroff, Behr', 17, 'NSEA-NC', '59.77'),
+    it(407, 680, 'Lane'), it(407, 670, 'Heat')];
+  const p = parseHeatSheet(pdfLines([{ width: 612, height: 792, items }]));
+  assert.equal(p.session, 'Saturday Finals');
+  assert.deepEqual(p.events.map((e) => e.num), [7, 10]);
+  assert.deepEqual(p.events[0].heats.map((h) => [h.final, h.lanes.map((l) => l.name)]), [['D Final', ['Ware, Georgeanne C']], ['A Final', ['Witmer, Gentry']]]);
+  assert.deepEqual(p.events[1].heats.map((h) => [h.final, h.lanes.map((l) => `${l.name} ${l.seed}`)]), [['B Final', ['Kim, Bo 6100']], ['A Final', ['Petroff, Behr 5977']]]);
+});
+
 test('HY3 entries file', () => {
   const hy = [
     'B12026 Test Invite                              Columbia                                     111320261115202611132026            91',
