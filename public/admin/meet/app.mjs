@@ -856,12 +856,12 @@ function renderTools() {
     <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="live-check">Check now</button><button class="btn" data-act="live-poll">${S.poll ? 'Stop auto-check' : 'Auto-check every minute'}</button></div><div id="o-live"></div></div>
 
   ${(() => { const M = S.model, key = M.notifyKey; const url = key ? `${location.origin}/api/meetday/notify?meet=${encodeURIComponent(S.meetId)}&key=${key}` : '';
-    const ns = M.notices || [], ok = ns.filter((x) => x.status === 'matched').length, miss = ns.filter((x) => !['matched', 'not-ours', 'kept'].includes(x.status)).slice(-8).reverse();
+    const ns = M.notices || [], ok = ns.filter((x) => x.status === 'matched').length, same = ns.filter((x) => x.status === 'same').length, kept = ns.filter((x) => x.status === 'kept').length, other = ns.filter((x) => x.status === 'other').length, miss = ns.filter((x) => !['matched', 'same', 'not-ours', 'kept', 'other'].includes(x.status)).slice(-8).reverse();
     const why = { unread: "couldn't read", 'no-entry': 'no entry for that event' };
     return `<div class="card"><h3>Meet Mobile alerts (Android)</h3><p class="small muted">An Android phone with MacroDroid forwards each Meet Mobile result notification here. Times arrive as unofficial and sync to every coach; a time someone typed is never overwritten.</p>
     ${key ? `<label class="f" for="mm-url">Address for MacroDroid (HTTP request, POST, body = notification text)</label><input id="mm-url" readonly value="${esc(url)}">
       <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="mm-copy">Copy address</button><button class="btn" data-act="mm-key">Make a new key</button></div>
-      <p class="small muted">${ns.length} received · ${ok} matched${ns.length ? ` · last ${esc(new Date(ns[ns.length - 1].at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}` : ''}</p>
+      <p class="small muted">${ns.length} received · ${ok} matched${same ? ` · ${same} already typed (same time)` : ''}${kept ? ` · ${kept} kept the typed time` : ''}${other ? ` · ${other} not a swim result (ignored)` : ''}${ns.length ? ` · last ${esc(new Date(ns[ns.length - 1].at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}` : ''}</p>
       ${miss.length ? `<p class="small">Not placed:</p><ul class="small">${miss.map((x) => `<li>${esc(x.text)} <span class="muted">(${esc(why[x.status] || x.status)})</span></li>`).join('')}</ul>` : ''}`
     : `<div class="btns"><button class="btn solid" data-act="mm-key">Turn on (make a key)</button></div>`}</div>`; })()}
 
