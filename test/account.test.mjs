@@ -161,6 +161,27 @@ test('the Meet Day button reuses the family link, or makes one for a Captyn guar
   assert.equal(env.db.prepare(`SELECT COUNT(*) n FROM meetday_family_link`).get().n, 1);
 });
 
+test('admins and active coaches with no swimmers can sign in and see the members area; former coaches cannot', { skip: !DatabaseSync }, async () => {
+  const env = d1();
+  env.db.exec(`INSERT INTO admin_users (email, name, roles) VALUES ('boss@x.com','Boss Admin','owner');
+    INSERT INTO coach_authors (name, email, active) VALUES ('Cora Coach','cora@x.com',1), ('Old Coach','old@x.com',1), ('Off Coach','off@x.com',0);
+    UPDATE coach_authors SET ended_on = '2025-01-01' WHERE email = 'old@x.com';`);
+  for (const email of ['boss@x.com', 'cora@x.com']) {
+    const c = await signIn(env, email);
+    const me = (await acct(env, 'GET', '/me', null, c)).json;
+    assert.equal(me.eligible, true, email); assert.equal(me.staff, true); assert.equal(me.role, 'guardian');
+    assert.deepEqual(me.swimmers, []); assert.equal(me.can.meetday, false);
+    assert.equal((await acct(env, 'POST', '/meetday', {}, c)).status, 403);
+  }
+  const before = env.sent.length;
+  for (const email of ['old@x.com', 'off@x.com']) assert.equal((await acct(env, 'POST', '/signin', { email })).status, 200);
+  assert.equal(env.sent.length, before, 'no email for a coach who has left or is inactive');
+  // a coach who is also a parent signs in as family
+  env.db.exec(`INSERT INTO coach_authors (name, email, active) VALUES ('Mom Coach','mom@x.com',1)`);
+  const mom = (await acct(env, 'GET', '/me', null, await signIn(env, 'mom@x.com'))).json;
+  assert.equal(mom.household, 'Active Fam'); assert.equal(mom.can.meetday, true);
+});
+
 test('admin: households list people with roles; remove and email a link', { skip: !DatabaseSync }, async () => {
   const env = d1();
   const mom = await signIn(env, 'mom@x.com');
