@@ -1,0 +1,241 @@
+---
+// Family account page (/account/): sign in by emailed link, then My Family (people, roles, swimmers).
+// Talks to the Worker at /api/account/* (worker/account.mjs). All user text is inserted with textContent.
+---
+<div id="acct" class="cp acct">
+  <p class="cp-loading">Loading…</p>
+</div>
+<noscript><p>Signing in needs JavaScript.</p></noscript>
+
+<script is:inline>
+(function () {
+  var root = document.getElementById('acct');
+  var ROLE = { guardian: 'Guardian', helper: 'Helper', swimmer: 'Swimmer' };
+  var ROLE_HELP = {
+    guardian: 'Parent or guardian: everything, including adding people and (from January) signing opt-out and intent forms.',
+    helper: 'Grandparents, babysitters and other helpers: the members area and Meet Day. No forms, no adding people.',
+    swimmer: 'A swimmer 13 or older with their own email: the members area and their own information. No forms.',
+  };
+  var CONTACT = 'jp@nseaswim.com';
+  var qs = new URLSearchParams(location.search);
+  var next = safeNext(qs.get('next')), why = qs.get('why'), me = null, flash = '';
+
+  function safeNext(v) { return v && /^\/(?!\/)[A-Za-z0-9\/_\-.?=&%]*$/.test(v) && v.length <= 200 ? v : ''; }
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'class') n.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k]);
+    }
+    (function add(list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (c == null || c === false) continue;
+        if (Array.isArray(c)) add(c);
+        else n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      }
+    })(Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+  function api(method, path, body, base) {
+    return fetch((base || '/api/account') + path, {
+      method: method, credentials: 'same-origin',
+      headers: body ? { 'content-type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var e = new Error(d.error || 'Something went wrong.'); e.status = r.status; throw e; }
+        return d;
+      });
+    });
+  }
+  function msg(kind, text) { return text ? el('p', { class: 'cp-msg ' + kind, role: kind === 'err' ? 'alert' : 'status' }, text) : null; }
+  function mount() { root.replaceChildren.apply(root, Array.prototype.filter.call(arguments, function (x) { return x != null; })); }
+  function panel() { return el.apply(null, ['div', { class: 'cp-panel' }].concat(Array.prototype.slice.call(arguments))); }
+  function mail() { return el('a', { href: 'mailto:' + CONTACT }, CONTACT); }
+
+  // ---------- gate test mode (JP tries the gate before it is on for everyone) ----------
+  var gt = qs.get('gatetest');
+  if (gt === 'on' || gt === 'off') {
+    document.cookie = 'nsea_gatetest=' + (gt === 'on' ? 'on' : '') + '; Path=/; Secure; SameSite=Lax; Max-Age=' + (gt === 'on' ? 30 * 86400 : 0);
+    flash = gt === 'on' ? 'Gate test mode is on in this browser: members-only pages now ask for a sign-in here, as they will for everyone once the gate is switched on.' : 'Gate test mode is off in this browser.';
+  }
+
+  // ---------- signed out ----------
+  function signinForm(note) {
+    var out = el('div');
+    var form = el('form', { class: 'cp-form', onsubmit: function (e) {
+      e.preventDefault();
+      var f = e.target; f.querySelector('button').disabled = true;
+      api('POST', '/signin', { email: f.email.value, next: next, website: f.website.value }).then(function () {
+        mount(panel(el('h2', null, 'Check your email'),
+          el('p', null, 'If ', el('strong', null, f.email.value.trim()), ' is on our team list, a sign-in link is on its way from signin@nseaswimteam.com. It works once, for an hour.'),
+          el('p', { class: 'cp-small' }, 'Nothing after a few minutes? Check spam or promotions, and make sure you used the email you gave Captyn. Still nothing? Email ', mail(), ' or ',
+            el('a', { href: '#request', onclick: function () { signedOut(); setTimeout(function () { var d = document.getElementById('request'); if (d) { d.open = true; d.scrollIntoView(); } }, 0); } }, 'ask for access'), '.'),
+          el('p', null, el('button', { class: 'cp-link', type: 'button', onclick: function () { signedOut(); } }, 'Use a different email'))));
+      }).catch(function (err) { out.replaceChildren(msg('err', err.message)); f.querySelector('button').disabled = false; });
+    } },
+      el('label', null, 'Your email', el('input', { name: 'email', type: 'email', required: true, maxlength: 120, autocomplete: 'email', placeholder: 'The email you use with Captyn' })),
+      el('div', { class: 'cp-hp', 'aria-hidden': 'true' }, el('label', null, 'Website', el('input', { name: 'website', tabindex: '-1', autocomplete: 'off' }))),
+      out, el('button', { class: 'btn', type: 'submit' }, 'Email me a sign-in link'));
+    return panel(el('h2', null, 'Sign in'), msg('err', note),
+      el('p', null, 'NSEA families, swimmers and alumni sign in with their email. We’ll send a link; open it on this device and you’ll stay signed in for the season. No password needed.'),
+      form);
+  }
+  function requestForm() {
+    var form = el('form', { class: 'cp-form', onsubmit: function (e) {
+      e.preventDefault();
+      var f = e.target, out = f.querySelector('.cp-out');
+      f.querySelector('button').disabled = true;
+      api('POST', '/request-access', { family: f.family.value, email: f.email.value, phone: f.phone.value, swimmers: f.swimmers.value, relation: f.relation.value, gradYear: f.gradYear.value, website: f.website.value }, '/api/carpool').then(function () {
+        f.replaceWith(msg('ok', 'Thank you. We’ll check the roster and email you when your sign-in is ready.'));
+      }).catch(function (err) { out.replaceChildren(msg('err', err.message)); f.querySelector('button').disabled = false; });
+    } },
+      el('label', null, 'I am', el('select', { name: 'relation', onchange: function (e) { e.target.form.querySelector('.cp-grad').hidden = e.target.value !== 'alum'; } },
+        el('option', { value: 'family' }, 'An NSEA family (parent or guardian)'), el('option', { value: 'alum' }, 'An NSEA alum, or an alum’s family'))),
+      el('label', null, 'Family name', el('input', { name: 'family', required: true, maxlength: 60, autocomplete: 'family-name', placeholder: 'e.g. The Smiths' })),
+      el('label', null, 'Email', el('input', { name: 'email', type: 'email', required: true, maxlength: 120, autocomplete: 'email' })),
+      el('label', null, 'Mobile (optional)', el('input', { name: 'phone', type: 'tel', maxlength: 30, autocomplete: 'tel' })),
+      el('label', null, 'Swimmer name(s) and group', el('input', { name: 'swimmers', required: true, maxlength: 160, placeholder: 'e.g. Alex (Surge)' })),
+      el('label', { class: 'cp-grad', hidden: true }, 'High school graduation year', el('input', { name: 'gradYear', type: 'number', min: 2000, max: 2100, placeholder: 'e.g. 2024' })),
+      el('div', { class: 'cp-hp', 'aria-hidden': 'true' }, el('label', null, 'Website', el('input', { name: 'website', tabindex: '-1', autocomplete: 'off' }))),
+      el('div', { class: 'cp-out' }), el('button', { class: 'btn', type: 'submit' }, 'Ask for access'));
+    return el('details', { id: 'request', class: 'cp-panel' }, el('summary', null, el('strong', null, 'Email not recognized, or new to the team?')),
+      el('p', { class: 'cp-small' }, 'Sign-ins come from the email on your Captyn account. Grandparents, babysitters and swimmers are added by a parent or guardian from their own sign-in. If you use a different email, or you are an NSEA alum, ask here and we’ll link it.'),
+      form);
+  }
+  function signedOut(note) {
+    mount(msg('ok', flash),
+      next ? msg('info', 'That page is for NSEA families. Sign in and we’ll take you straight there.') : null,
+      signinForm(note), requestForm());
+  }
+
+  // ---------- finishing a sign-in link ----------
+  function finish(k) {
+    history.replaceState(null, '', location.pathname + (next ? '?next=' + encodeURIComponent(next) : ''));
+    var btn = el('button', { class: 'btn solid', type: 'button', onclick: function () {
+      btn.disabled = true;
+      api('POST', '/session', { token: k }).then(function () { location.replace(next || '/account/'); })
+        .catch(function (e) { signedOut(e.message); });
+    } }, 'Sign in');
+    // A button press (not automatic) so email link checkers that open links can't use up the one-time link.
+    mount(panel(el('h2', null, 'Welcome to NSEA Swim'), el('p', null, 'Press the button to finish signing in on this device.'), btn));
+  }
+
+  // ---------- signed in ----------
+  function signOut() { api('POST', '/logout', {}).then(function () { me = null; location.replace('/account/'); }); }
+  function when(s) { if (!s) return 'not signed in yet'; var d = new Date(s.replace(' ', 'T') + 'Z'); return 'last signed in ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+
+  function viewFamily() {
+    var guardian = me.can.manage;
+    var top = el('div', { class: 'cp-top' },
+      el('p', null, 'Signed in as ', el('strong', null, me.name || me.email), ' · ' + (me.alum && me.role === 'guardian' ? 'Alum' : ROLE[me.role]) + (me.household ? ' · ' + me.household : '')),
+      el('button', { class: 'cp-link', type: 'button', onclick: signOut }, 'Sign out'));
+
+    var notice = !me.eligible ? msg('err', 'Your sign-in is not linked to an Active or Alumni NSEA swimmer yet, so members-only pages stay closed. Email ' + CONTACT + ' and we’ll link it.') : null;
+
+    var links = panel(el('h3', null, 'Members area'),
+      el('div', { class: 'acct-links' },
+        el('a', { class: 'btn', href: '/families/newsletter/current/' }, 'Newsletter'),
+        el('a', { class: 'btn', href: '/times/data-hub/' }, 'Data Hub'),
+        el('a', { class: 'btn', href: '/training/' }, 'Training'),
+        el('a', { class: 'btn', href: '/meets/recaps/' }, 'Meet Recaps'),
+        el('a', { class: 'btn', href: '/tools/' }, 'All tools'),
+        me.can.carpool ? el('a', { class: 'btn', href: '/families/carpool/' }, 'Carpool Board') : null,
+        me.can.meetday ? el('button', { class: 'btn solid', type: 'button', onclick: function (e) {
+          var b = e.target; b.disabled = true;
+          api('POST', '/meetday', {}).then(function (r) { location.href = r.url; }).catch(function (err) { b.disabled = false; b.after(msg('err', err.message)); });
+        } }, 'Meet Day') : null),
+      me.can.meetday ? el('p', { class: 'cp-small' }, 'Meet Day opens your family’s private Meet Day link. Swimmers can share that link with relatives so they can follow meets; it opens Meet Day only.') : null);
+
+    var details = el('form', { class: 'cp-form cp-inline', onsubmit: function (e) {
+      e.preventDefault();
+      api('POST', '/me', { name: e.target.pname.value, phone: e.target.phone.value }).then(function () { me.name = e.target.pname.value; me.phone = e.target.phone.value; flash = 'Saved.'; render(); })
+        .catch(function (err) { alert(err.message); });
+    } },
+      el('label', null, 'Your name', el('input', { name: 'pname', maxlength: 60, value: me.name, autocomplete: 'name' })),
+      el('label', null, 'Mobile (optional)', el('input', { name: 'phone', type: 'tel', maxlength: 30, value: me.phone, autocomplete: 'tel' })),
+      el('button', { class: 'btn small', type: 'submit' }, 'Save'));
+
+    var swimmers = panel(el('h3', null, me.role === 'swimmer' ? 'Your swimmer record' : 'Swimmers'),
+      me.swimmers.length ? el('ul', { class: 'acct-list' }, me.swimmers.map(function (s) {
+        return el('li', null, el('strong', null, s.name), (s.group ? ' · ' + s.group : '') + (s.status === 'alumni' ? ' · Alumni' : s.status === 'inactive' ? ' · not on the active roster' : ''));
+      })) : el('p', { class: 'cp-empty' }, 'No swimmers linked yet. Email ' + CONTACT + ' and we’ll link them.'));
+
+    var people = null, add = null;
+    if (me.role !== 'swimmer') {
+      people = panel(el('h3', null, 'Your family on the site'),
+        el('p', { class: 'cp-small' }, guardian ? 'Everyone here signs in with their own email. You can add or remove people at any time.' : 'Ask a guardian to add or remove people.'),
+        el('div', null, me.people.map(function (p) {
+          var self = p.id === me.id;
+          function act(label, path, body, confirmText) {
+            return el('button', { class: 'btn small ghost', type: 'button', onclick: function () {
+              if (confirmText && !confirm(confirmText)) return;
+              api('POST', '/people/' + p.id + path, body || {}).then(function () { flash = label === 'Send link' ? 'Sign-in link sent to ' + p.email + '.' : 'Done.'; load(); })
+                .catch(function (e) { alert(e.message); });
+            } }, label);
+          }
+          return el('div', { class: 'cp-row' },
+            el('div', null, el('strong', null, (p.name || p.email || 'Someone') + (self ? ' (you)' : '')), ' · ' + ROLE[p.role],
+              guardian && p.email ? el('p', { class: 'cp-small' }, p.email + ' · ' + when(p.lastSignin)) : null),
+            guardian && !self ? el('div', { class: 'cp-btns' },
+              p.role === 'helper' ? act('Make guardian', '/role', { role: 'guardian' }) : null,
+              p.role === 'guardian' ? act('Make helper', '/role', { role: 'helper' }) : null,
+              me.mail ? act('Send link', '/resend') : null,
+              act('Remove', '/remove', null, 'Remove ' + (p.name || p.email) + ' from your family? They will be signed out.')) : null);
+        })));
+    }
+    if (guardian) {
+      var out = el('div');
+      var swSel = el('select', { name: 'usa' }, me.swimmers.map(function (s) { return el('option', { value: s.usa_id }, s.name); }));
+      var swBox = el('div', { class: 'acct-swimmer', hidden: true },
+        el('label', null, 'Which swimmer', swSel),
+        el('label', { class: 'cp-check' }, el('input', { type: 'checkbox', name: 'over13' }), ' This swimmer is 13 or older'));
+      var help = el('p', { class: 'cp-small' }, ROLE_HELP.helper);
+      var form = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault();
+        var f = e.target; f.querySelector('button[type=submit]').disabled = true;
+        api('POST', '/people', { name: f.pname.value, email: f.email.value, role: f.role.value, usa_id: f.role.value === 'swimmer' ? swSel.value : '', over13: f.over13.checked }).then(function (r) {
+          flash = r.sent ? 'Added. We emailed ' + f.email.value.trim() + ' a sign-in link.' : 'Added. They can sign in at this page with ' + f.email.value.trim() + '.';
+          load();
+        }).catch(function (err) { out.replaceChildren(msg('err', err.message)); f.querySelector('button[type=submit]').disabled = false; });
+      } },
+        el('label', null, 'Name', el('input', { name: 'pname', required: true, maxlength: 60, placeholder: 'e.g. Grandma Pat' })),
+        el('label', null, 'Their email', el('input', { name: 'email', type: 'email', required: true, maxlength: 120 })),
+        el('label', null, 'Role', el('select', { name: 'role', onchange: function (e) {
+          help.textContent = ROLE_HELP[e.target.value]; swBox.hidden = e.target.value !== 'swimmer';
+        } }, el('option', { value: 'helper' }, 'Helper'), el('option', { value: 'guardian' }, 'Guardian'),
+          me.swimmers.length ? el('option', { value: 'swimmer' }, 'Swimmer (13 and up)') : null)),
+        help, swBox, out, el('button', { class: 'btn', type: 'submit' }, 'Add to family'));
+      add = panel(el('h3', null, 'Add someone'), form,
+        el('p', { class: 'cp-small' }, 'Opt-out and intent forms will be signed here by guardians starting in January.'));
+    }
+
+    mount(top, msg('ok', flash), notice, links, swimmers, people, add, panel(el('h3', null, 'Your details'), details));
+    flash = '';
+  }
+  function render() { viewFamily(); }
+
+  function load() {
+    return api('GET', '/me').then(function (m) {
+      me = m;
+      if (next && me.eligible) { location.replace(next); return; }
+      if (next && why === 'notlinked') flash = flash || '';
+      render();
+    }, function () { me = null; signedOut(); });
+  }
+
+  var k = qs.get('k');
+  if (k) finish(k); else load();
+})();
+</script>
+
+<style is:global>
+  .acct-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .acct-links .btn:not(.solid) { background: #fff; color: var(--teal-dark); border: 2px solid var(--teal); }
+  .acct-list { margin: 0; padding-left: 18px; }
+  .acct details summary { cursor: pointer; }
+  .acct .cp-msg.info { background: #E6F4F2; border-color: #008675; }
+  .acct .cp-check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+</style>

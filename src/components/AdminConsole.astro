@@ -201,12 +201,43 @@
         linkPicker(m, pending && !m.linked.length ? (m.swimmers || '').split(/[,(&]| and /)[0].trim() : '')),
       pending ? el('div', { class: 'cp-btns' }, act('Approve', '/families/members/' + m.id + '/approve', m.eligible ? '' : 'ghost', m.family_name), act('Reject', '/families/members/' + m.id + '/reject', 'ghost')) : null);
   }
+  // A household: its people (each with their own sign-in and role) and its swimmers (the guardians' links).
+  var FAM_ROLE = { guardian: 'Guardian', helper: 'Helper', swimmer: 'Swimmer' };
+  function hhRow(h, mail) {
+    var linkMember = { id: h.linkTo, family_name: h.name };
+    return el('div', { class: 'cp-row fam-row' },
+      el('div', null, el('strong', null, h.name), ' ', el('strong', { class: h.eligible ? 'fam-ok' : 'fam-no' }, h.eligible ? 'Can use the members area' : 'Not eligible yet'),
+        el('p', null, h.swimmers.length ? h.swimmers.map(function (s) { return swChip(s, s.source === 'manual' ? { id: s.via } : null); }) : el('span', { class: 'cp-small' }, 'No swimmers linked.')),
+        el('div', { class: 'fam-people' }, h.people.map(function (p) {
+          var who = p.role === 'guardian' && p.relation === 'alum' ? 'Alum' + (p.grad_year ? ' (class of ' + p.grad_year + ')' : '') : FAM_ROLE[p.role];
+          return el('div', { class: 'cp-row' },
+            el('div', null, el('span', null, (p.name || p.email) + ' · ' + who),
+              el('p', { class: 'cp-small' }, p.email + (p.phone ? ' · ' + p.phone : '') + ' · ' + (p.lastSignin ? 'last signed in ' + date(p.lastSignin).slice(0, 10) : 'never signed in'))),
+            el('div', { class: 'cp-btns' },
+              mail ? act('Email sign-in link', '/families/people/' + p.id + '/email-link', 'ghost') : null,
+              act('Copy sign-in link', '/families/people/' + p.id + '/copy-link', 'ghost', (p.name || p.email) + ' (' + h.name + ')'),
+              btn('Remove', function () {
+                if (!confirm('Remove ' + (p.name || p.email) + ' from ' + h.name + '? They are signed out and cannot sign in again unless a guardian re-adds them.')) return;
+                api('POST', '/families/people/' + p.id + '/remove', {}).then(function () { go(view); }).catch(function (e) { alert(e.message); });
+              }, 'ghost')));
+        })),
+        h.linkTo ? linkPicker(linkMember, '') : null));
+  }
   function vFamilies() {
     var box = el('div', null, loading()); shell(box);
     api('GET', '/families').then(function (o) {
       var pending = o.members.filter(function (m) { return m.status === 'pending'; });
-      var active = o.members.filter(function (m) { return m.status === 'active'; });
-      var notOk = active.filter(function (m) { return !m.eligible; });
+      var hhs = o.households || [];
+      var notOk = hhs.filter(function (h) { return !h.eligible; });
+      var people = hhs.reduce(function (n, h) { return n + h.people.length; }, 0);
+      var famQ = el('input', { type: 'search', placeholder: 'Filter by family, person, email or swimmer', 'aria-label': 'Filter families' });
+      var famList = el('div');
+      function drawFams() {
+        var q = famQ.value.trim().toLowerCase();
+        var shown = hhs.filter(function (h) { return h.eligible && (!q || (h.name + ' ' + h.people.map(function (p) { return p.name + ' ' + p.email; }).join(' ') + ' ' + h.swimmers.map(function (s) { return s.name; }).join(' ')).toLowerCase().indexOf(q) >= 0); });
+        famList.replaceChildren.apply(famList, shown.length ? shown.map(function (h) { return hhRow(h, o.mail); }) : [el('p', { class: 'cp-empty' }, 'No family matches.')]);
+      }
+      famQ.addEventListener('input', drawFams);
       var rc = o.roster || {};
       var capOut = el('div', null), capQ = el('input', { type: 'search', placeholder: 'Filter by family or swimmer name', 'aria-label': 'Filter Captyn families' });
       function loadCaptyn() {
@@ -223,18 +254,21 @@
           o.import ? el('p', null, 'From the Captyn export of ' + o.import.exported_at + ' and the results database (loaded ' + date(o.import.loaded_at).slice(0, 10) + '): ',
             el('strong', null, String(rc.active || 0)), ' active, ', el('strong', null, String(rc.alumni || 0)), ' alumni, ', String(rc.inactive || 0) + ' inactive swimmers; ' + o.import.families + ' Captyn families.')
             : el('p', { class: 'cp-empty' }, 'No roster loaded yet. Run import_captyn_roster.py in results-db and load roster/d1_roster.sql.'),
-          el('p', { class: 'cp-small' }, o.gate ? 'Team-families gate is ON: only families linked to an Active or Alumni swimmer can use family tools.'
-            : 'Team-families gate is OFF: every approved family can still use family tools. Eligibility is shown so you can check before it is switched on.')),
+          el('p', { class: 'cp-small' }, o.gate ? 'Members-area gate is ON: members-only pages and family tools need a sign-in linked to an Active or Alumni swimmer.'
+            : 'Members-area gate is OFF: members-only pages are open to everyone. To try it in your own browser first, open /account/?gatetest=on (and ?gatetest=off to stop).'),
+          el('p', { class: 'cp-small' }, o.mail ? 'Sign-in emails are on (from signin@nseaswimteam.com; replies go to jp@nseaswim.com). Families sign in at /account/ with their Captyn email; their account is made the first time.'
+            : 'Sign-in emails are not set up on this deployment. Use “Copy sign-in link” and send it yourself.')),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Requests waiting (' + pending.length + ')'),
           el('p', { class: 'cp-small' }, 'Link each request to their swimmer(s) on the roster, then approve. Approving gives a one-time sign-in link to send privately.'),
           pending.length ? pending.map(function (m) { return famRow(m, true); }) : el('p', { class: 'cp-empty' }, 'No requests waiting.')),
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Roster families without a sign-in (' + o.unclaimed + ')'),
-          el('p', { class: 'cp-small' }, 'Captyn families (and alumni contacts you added) with an Active or Alumni swimmer. Send the link to their email yourself; nothing is sent automatically.'), capQ, capOut),
-        notOk.length ? el('div', { class: 'cp-panel' }, el('h3', null, 'Signed-in families not linked to an eligible swimmer (' + notOk.length + ')'),
-          el('p', { class: 'cp-small' }, 'They would lose access when the gate is switched on. Link their swimmer, or leave them if they have left the team.'),
-          notOk.map(function (m) { return famRow(m, false); })) : null,
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Families with a sign-in (' + active.length + ')'),
-          active.filter(function (m) { return m.eligible; }).map(function (m) { return famRow(m, false); })));
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Roster families who have not signed in yet (' + o.unclaimed + ')'),
+          el('p', { class: 'cp-small' }, 'Captyn families (and alumni contacts you added) with an Active or Alumni swimmer. They can sign in themselves at /account/ with their Captyn email; “Make sign-in link” is for sending one yourself.'), capQ, capOut),
+        notOk.length ? el('div', { class: 'cp-panel' }, el('h3', null, 'Families not linked to an eligible swimmer (' + notOk.length + ')'),
+          el('p', { class: 'cp-small' }, 'They lose the members area when the gate is switched on. Link their swimmer, or remove them if they have left the team.'),
+          notOk.map(function (h) { return hhRow(h, o.mail); })) : null,
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Families with sign-ins (' + (hhs.length - notOk.length) + ' families, ' + people + ' people)'),
+          el('p', { class: 'cp-small' }, 'Guardians add and remove their own helpers and swimmers from My Family. You can remove anyone here.'), famQ, famList));
+      drawFams();
       loadCaptyn();
     }).catch(function (e) { fail(box, e); });
   }

@@ -47,9 +47,9 @@ test('Captyn families without a sign-in: only eligible ones listed; making a lin
   assert.deepEqual(list.json.families.map((f) => f.email).sort(), ['active@x.com', 'alum@x.com']);
   assert.equal((await adm(env, 'POST', '/families/captyn-invite', { email: 'gone@x.com' })).status, 400);
   const inv = await adm(env, 'POST', '/families/captyn-invite', { email: 'active@x.com' });
-  assert.equal(inv.status, 200); assert.match(inv.json.link, /\/families\/carpool\/\?k=/);
+  assert.equal(inv.status, 200); assert.match(inv.json.link, /\/account\/\?k=.*next=%2Ffamilies%2Fcarpool%2F/);
   const m = env.db.prepare(`SELECT family_name, status, swimmers FROM members WHERE email = 'active@x.com'`).get();
-  assert.equal(m.status, 'active'); assert.equal(m.swimmers, 'Ada Active');
+  assert.equal(m.status, 'active'); assert.equal(m.swimmers, '(from Captyn)');
   assert.deepEqual((await adm(env, 'GET', '/families/captyn', { q: '' })).json.families.map((f) => f.email), ['alum@x.com']);
   const again = await adm(env, 'POST', '/families/captyn-invite', { email: 'active@x.com' });
   assert.equal(again.status, 200); // a fresh link for the same account
@@ -71,7 +71,10 @@ test('alum request: link by hand, approve, then eligible; Captyn links cannot be
   const ap = await adm(env, 'POST', `/families/members/${m.id}/approve`);
   assert.equal(ap.status, 200); assert.ok(ap.json.link); assert.equal(ap.json.access.eligible, true);
   ov = await adm(env, 'GET', '/families');
-  assert.deepEqual(ov.json.members.find((x) => x.id === m.id).linked.map((s) => [s.name, s.status, s.source]), [['Ben Alum', 'alumni', 'manual']]);
+  assert.equal(ov.json.members.find((x) => x.id === m.id), undefined); // no longer waiting
+  const hh = ov.json.households.find((h) => h.people.some((p) => p.id === m.id));
+  assert.deepEqual(hh.swimmers.map((s) => [s.name, s.status, s.source]), [['Ben Alum', 'alumni', 'manual']]);
+  assert.equal(hh.eligible, true); assert.equal(hh.people[0].role, 'guardian');
   // A Captyn link stays put
   const inv = await adm(env, 'POST', '/families/captyn-invite', { email: 'alum@x.com' });
   const capId = env.db.prepare(`SELECT id FROM members WHERE email = 'alum@x.com'`).get().id;

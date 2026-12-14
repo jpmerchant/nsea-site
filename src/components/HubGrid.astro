@@ -6,6 +6,7 @@ const { items = [], showStatus = false, cta = 'Open' } = Astro.props;
   {items.map((p) => (
     <a class:list={['card', { feat: p.feature }]} href={hrefOf(p)} {...(isExternal(p) ? { rel: 'noopener', target: '_blank' } : {})}>
       {isExternal(p) && <span class="ext">external &#8599;</span>}
+      {p.gated && <span class="ext lock" title="Members only: sign in with your family email">&#128274; members</span>}
       <h3>{p.title}</h3>
       {p.desc && <p>{p.desc}</p>}
       {showStatus && <span class:list={['chip', p.status]}>{statusLabel[p.status] ?? p.status}</span>}

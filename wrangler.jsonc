@@ -7,14 +7,21 @@
     "directory": "./dist",
     "not_found_handling": "404-page",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/meetday/f/*"]
+    // The gate (worker/gate.mjs) sees the sections that hold members-only pages; test/gate.test.mjs checks the list.
+    "run_worker_first": ["/api/*", "/meetday/f/*", "/families/*", "/meets/*", "/times/standards/*", "/times/data-hub/*", "/training/*", "/tools/*", "/embeds/*", "/newsletters/*"]
   },
   "vars": {
     "ACCESS_TEAM_DOMAIN": "nseaswim.cloudflareaccess.com",
     "EVENTS_REPO": "jpmerchant/nsea-events",
     "EVENTS_BRANCH": "main",
-    "ACCESS_AUD": "c3b6669fefd29e9f5f9a704f443f86ecc21770eba6499e054f56a6693bcaea2a"
+    "ACCESS_AUD": "c3b6669fefd29e9f5f9a704f443f86ecc21770eba6499e054f56a6693bcaea2a",
+    // Members-area gate: "on" for everyone; anything else = off (a browser can still test it via /account/?gatetest=on).
+    "FAMILY_GATE": "off",
+    // Replies to sign-in and notification emails (JP, Dec 14 2026: not team@ for now)
+    "MAIL_REPLY_TO": "jp@nseaswim.com"
   },
+  // Cloudflare Email Service (nseaswimteam.com onboarded Dec 14 2026): sign-in links and notifications
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["signin@nseaswimteam.com", "notifications@nseaswimteam.com"] }],
   "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "nsea-reports" }],
   "triggers": { "crons": ["17 11 * * *", "0 2 * * 4", "* * * * *"] },
   "d1_databases": [
