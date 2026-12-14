@@ -1,28 +1,23 @@
 // NSEA Swim carpool board API (family-facing). Admin tools live in admin.mjs.
-// Sign-in is by single-use invite link created by an admin; a link is exchanged for a 90-day session cookie.
+// Sign-in is the family account's (worker/account.mjs: emailed link, same nsea_cp session cookie). Older admin-made
+// links (/families/carpool/?k=…) still work here. Guardians and helpers use the board; swimmer accounts do not (JP).
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
-import { familyAccess, gateOn, cleanRelation, cleanGradYear } from './families.mjs';
+import { gateOn, cleanRelation, cleanGradYear } from './families.mjs';
+import { sessionMember, accountAccess } from './account.mjs';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const GROUPS = ['Splash', 'Tidepool', 'Riptide', 'Breakers', 'Surge', 'Senior'];
 const sessionCookie = (token, maxAge) => setCookie('nsea_cp', token, maxAge);
 
-async function authed(req, env) {
-  const t = cookieOf(req, 'nsea_cp');
-  if (!t) return null;
-  return await env.DB.prepare(
-    `SELECT m.id, m.email, m.family_name, m.phone
-       FROM sessions s JOIN members m ON m.id = s.member_id
-      WHERE s.token_hash = ? AND s.expires_at > datetime('now') AND m.status = 'active'`
-  ).bind(await sha(t)).first();
-}
+const authed = sessionMember;
 
+// A one-time sign-in link an admin copies and sends privately (lasts 14 days). Opens the account page.
 export async function newMemberInvite(env, memberId, origin) {
   const token = rand();
   await env.DB.prepare(
     `INSERT INTO invites (token_hash, member_id, expires_at) VALUES (?, ?, datetime('now', '+14 days'))`
   ).bind(await sha(token), memberId).run();
-  return `${origin}/families/carpool/?k=${token}`;
+  return `${origin}/account/?k=${token}&next=${encodeURIComponent('/families/carpool/')}`;
 }
 
 export async function handleCarpool(req, env, url) {
@@ -43,7 +38,7 @@ export async function handleCarpool(req, env, url) {
         const swimmers = clean(body.swimmers, 160);
         if (!EMAIL.test(email) || !family || !swimmers) return fail(400, 'Please fill in your family name, email and your swimmers.');
         const pending = await env.DB.prepare(`SELECT COUNT(*) n FROM members WHERE status = 'pending'`).first();
-        if (pending.n >= 30) return fail(429, 'Too many requests are waiting. Please email team@nseaswim.com.');
+        if (pending.n >= 30) return fail(429, 'Too many requests are waiting. Please email jp@nseaswim.com.');
         const relation = cleanRelation(body.relation);
         await env.DB.prepare(
           `INSERT OR IGNORE INTO members (email, family_name, phone, swimmers, note, relation, grad_year) VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -81,10 +76,11 @@ export async function handleCarpool(req, env, url) {
       const me = await authed(req, env);
       if (!me) return fail(401, 'Not signed in');
       // Team-families gate (FAMILY_GATE = "on"): the family must be linked to an Active or Alumni swimmer.
-      if (gateOn(env) && !(await familyAccess(env, me.email)).eligible) return fail(403, 'Your sign-in is not linked to an Active or Alumni NSEA swimmer yet. Please email team@nseaswim.com.');
+      if (me.role === 'swimmer') return fail(403, 'The carpool board is for parents, guardians and family helpers. Ask a parent to post a ride for you.');
+      if (gateOn(env) && !(await accountAccess(env, me)).eligible) return fail(403, 'Your sign-in is not linked to an Active or Alumni NSEA swimmer yet. Please email jp@nseaswim.com.');
 
       if (method === 'GET' && path === '/me') {
-        return json({ id: me.id, family: me.family_name, email: me.email, phone: me.phone });
+        return json({ id: me.id, family: me.family_name, name: me.person_name || '', email: me.email, phone: me.phone });
       }
 
       if (method === 'POST' && path === '/me') {

@@ -1,6 +1,9 @@
-// NSEA Swim Worker. Only /api/* and /meetday/f/* reach this code; everything else is static assets.
+// NSEA Swim Worker. Only paths listed in wrangler.jsonc run_worker_first reach this code (/api/*, /meetday/f/*, and the
+// sections with members-only pages); everything else is static assets. Non-API paths go through the gate (worker/gate.mjs).
 import { fail } from './util.mjs';
 import { handleCarpool } from './carpool.mjs';
+import { handleAccount } from './account.mjs';
+import { handleSite } from './gate.mjs';
 import { handleAdmin } from './admin.mjs';
 import { handleContent } from './content.mjs';
 import { handleAssessmentPublic } from './assessment-public.mjs';
@@ -16,6 +19,7 @@ import { runDaily as coachDaily, runChatTick, runReminders, coachFeed } from './
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/account/')) return handleAccount(req, env, url);
     if (url.pathname.startsWith('/api/carpool/')) return handleCarpool(req, env, url);
     if (url.pathname.startsWith('/api/assessment/')) return handleAssessmentPublic(req, env, url);
     if (url.pathname.startsWith('/api/thanks/')) return handleThanksPublic(req, env, url);
@@ -32,6 +36,7 @@ export default {
       const ics = await coachFeed(env, url.pathname.slice('/api/coachfeed/'.length).replace(/\.ics$/, ''));
       return ics ? new Response(ics, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'private, max-age=900' } }) : fail(404, 'Not found');
     }
+    if (!url.pathname.startsWith('/api/')) return handleSite(req, env, url);
     return fail(404, 'Not found');
   },
   // Crons (see wrangler.jsonc): daily alumni roster refresh; Wednesday night practice schedule check

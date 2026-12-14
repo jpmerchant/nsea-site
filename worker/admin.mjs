@@ -2,6 +2,7 @@
 // Sign-in: Cloudflare Access (when ACCESS_TEAM_DOMAIN and ACCESS_AUD are set) or, until then, single-use admin invite links.
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
 import { newMemberInvite } from './carpool.mjs';
+import { activateGuardian } from './account.mjs';
 import { handleContentAdmin } from './content.mjs';
 import { handleCoachAdmin, isEditor } from './coach.mjs';
 import { handleAssessmentAdmin } from './assessment.mjs';
@@ -156,7 +157,7 @@ export async function handleAdmin(req, env, url) {
         const origin = url.origin;
         if (act === 'approve') {
           if (t.status !== 'pending') return fail(400, 'Not pending.');
-          await env.DB.prepare(`UPDATE members SET status = 'active', approved_at = datetime('now') WHERE id = ?`).bind(id).run();
+          await activateGuardian(env, id);
           await audit(env, me, 'carpool', 'approve family', t.family_name);
           return json({ ok: true, link: await newMemberInvite(env, id, origin) });
         }
@@ -176,7 +177,7 @@ export async function handleAdmin(req, env, url) {
             env.DB.prepare(`UPDATE posts SET status = 'closed' WHERE member_id = ?`).bind(id),
           ]);
         }
-        if (act === 'enable') await env.DB.prepare(`UPDATE members SET status = 'active' WHERE id = ? AND status = 'disabled'`).bind(id).run();
+        if (act === 'enable' && t.status === 'disabled') await activateGuardian(env, id);
         await audit(env, me, 'carpool', act + ' family', t.family_name);
         return json({ ok: true });
       }
