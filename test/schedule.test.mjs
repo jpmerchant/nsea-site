@@ -171,7 +171,10 @@ const fakeFetch = async (u) => {
 };
 const admin = async (env, method, path, body = {}) => { const r = await handleScheduleAdmin(env, me, method, path, body, audit, fakeFetch); return { status: r.status, json: await r.json() }; };
 
-test('weekly check -> queue -> approve -> public week', { skip: !DatabaseSync }, async () => {
+test('weekly check -> queue -> approve -> public week', { skip: !DatabaseSync }, async (t) => {
+  // The fixtures are the week of 12/10/2026, and "approve all likely" only touches changes from today on,
+  // so pin the clock to the check's own time (Wed 12/9, 9 PM ET) or the test breaks once that week has passed.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-10T02:00:00Z') });
   const env = d1();
   const s = scheduleDefaults(); s.check.hsUrl = 'https://example.test/hs.ics'; s.check.holidaySheet = '';
   assert.equal((await admin(env, 'POST', '/schedule/settings', s)).status, 200);
