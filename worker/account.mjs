@@ -77,7 +77,20 @@ export async function accountAccess(env, m) {
     swimmers = s ? [{ usa_id: s.usa_id, name: s.name, status: s.status, group: s.grp || null }] : [];
   } else if (m.household_id) swimmers = await householdSwimmers(env, m.household_id);
   else swimmers = [];
-  return { eligible: swimmers.some((s) => ELIGIBLE.includes(s.status)), swimmers };
+  const family = swimmers.some((s) => ELIGIBLE.includes(s.status));
+  const staff = m.role !== 'swimmer' && await staffMember(env, m.email);
+  return { eligible: family || !!staff, family, staff: staff || null, swimmers };
+}
+
+// Coaches and admins count as active without a swimmer on the team (JP, Dec 14 2026): an Admin Console user, or a coach
+// on the staff list (coach_authors) who is active and has not left. Returns their name, or null.
+export async function staffMember(env, email) {
+  if (!email) return null;
+  const r = await env.DB.prepare(
+    `SELECT name FROM admin_users WHERE email = ?1
+      UNION ALL SELECT name FROM coach_authors WHERE email = ?1 AND active = 1 AND (ended_on IS NULL OR ended_on = '' OR ended_on > date('now'))
+      LIMIT 1`).bind(String(email).toLowerCase()).first();
+  return r ? r.name || 'NSEA staff' : null;
 }
 
 // Swimmers linked straight to an email (Captyn or by hand), eligible ones only.
@@ -106,7 +119,15 @@ export async function ensureAccount(env, email) {
   if (m && m.status === 'active' && m.household_id) return m.id;
   if (m && m.status === 'disabled') return null;              // removed by a guardian or JP: stays off
   const usaIds = await linkedEligible(env, email);
-  if (!usaIds.length) return m && m.status === 'active' ? m.id : null;
+  if (!usaIds.length) {
+    const staff = await staffMember(env, email);
+    if (!staff) return m && m.status === 'active' ? m.id : null;
+    // A coach or admin with no swimmer on the team: their own household, named for them.
+    const hid = m?.household_id || (await env.DB.prepare(`INSERT INTO households (name) VALUES (?)`).bind(clean(staff, 60)).run()).meta.last_row_id;
+    if (m) { await env.DB.prepare(`UPDATE members SET status = 'active', household_id = ?, approved_at = coalesce(approved_at, datetime('now')) WHERE id = ?`).bind(hid, m.id).run(); return m.id; }
+    return (await env.DB.prepare(`INSERT INTO members (email, family_name, person_name, swimmers, status, role, household_id, approved_at) VALUES (?, ?, ?, '(staff)', 'active', 'guardian', ?, datetime('now'))`)
+      .bind(email, clean(staff, 60), clean(staff, 60), hid).run()).meta.last_row_id;
+  }
   const hh = await householdFor(env, email, usaIds);
   const name = (await env.DB.prepare(`SELECT name FROM households WHERE id = ?`).bind(hh.id).first()).name;
   if (m) {                                                    // a pending request (or an old sign-in with no household)
@@ -222,11 +243,11 @@ export async function handleAccount(req, env, url) {
       const people = hh && me.role !== 'swimmer' ? (await env.DB.prepare(
         `SELECT id, email, person_name, role, usa_id, last_signin_at FROM members WHERE household_id = ? AND status = 'active' ORDER BY role = 'guardian' DESC, role = 'helper' DESC, id`).bind(hh.id).all()).results : [];
       return json({
-        id: me.id, email: me.email, name: me.person_name || '', phone: me.phone || '', role: me.role, alum: me.relation === 'alum',
+        id: me.id, email: me.email, name: me.person_name || '', phone: me.phone || '', role: me.role, alum: me.relation === 'alum', staff: !!access.staff,
         household: hh ? hh.name : me.family_name, eligible: access.eligible, gate: gateOn(env),
         swimmers: access.swimmers.map((s) => ({ usa_id: s.usa_id, name: s.name, status: s.status, group: s.group })),
         people: people.map((p) => PERSON(p, guardian)),
-        can: { manage: guardian, forms: guardian, carpool: me.role !== 'swimmer', meetday: me.role !== 'swimmer' && access.eligible },
+        can: { manage: guardian, forms: guardian, carpool: me.role !== 'swimmer', meetday: me.role !== 'swimmer' && access.family },
         mail: mailReady(env),
       });
     }
@@ -238,7 +259,7 @@ export async function handleAccount(req, env, url) {
 
     if (method === 'POST' && path === '/meetday') {
       if (me.role === 'swimmer') return fail(403, 'Ask a parent or guardian for the family’s Meet Day link.');
-      if (!(await accountAccess(env, me)).eligible) return fail(403, 'Your family is not linked to an Active or Alumni swimmer yet.');
+      if (!(await accountAccess(env, me)).family) return fail(403, 'Your family is not linked to an Active or Alumni swimmer yet.');
       // The family link belongs to a roster family (Captyn email). Use a guardian's, preferring one that already has a link.
       const r = await env.DB.prepare(
         `SELECT m.email, rf.family_name, (SELECT token FROM meetday_family_link l WHERE l.email = m.email AND l.revoked_at IS NULL ORDER BY l.id DESC LIMIT 1) AS token

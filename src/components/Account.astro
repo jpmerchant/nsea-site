@@ -130,7 +130,7 @@
   function viewFamily() {
     var guardian = me.can.manage;
     var top = el('div', { class: 'cp-top' },
-      el('p', null, 'Signed in as ', el('strong', null, me.name || me.email), ' · ' + (me.alum && me.role === 'guardian' ? 'Alum' : ROLE[me.role]) + (me.household ? ' · ' + me.household : '')),
+      el('p', null, 'Signed in as ', el('strong', null, me.name || me.email), ' · ' + (me.staff && me.role === 'guardian' && !me.swimmers.length ? 'NSEA staff' : me.alum && me.role === 'guardian' ? 'Alum' : ROLE[me.role]) + (me.household ? ' · ' + me.household : '')),
       el('button', { class: 'cp-link', type: 'button', onclick: signOut }, 'Sign out'));
 
     var notice = !me.eligible ? msg('err', 'Your sign-in is not linked to an Active or Alumni NSEA swimmer yet, so members-only pages stay closed. Email ' + CONTACT + ' and we’ll link it.') : null;
