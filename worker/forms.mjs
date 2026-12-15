@@ -268,12 +268,12 @@ export async function runFormReminders(env, fetchImpl = fetch, now = new Date())
   return { sent };
 }
 
-// Swimmers who still need an answer on this window, with their family emails (Captyn and signed-in guardians).
+// Swimmers who still need an answer on this window (demo swimmers, usa_id DEMO-…, left out), with their family emails (Captyn and signed-in guardians).
 export async function needingAnswer(env, w) {
   let rows;
   if (w.kind === 'intent' || w.kind === 'session') {
     rows = (await env.DB.prepare(
-      `SELECT s.usa_id, s.name, s.grp FROM roster_swimmer s WHERE s.status = 'active'
+      `SELECT s.usa_id, s.name, s.grp FROM roster_swimmer s WHERE s.status = 'active' AND s.usa_id NOT LIKE 'DEMO-%'
          AND NOT EXISTS (SELECT 1 FROM form_answers a WHERE a.window_id = ? AND a.usa_id = s.usa_id AND a.replaced_at IS NULL AND a.answer != 'withdrawn')
        ORDER BY s.name`).bind(w.id).all()).results;
   } else {
@@ -281,7 +281,7 @@ export async function needingAnswer(env, w) {
       `SELECT s.usa_id, s.name, s.grp, i.answer AS intent FROM roster_swimmer s
          JOIN form_windows iw ON iw.kind = 'intent' AND iw.season = ?
          JOIN form_answers i ON i.window_id = iw.id AND i.usa_id = s.usa_id AND i.replaced_at IS NULL AND i.answer IN ('not_returning', 'unsure')
-        WHERE s.status = 'active'
+        WHERE s.status = 'active' AND s.usa_id NOT LIKE 'DEMO-%'
           AND NOT EXISTS (SELECT 1 FROM form_answers a WHERE a.window_id = ? AND a.usa_id = s.usa_id AND a.replaced_at IS NULL AND a.answer = 'optout')
         ORDER BY s.name`).bind(w.season, w.id).all()).results;
   }

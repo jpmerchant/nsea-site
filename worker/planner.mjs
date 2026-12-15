@@ -14,7 +14,7 @@ export async function liveData(env) {
   const [sched, coaching, roster, coaches] = await Promise.all([
     loadSched(env),
     loadCoaching(env),
-    env.DB.prepare(`SELECT grp, COUNT(*) n FROM roster_swimmer WHERE status = 'active' GROUP BY grp`).all(),
+    env.DB.prepare(`SELECT grp, COUNT(*) n FROM roster_swimmer WHERE status = 'active' AND usa_id NOT LIKE 'DEMO-%' GROUP BY grp`).all(),
     env.DB.prepare(`SELECT id, name, groups, active, started_on, ended_on FROM coach_authors ORDER BY sort, name`).all(),
   ]);
   const counts = {};
