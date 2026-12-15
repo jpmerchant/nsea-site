@@ -213,6 +213,7 @@ Admin console > Meet Setup (coaches see it as Meet Coaching). Code: `worker/coac
 
 - A meet is picked from the events calendar and keeps that calendar id, which is also how Meet Day finds its coaches. Pools in Wilmington start as home meets.
 - **Home / UNCW** meets ask coaches only which sessions they can coach. **Away** meets can also ask how they travel, hotel nights (from the night before the meet) and JP's own questions, each on or off per meet.
+- **Ask coaches** posts the meet and its answer-by date (the coaches' date, not the family sign-up deadline) to the coaches' group Chat (the Coaching Schedule webhook) and every active coach's bell. From 9 AM two days before that date, coaches who haven't answered get one reminder in both places. Managers get a bell note when every coach has answered.
 - In `coaching.json`, only coaches driving themselves are marked for mileage. Meets that don't ask about travel mark every assigned coach. Miles themselves go on the coaches' hours sheets.
 
 ## Data hub

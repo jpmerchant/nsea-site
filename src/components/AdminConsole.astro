@@ -95,6 +95,8 @@
     if (!bellTimer) bellTimer = setInterval(function () { if (!document.hidden) refreshBell(); }, 120000);
   }
   function openHash(h) {
+    var mt = (h || '').match(/^#meet-(\d+)$/);
+    if (mt) { mcSel = +mt[1]; return go('coaching'); }
     var m = (h || '').match(/^#(timeoff-(\d+)|coachsched|cs-(open|swaps|alerts))$/);
     if (!m) return go('coachsched');
     csEdit = null; csPick = null;
@@ -1816,6 +1818,7 @@
   var MC_TRAVEL = { drive: 'Driving myself', ride: 'Riding with another coach', other: 'Other' };
   function clock(t) { if (!t) return ''; var h = +t.slice(0, 2); return (h % 12 || 12) + ':' + t.slice(3) + (h < 12 ? ' am' : ' pm'); }
   function mcTimes(s) { return [s.warmup ? 'warm-up ' + clock(s.warmup) : '', s.start ? 'start ' + clock(s.start) : ''].filter(Boolean).join(', '); }
+  function etDay(utc) { return new Date(utc.replace(' ', 'T') + 'Z').toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); }
   function localToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function mcSelect(opts, value, attrs) { return el('select', attrs || null, opts.map(function (o) { return el('option', { value: o[0], selected: o[0] === value }, o[1]); })); }
   // Meet type and the away questions, used when adding a meet and in its settings. read() gives { travel, questions }.
@@ -1855,7 +1858,7 @@
         return el('div', { class: 'cp-card' + (need ? ' need' : '') },
           el('span', { class: 'cp-badge' }, need ? 'Waiting for your answer' : !m.sessions ? 'Needs sessions' : (m.open ? 'Open' : 'Closed') + ' · ' + (MC_STATUS[m.status] || '').split(' (')[0]),
           el('h3', null, m.name), el('p', { class: 'cp-when' }, dayName(m.start_on) + (m.end_on !== m.start_on ? ' – ' + dayName(m.end_on) : '')),
-          el('p', null, m.sessions + ' session' + (m.sessions === 1 ? '' : 's') + ' · ' + m.answered + ' coach' + (m.answered === 1 ? '' : 'es') + ' answered'),
+          el('p', null, m.sessions + ' session' + (m.sessions === 1 ? '' : 's') + ' · ' + m.answered + ' coach' + (m.answered === 1 ? '' : 'es') + ' answered'), m.answer_by && m.open && m.end_on >= localToday() ? el('p', { class: 'cp-small' }, 'Coaches answer by ' + dayName(m.answer_by)) : null,
           el('div', { class: 'cp-act' }, btn(need ? 'Answer' : 'Open', function () { mcSel = m.id; vCoaching(); })));
       });
       var add = null;
@@ -1864,6 +1867,7 @@
         var pick = mcSelect([['', 'Loading the calendar…']], '', { disabled: true });
         var name = el('input', { required: true, maxlength: 100 }), venue = el('input', { maxlength: 120 });
         var start = el('input', { type: 'date', required: true }), end = el('input', { type: 'date' });
+        var answerBy = el('input', { type: 'date' });
         var type = mcTypeFields(true, { travel: true, hotel: true, custom: [] });
         pick.addEventListener('change', function () {
           var c = cal.find(function (x) { return x.id === pick.value; }); if (!c) return;
@@ -1879,13 +1883,14 @@
         }).catch(function (e) { pick.replaceChildren(el('option', { value: '' }, 'Not on the calendar')); pick.disabled = false; calNote.textContent = e.message + ' You can still type the meet in.'; });
         var f = el('form', { class: 'cp-form', onsubmit: function (e) {
           e.preventDefault(); var t = type.read();
-          api('POST', '/coaching', { name: name.value, start_on: start.value, end_on: end.value || start.value, event_id: pick.value, venue: venue.value, travel: t.travel, questions: t.questions, sessions: [] })
+          api('POST', '/coaching', { name: name.value, start_on: start.value, end_on: end.value || start.value, event_id: pick.value, venue: venue.value, answer_by: answerBy.value, travel: t.travel, questions: t.questions, sessions: [] })
             .then(function (r) { flash = 'Meet added. Now add its sessions.'; mcSel = r.id; vCoaching(); }).catch(function (err) { out.replaceChildren(msg('err', err.message)); });
         } },
           el('label', null, 'Meet on the calendar', pick), calNote,
           el('label', null, 'Name', name),
           el('div', { class: 'st-two' }, el('label', null, 'First day', start), el('label', null, 'Last day', end)),
           el('label', null, 'Pool', venue), type.node,
+          el('label', null, 'Coaches answer by (you can set this later)', answerBy),
           out, el('div', { class: 'cp-btns' }, el('button', { class: 'btn', type: 'submit' }, 'Add meet')));
         add = el('div', { class: 'cp-panel' }, el('h3', null, 'Set up a meet'), f);
       }
@@ -1904,7 +1909,10 @@
       var infoOf = function (cid) { return d.info.find(function (x) { return x.coach_id === cid; }) || { hotel: '', nights: [], note: '', travel: '', answers: {} }; };
       var head = el('div', null, el('h2', null, M.name),
         el('p', { class: 'cp-small' }, [dayName(M.start_on) + (M.end_on !== M.start_on ? ' – ' + dayName(M.end_on) : ''), M.venue, M.travel ? 'away meet' : 'home meet', M.open ? 'open for answers' : 'closed for answers', MC_STATUS[M.status]].filter(Boolean).join(' · ')),
+        M.answer_by && M.open ? el('p', null, el('strong', null, 'Please answer by ' + dayName(M.answer_by) + '.')) : null,
         M.note ? el('p', null, M.note) : null);
+      // Sessions and settings not saved yet: other buttons on the page would reload it and lose them
+      var dirty = false, unsaved = function (box) { if (dirty) box.replaceChildren(msg('err', 'You have changes under “Sessions and settings” that aren’t saved. Save those first.')); return dirty; };
 
       // --- my answers (or, for a manager, any coach's) ---
       var who = d.mineId || (d.coaches[0] && d.coaches[0].id);
@@ -1935,6 +1943,7 @@
         hotel.addEventListener('change', showNights); nightBoxes.addEventListener('change', showNights); showNights();
         var note = el('input', { maxlength: 300, value: info.note || '', placeholder: 'Anything JP should know (optional)' });
         var save = el('button', { class: 'btn', type: 'button', onclick: function () {
+          if (unsaved(out)) return;
           var picked = Array.prototype.filter.call(nightBoxes.querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
           if (Q.hotel && hotel.value === 'yes' && !picked.length) { out.replaceChildren(msg('err', 'Tick the nights you need a room.')); return; }
           var body = { coach_id: cid, answers: cur, note: note.value };
@@ -1987,7 +1996,7 @@
         assignBox.appendChild(el('div', { class: 'cp-form' }, el('label', null, 'Coaching schedule', status)));
         assignBox.appendChild(out2);
         assignBox.appendChild(el('div', { class: 'cp-btns' },
-          btn('Save assignments', function () { api('POST', '/coaching/' + id + '/assign', { assign: pick, status: status.value }).then(function () { flash = 'Assignments saved. Meet Day picks them up on its next sync.'; vCoaching(); }).catch(function (e) { out2.replaceChildren(msg('err', e.message)); }); }),
+          btn('Save assignments', function () { if (unsaved(out2)) return; api('POST', '/coaching/' + id + '/assign', { assign: pick, status: status.value }).then(function () { flash = 'Assignments saved. Meet Day picks them up on its next sync.'; vCoaching(); }).catch(function (e) { out2.replaceChildren(msg('err', e.message)); }); }),
           btn('coaching.json', function () { api('GET', '/coaching/' + id + '/export').then(function (x) {
             var t = el('textarea', { rows: 10, readonly: true, class: 'mc-json' }); t.value = JSON.stringify(x, null, 2);
             var dl = btn('Download', function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t.value], { type: 'application/json' })); a.download = 'coaching.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }, 'ghost');
@@ -2008,34 +2017,55 @@
             return el('div', { class: 'mc-day' }, el('h4', null, dayName(day)),
               mine.map(function (s) { var i = el('input', { value: s.label, maxlength: 60, 'aria-label': 'Session name', oninput: function (e) { s.label = e.target.value; } });
                 var time = function (k, label) { return el('label', { class: 'mc-time' }, label, el('input', { type: 'time', value: s[k] || '', oninput: function (e) { s[k] = e.target.value; } })); };
-                return el('div', { class: 'cp-inline mc-session' }, i, time('warmup', 'Warm-up'), time('start', 'Start'), btn('Remove', function () { list.splice(list.indexOf(s), 1); drawSessions(); }, 'ghost')); }),
-              el('div', { class: 'cp-btns' }, ['Prelims', 'Finals', 'Timed finals', '12 & Under', 'Session'].map(function (l) { return btn('+ ' + l, function () { list.push({ id: null, day: day, label: l }); drawSessions(); }, 'ghost'); })));
+                return el('div', { class: 'cp-inline mc-session' }, i, time('warmup', 'Warm-up'), time('start', 'Start'), btn('Remove', function () { list.splice(list.indexOf(s), 1); dirty = true; drawSessions(); }, 'ghost')); }),
+              el('div', { class: 'cp-btns' }, ['Prelims', 'Finals', 'Timed finals', '12 & Under', 'Session'].map(function (l) { return btn('+ ' + l, function () { list.push({ id: null, day: day, label: l }); dirty = true; drawSessions(); }, 'ghost'); })));
           }));
         }
         drawSessions();
         var open = el('input', { type: 'checkbox', checked: !!M.open }), type = mcTypeFields(!!M.travel, M.travel ? Q : { travel: true, hotel: true, custom: [] });
-        var ev = mcSelect([[M.event_id || '', M.event_id || 'Loading the calendar…']], M.event_id || '', { disabled: true }), mnote = el('input', { value: M.note || '', maxlength: 500 });
+        var ev = mcSelect([[M.event_id || '', M.event_id || 'Loading the calendar…']], M.event_id || '', { disabled: true }), mnote = el('input', { value: M.note || '', maxlength: 500 }), by = el('input', { type: 'date', value: M.answer_by || '', max: M.start_on });
         var setupSettings = el('div', { class: 'cp-form mc-settings' }, el('h4', null, 'What coaches are asked'), type.node,
+          el('label', null, 'Coaches answer by', by),
           el('label', { class: 'inline' }, open, ' Open for answers'),
           el('label', null, 'Meet on the calendar', ev), el('label', null, 'Note for coaches', mnote));
-        var out4 = el('div');
         setup = el('div', { class: 'cp-panel', id: 'mc-setup' }, el('h3', null, 'Sessions and settings'),
-          el('p', { class: 'cp-small' }, 'One line per session coaches can be assigned to. Renaming keeps the answers; removing hides them.'), sBox, out3,
-          el('div', { class: 'cp-btns' }, btn('Save sessions', function () { api('POST', '/coaching/' + id + '/sessions', { sessions: list.filter(function (s) { return s.label.trim(); }) }).then(function () { flash = 'Sessions saved.'; vCoaching(); }).catch(function (e) { out3.replaceChildren(msg('err', e.message)); }); })),
-          setupSettings, out4,
-          el('div', { class: 'cp-btns' }, btn('Save settings', function () { var t = type.read(), b = { open: open.checked, travel: t.travel, note: mnote.value };
+          el('p', { class: 'cp-small' }, 'One line per session coaches can be assigned to. Renaming keeps the answers; removing hides them.'), sBox,
+          setupSettings, out3,
+          el('div', { class: 'cp-btns' }, btn('Save sessions and settings', function (e) {
+            var button = e.currentTarget, t = type.read(), b = { open: open.checked, travel: t.travel, note: mnote.value, answer_by: by.value };
             if (t.travel) b.questions = t.questions;
             if (!ev.disabled) b.event_id = ev.value;
-            api('POST', '/coaching/' + id, b).then(function () { flash = 'Saved.'; vCoaching(); }).catch(function (e) { out4.replaceChildren(msg('err', e.message)); }); }, 'ghost')));
+            button.disabled = true;
+            api('POST', '/coaching/' + id, b)
+              .then(function () { return api('POST', '/coaching/' + id + '/sessions', { sessions: list.filter(function (s) { return s.label.trim(); }) }); })
+              .then(function () { flash = 'Saved.'; vCoaching(); })
+              .catch(function (e) { button.disabled = false; out3.replaceChildren(msg('err', e.message)); });
+          })));
+        ['input', 'change', 'click'].forEach(function (k) { setup.addEventListener(k, function (e) { if (k !== 'click' || /Remove|Add your own/.test(e.target.textContent)) dirty = true; }); });
+
+        // --- ask coaches: shows the message, then sends it to the group Chat and each coach's bell ---
+        var askBox = el('div');
+        var askBtn = btn(M.asked_at ? 'Ask again' : 'Ask coaches', function () {
+          if (unsaved(askBox)) return;
+          api('GET', '/coaching/' + id + '/ask').then(function (p) {
+            askBox.replaceChildren(el('div', { class: 'mc-askmsg' }, el('p', { class: 'cp-small' }, p.chat ? 'This goes to the coaches’ group Chat and every coach’s bell:' : 'The group Chat isn’t connected (Coaching Schedule › Alerts & settings), so this goes only to every coach’s bell:'),
+              el('pre', { class: 'cs-preview' }, p.text),
+              el('div', { class: 'cp-btns' }, btn('Send', function (e) {
+                e.currentTarget.disabled = true;
+                api('POST', '/coaching/' + id + '/ask', {}).then(function (r) { flash = r.chat ? 'Sent to the coaches’ Chat and each coach’s bell.' : 'Sent to each coach’s bell. The group Chat message did not go through.'; vCoaching(); }).catch(function (e) { askBox.replaceChildren(msg('err', e.message)); });
+              }), btn('Cancel', function () { askBox.replaceChildren(); }, 'ghost'))));
+          }).catch(function (e) { askBox.replaceChildren(msg('err', e.message)); });
+        }, M.asked_at ? 'ghost' : '');
 
         // --- where this meet stands ---
-        var answered = d.coaches.filter(function (c) { return d.sessions.length && d.sessions.every(function (s) { return ans(s.id, c.id); }); }).length;
+        var active = d.coaches.filter(function (c) { return c.active; }), answered = active.filter(function (c) { return d.done.indexOf(c.id) >= 0; }).length;
         var covered = d.sessions.filter(function (s) { return d.assign.some(function (a) { return a.session_id === s.id; }); }).length, total = d.sessions.length;
         var steps = el('ol', { class: 'mc-steps' }), calStep = { done: false, text: 'Connected to the calendar', note: 'checking…' };
         var drawSteps = function () {
           var all = [calStep,
             { done: total > 0, text: 'Sessions added', note: total ? String(total) : 'add them below' },
-            { done: total > 0 && answered === d.coaches.length, text: 'Coaches answered', note: answered + ' of ' + d.coaches.length },
+            { done: !!M.asked_at, text: 'Coaches asked', note: M.asked_at ? dayName(etDay(M.asked_at)) + (M.answer_by ? ', answer by ' + dayName(M.answer_by) : '') : total && !M.answer_by ? 'set an answer-by date first' : 'not yet' },
+            { done: total > 0 && answered === active.length, text: 'Coaches answered', note: answered + ' of ' + active.length },
             { done: total > 0 && covered === total, text: 'Coaches assigned', note: covered + ' of ' + total + ' session' + (total === 1 ? '' : 's') },
             { done: M.status !== 'none', text: 'Coaching schedule set', note: MC_STATUS[M.status].split(' (')[0] },
             { done: !!d.meetday, text: 'Loaded in Meet Day', note: d.meetday ? d.meetday.name : 'not yet' }];
@@ -2043,7 +2073,7 @@
           steps.replaceChildren.apply(steps, all.map(function (x) { return el('li', { class: x.done ? 'done' : x === next ? 'next' : '' }, el('strong', null, (x.done ? '✓ ' : '') + x.text), el('span', null, (x === next ? 'Next: ' : '') + x.note), x.fix); }));
         };
         drawSteps();
-        stepsBox = el('div', { class: 'cp-panel' }, el('h3', null, 'Where this meet stands'), steps);
+        stepsBox = el('div', { class: 'cp-panel' }, el('h3', null, 'Where this meet stands'), steps, el('div', { class: 'cp-btns mc-askrow' }, askBtn), askBox);
         api('GET', '/coaching/calendar').then(function (c) {
           if (!c.ok) { calStep.note = 'couldn’t check the calendar'; ev.options[0].textContent = M.event_id || 'Calendar not available'; drawSteps(); return; }
           var hit = c.meets.find(function (x) { return x.id === M.event_id; });
@@ -2696,6 +2726,7 @@
           if (!me) return signedOut(why);
           var h = location.hash.match(/^#(timeoff-(\d+)|coachsched|cs-(open|swaps|alerts))$/);
           if (h && me.modules.indexOf('coachsched') >= 0) { var hh = location.hash; history.replaceState(null, '', location.pathname); openHash(hh); }
+          else if (/^#meet-\d+$/.test(location.hash) && me.modules.indexOf('coaching') >= 0) { var mh = location.hash; history.replaceState(null, '', location.pathname); openHash(mh); }
           else if (/^#reports/.test(location.hash) && me.modules.indexOf('reports') >= 0) go('reports');   // a report link (settings in the address)
           else go('overview');
         });
