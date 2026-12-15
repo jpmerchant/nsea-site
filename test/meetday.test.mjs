@@ -703,3 +703,8 @@ test('open warm-up: pool opens, arrival times by event, each swimmer\'s earliest
   op('owu', { block: 2, on: false });
   assert.equal(blocksOf(derive(P, ops).sessions).find((b) => b.n === 2).owu, null);
 });
+
+test('the Meet Day app and its service worker parse (nothing else loads them before a coach does)', async () => {
+  const { execFileSync } = await import('node:child_process');
+  for (const f of ['app.mjs', 'sw.js']) execFileSync(process.execPath, ['--check', new URL('../public/admin/meet/' + f, import.meta.url).pathname], { stdio: 'pipe' });
+});

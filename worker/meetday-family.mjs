@@ -15,7 +15,8 @@
 //   GET  /api/meetday/family/alerts        recent alerts (the service worker shows them when a push arrives)
 // Coach (inside /api/admin, Meet Day roles): see handleFamilyAdmin.
 import { json, fail, clean, rand } from './util.mjs';
-import { derive } from '../public/admin/meet/lib/model.mjs';
+import { derive, withSetup } from '../public/admin/meet/lib/model.mjs';
+import { setupSessions } from './coaching.mjs';
 import { familyView, findSwimmers, familyViewOn, infoText, familyInfo } from './meetday-family-view.mjs';
 import { cutOrder, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { familySwimmers } from './families.mjs';
@@ -29,13 +30,15 @@ const cache = new Map();
 async function meetState(env, id) {
   const m = await env.DB.prepare(`SELECT updated_at, (SELECT MAX(seq) FROM meetday_op WHERE meet_id = ?) AS seq FROM meetday_meet WHERE id = ?`).bind(id, id).first();
   if (!m) return null;
-  const v = `${m.updated_at}|${m.seq || 0}`;
+  let setup = [];
+  try { setup = await setupSessions(env, id); } catch (e) { console.error('meet setup times', e && e.message); } // families still get the meet
+  const v = `${m.updated_at}|${m.seq || 0}|${JSON.stringify(setup)}`;
   const hit = cache.get(id);
   if (hit && hit.v === v) return hit;
   const row = await env.DB.prepare(`SELECT pkg FROM meetday_meet WHERE id = ?`).bind(id).first();
   const r = await env.DB.prepare(`SELECT op_id AS id, at, by_name AS by, type, data FROM meetday_op WHERE meet_id = ? ORDER BY seq`).bind(id).all();
   const ops = r.results.map((o) => ({ ...o, data: JSON.parse(o.data) }));
-  const pkg = JSON.parse(row.pkg);
+  const pkg = withSetup(JSON.parse(row.pkg), setup);
   const st = { v, pkg, ops, model: derive(pkg, ops), on: familyViewOn(ops) };
   cache.set(id, st);
   if (cache.size > 6) cache.delete(cache.keys().next().value);

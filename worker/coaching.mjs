@@ -51,6 +51,9 @@ function parseQuestions(v, old = []) {
   }
   return { questions: { travel: !!v.travel, hotel: !!v.hotel, custom } };
 }
+// "Girls end, Boys end" -> ['Girls end', 'Boys end']. One name (or none) is a single-pool session: [].
+const MAX_POOLS = 4;
+const poolList = (t) => { const l = [...new Set(String(t || '').split(',').map((x) => clean(x, 30)).filter(Boolean))]; return l.length > 1 ? l : []; };
 const parseJson = (t) => { try { return JSON.parse(t) || {}; } catch { return {}; } };
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || n;
 
@@ -62,7 +65,9 @@ function parseSessions(list, start, end) {
     if (!days.includes(day)) return { error: `Session “${label}” is not on a day of the meet.` };
     const warmup = clean(s.warmup, 5), begins = clean(s.start, 5);
     if ((warmup && !TIME.test(warmup)) || (begins && !TIME.test(begins))) return { error: `Please check the times for “${label}”.` };
-    out.push({ id: Number.isInteger(+s.id) && +s.id > 0 ? +s.id : null, day, label, warmup, start: begins });
+    const pools = poolList(s.pools);
+    if (pools.length > MAX_POOLS) return { error: `“${label}” can have at most ${MAX_POOLS} pools.` };
+    out.push({ id: Number.isInteger(+s.id) && +s.id > 0 ? +s.id : null, day, label, warmup, start: begins, pools: pools.join(', ') });
   }
   return { sessions: out };
 }
@@ -70,10 +75,10 @@ function parseSessions(list, start, end) {
 async function loadMeet(env, id) {
   const meet = await env.DB.prepare(`SELECT * FROM mc_meets WHERE id = ?`).bind(id).first();
   if (!meet) return null;
-  const sessions = (await env.DB.prepare(`SELECT id, day, label, sort, warmup, start FROM mc_sessions WHERE meet_id = ? AND removed = 0 ORDER BY day, sort, id`).bind(id).all()).results;
+  const sessions = (await env.DB.prepare(`SELECT id, day, label, sort, warmup, start, pools FROM mc_sessions WHERE meet_id = ? AND removed = 0 ORDER BY day, sort, id`).bind(id).all()).results;
   const coaches = (await env.DB.prepare(`SELECT id, name, active FROM coach_authors WHERE active = 1 OR id IN (SELECT coach_id FROM mc_coach WHERE meet_id = ?) ORDER BY sort, name`).bind(id).all()).results;
   const avail = (await env.DB.prepare(`SELECT a.session_id, a.coach_id, a.answer FROM mc_avail a JOIN mc_sessions s ON s.id = a.session_id WHERE s.meet_id = ? AND s.removed = 0`).bind(id).all()).results;
-  const assign = (await env.DB.prepare(`SELECT a.session_id, a.coach_id FROM mc_assign a JOIN mc_sessions s ON s.id = a.session_id WHERE s.meet_id = ? AND s.removed = 0`).bind(id).all()).results;
+  const assign = (await env.DB.prepare(`SELECT a.session_id, a.coach_id, a.pool FROM mc_assign a JOIN mc_sessions s ON s.id = a.session_id WHERE s.meet_id = ? AND s.removed = 0`).bind(id).all()).results;
   const info = (await env.DB.prepare(`SELECT coach_id, hotel, nights, note, travel, answers FROM mc_coach WHERE meet_id = ?`).bind(id).all()).results
     .map((r) => ({ ...r, nights: r.nights ? r.nights.split(',') : [], answers: parseJson(r.answers) }));
   return { meet, questions: questionsOf(meet), sessions, coaches, avail, assign, info, days: daysBetween(meet.start_on, meet.end_on), nights: nightsOf(meet.start_on, meet.end_on) };
@@ -86,6 +91,8 @@ export function exportCoaching(d) {
   const byId = Object.fromEntries(d.sessions.map((s) => [s.id, s]));
   return {
     meet: d.meet.name, event_id: d.meet.event_id, status: d.meet.status, exported_at: new Date().toISOString(),
+    // For scripts/meetday/build-meet.mjs: the meet file's sessions come from here
+    start: d.meet.start_on, end: d.meet.end_on, venue: d.meet.venue, sessions: d.sessions.map((s) => ({ day: s.day, label: s.label, warmup: s.warmup, start: s.start, pools: poolList(s.pools) })),
     coaches: d.coaches.map((c) => {
       const mine = d.assign.filter((a) => a.coach_id === c.id && byId[a.session_id]).map((a) => byId[a.session_id]);
       const info = d.info.find((i) => i.coach_id === c.id) || { hotel: '', nights: [] };
@@ -100,27 +107,35 @@ export function exportCoaching(d) {
 // Meet Day reads the coach list and this meet's assignments straight from Meet Coaching (no export / upload).
 // The Meet Day meet is matched to a Meet Coaching meet by events-calendar id, else by overlapping dates.
 // Names are the coach's admin sign-in name when they have one, so they match the names Meet Day already shows.
+async function setupFor(env, meetdayId) {
+  const md = meetdayId ? await env.DB.prepare(`SELECT id, json_extract(pkg, '$.eventId') AS ev, start_date, end_date FROM meetday_meet WHERE id = ?`).bind(meetdayId).first() : null;
+  if (!md) return null;
+  const mc = await env.DB.prepare(`SELECT * FROM mc_meets WHERE event_id <> '' AND event_id IN (?, ?) ORDER BY start_on DESC LIMIT 1`).bind(md.id, String(md.ev || md.id)).first();
+  if (mc || !md.start_date) return mc;
+  return env.DB.prepare(`SELECT * FROM mc_meets WHERE start_on <= ? AND end_on >= ? ORDER BY start_on DESC LIMIT 1`).bind(md.end_date || md.start_date, md.start_date).first();
+}
+// Only the setup's sessions and times (no coaches), for the family view.
+export async function setupSessions(env, meetdayId) {
+  const mc = await setupFor(env, meetdayId);
+  return mc ? (await env.DB.prepare(`SELECT day, label, sort, warmup, start FROM mc_sessions WHERE meet_id = ? AND removed = 0 ORDER BY day, sort, id`).bind(mc.id).all()).results : [];
+}
 export async function meetdayCoaches(env, meetdayId) {
   const named = (await env.DB.prepare(`SELECT c.id, c.active, COALESCE(NULLIF(a.name, ''), c.name) AS name FROM coach_authors c
       LEFT JOIN admin_users a ON lower(a.email) = lower(c.email) ORDER BY c.sort, c.name`).all()).results;
   const nameOf = Object.fromEntries(named.map((c) => [c.id, c.name]));
   const coaches = [...new Set(named.filter((c) => c.active).map((c) => c.name))];
-  const md = meetdayId ? await env.DB.prepare(`SELECT id, pkg, start_date, end_date FROM meetday_meet WHERE id = ?`).bind(meetdayId).first() : null;
-  let mc = null;
-  if (md) {
-    let ev = '';
-    try { ev = String(JSON.parse(md.pkg).eventId || ''); } catch { /* no event id */ }
-    mc = await env.DB.prepare(`SELECT * FROM mc_meets WHERE event_id <> '' AND event_id IN (?, ?) ORDER BY start_on DESC LIMIT 1`).bind(md.id, ev || md.id).first();
-    if (!mc && md.start_date) mc = await env.DB.prepare(`SELECT * FROM mc_meets WHERE start_on <= ? AND end_on >= ? ORDER BY start_on DESC LIMIT 1`)
-      .bind(md.end_date || md.start_date, md.start_date).first();
-  }
+  const mc = await setupFor(env, meetdayId);
   if (!mc) return { coaches, meet: null, sessions: [] };
   const d = await loadMeet(env, mc.id);
   return {
     coaches,
     meet: { id: mc.id, name: mc.name, status: mc.status },
-    sessions: d.sessions.map((s) => ({ id: s.id, day: s.day, label: s.label, sort: s.sort,
-      coaches: d.coaches.filter((c) => d.assign.some((a) => a.session_id === s.id && a.coach_id === c.id)).map((c) => nameOf[c.id] || c.name) })),
+    sessions: d.sessions.map((s) => {
+      const on = d.coaches.map((c) => ({ name: nameOf[c.id] || c.name, a: d.assign.find((a) => a.session_id === s.id && a.coach_id === c.id) })).filter((x) => x.a);
+      const pools = poolList(s.pools);
+      return { id: s.id, day: s.day, label: s.label, sort: s.sort, warmup: s.warmup, start: s.start, pools, coaches: on.map((x) => x.name),
+        coachPools: Object.fromEntries(on.filter((x) => pools.includes(x.a.pool)).map((x) => [x.name, x.a.pool])) };
+    }),
   };
 }
 
@@ -233,7 +248,7 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
       .bind(name, start, end, eventId, body.travel === false ? 0 : 1, clean(body.venue, 120), JSON.stringify(q.questions), by, clean(body.note, 500), me.email, me.email).run();
     const id = r.meta.last_row_id;
     let i = 0;
-    for (const s of p.sessions) await env.DB.prepare(`INSERT INTO mc_sessions (meet_id, day, label, sort, warmup, start) VALUES (?, ?, ?, ?, ?, ?)`).bind(id, s.day, s.label, i++, s.warmup, s.start).run();
+    for (const s of p.sessions) await env.DB.prepare(`INSERT INTO mc_sessions (meet_id, day, label, sort, warmup, start, pools) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, s.day, s.label, i++, s.warmup, s.start, s.pools).run();
     await log('add meet', name);
     return json({ ok: true, id });
   }
@@ -299,8 +314,15 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
     for (const s of d.sessions) if (!keep.has(s.id)) await env.DB.prepare(`UPDATE mc_sessions SET removed = 1 WHERE id = ?`).bind(s.id).run();
     let i = 0;
     for (const s of p.sessions) {
-      if (s.id && d.sessions.some((x) => x.id === s.id)) await env.DB.prepare(`UPDATE mc_sessions SET day = ?, label = ?, sort = ?, warmup = ?, start = ? WHERE id = ?`).bind(s.day, s.label, i++, s.warmup, s.start, s.id).run();
-      else await env.DB.prepare(`INSERT INTO mc_sessions (meet_id, day, label, sort, warmup, start) VALUES (?, ?, ?, ?, ?, ?)`).bind(id, s.day, s.label, i++, s.warmup, s.start).run();
+      const old = s.id && d.sessions.find((x) => x.id === s.id);
+      if (!old) { await env.DB.prepare(`INSERT INTO mc_sessions (meet_id, day, label, sort, warmup, start, pools) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, s.day, s.label, i++, s.warmup, s.start, s.pools).run(); continue; }
+      await env.DB.prepare(`UPDATE mc_sessions SET day = ?, label = ?, sort = ?, warmup = ?, start = ?, pools = ? WHERE id = ?`).bind(s.day, s.label, i++, s.warmup, s.start, s.pools, s.id).run();
+      // A reworded pool keeps its coaches; a pool taken out leaves them on the whole session
+      const was = poolList(old.pools), is = poolList(s.pools), gone = was.filter((x) => !is.includes(x)), added = is.filter((x) => !was.includes(x));
+      for (const a of d.assign.filter((x) => x.session_id === s.id && x.pool && !is.includes(x.pool))) {
+        const to = gone.length === added.length ? added[gone.indexOf(a.pool)] || '' : '';
+        await env.DB.prepare(`UPDATE mc_assign SET pool = ? WHERE session_id = ? AND coach_id = ?`).bind(to, s.id, a.coach_id).run();
+      }
     }
     if (p.sessions.some((s) => !s.id)) await env.DB.prepare(`UPDATE mc_meets SET all_in_at = NULL WHERE id = ?`).bind(id).run();
     await log('edit sessions', d.meet.name);
@@ -338,14 +360,17 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
     return json({ ok: true });
   }
 
-  if (what === 'assign') { // JP's assignments: { assign: { sessionId: [coachIds] }, status? }
+  if (what === 'assign') { // JP's assignments: { assign: { sessionId: [coachIds] }, pools?: { sessionId: { coachId: pool } }, status? }
     if (!manager) return fail(403, 'Only an owner or the Staff records role can assign coaches.');
     const sids = new Set(d.sessions.map((s) => s.id)), cids = new Set(d.coaches.map((c) => c.id));
     for (const [sid, list] of Object.entries(body.assign || {})) {
       if (!sids.has(+sid)) continue;
       await env.DB.prepare(`DELETE FROM mc_assign WHERE session_id = ?`).bind(+sid).run();
       for (const c of (Array.isArray(list) ? list : []).map(Number).filter((c) => cids.has(c)))
-        await env.DB.prepare(`INSERT INTO mc_assign (session_id, coach_id, by_email) VALUES (?, ?, ?)`).bind(+sid, c, me.email).run();
+      {
+        const had = (d.assign.find((a) => a.session_id === +sid && a.coach_id === c) || {}).pool || '', want = body.pools ? (body.pools[sid] || {})[c] || '' : had;
+        await env.DB.prepare(`INSERT INTO mc_assign (session_id, coach_id, pool, by_email) VALUES (?, ?, ?, ?)`).bind(+sid, c, poolList(d.sessions.find((s) => s.id === +sid).pools).includes(want) ? want : '', me.email).run();
+      }
     }
     if (body.status != null) {
       if (!STATUS.includes(body.status)) return fail(400, 'Unknown status.');
