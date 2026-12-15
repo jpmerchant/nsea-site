@@ -6,7 +6,7 @@ import { derive, sessionSummary, meetSummary, daySummary, parseTyped, notesFor, 
 import { guessSession, heatSheetRows, photoRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
 import { dqGroups, DQ_BY_CODE, dqCall, dqCallLabel } from './lib/dqcodes.mjs';
-import { familyViewOn, parseInfoText } from './lib/familyinfo.mjs';
+import { familyViewOn, familyInfo, infoText, parseInfoText, cleanLines, beforeOp } from './lib/familyinfo.mjs';
 import { parsePsychSheet, psychOp, cleanRules, STAR_RULES, rulesText, ageText, prelimEvents } from './lib/finals.mjs';
 
 const CDN = {
@@ -939,6 +939,11 @@ async function loadFamilies() {
   const el = $('#fam-body'); if (!el) return;
   let F;
   try { F = await api('GET', '/meetday/families?meet=' + encodeURIComponent(S.meetId)); } catch (e) { el.innerHTML = `<p class="small" style="color:var(--coral)">${esc(e.message)}</p>`; return; }
+  if (!el.isConnected) return; // redrawn while loading: the newer call fills the card
+  // What was just saved on this phone may not have synced yet, so read it from the local log.
+  const saved = familyInfo(S.pkg, S.ops);
+  if (saved.length) { F.infoText = infoText(saved); F.infoSaved = true; }
+  Object.assign(F.before, beforeOp(S.ops));
   S.fam = F;
   const on = familyViewOn(S.ops);
   const live = F.links.filter((l) => !l.revoked), here = live.filter((l) => l.inMeet);
@@ -957,6 +962,7 @@ async function loadFamilies() {
     <textarea id="fam-info" rows="8" placeholder="Warm-ups:\n- Arrive 15 minutes before warm-up">${esc(F.infoText)}</textarea>
     <p class="small muted" style="margin:4px 0 0">${F.infoSaved ? 'Saved; families see this.' : 'Not saved yet: families see no meet info until you save. Starts from the meet file\'s general info, so check it reads right for families.'} A line ending in “:” starts a section; each line under it is a bullet.</p>
     <div class="btns" style="margin-top:6px"><button class="btn" data-act="fam-info">Save meet info</button></div>
+    ${famBefore(F.before)}
     <h4 style="margin:14px 0 4px">Family links (${live.length})</h4>
     ${live.length ? `<ul class="small" style="padding-left:18px">${live.map((l) => `<li style="margin:6px 0"><b>${esc(l.label)}</b> · ${esc(l.swimmers.join(', ') || 'no swimmers linked')}<br><span class="muted">${l.inMeet ? `${l.inMeet} swims in this meet` : 'not in this meet'} · ${esc(ago(l.seen))}${l.phones ? ` · alerts on ${l.phones} phone${l.phones > 1 ? 's' : ''}` : ''}</span>
       <div class="btns" style="margin-top:4px"><button class="btn sm solid" data-act="fam-copy" data-url="${esc(l.url)}">Copy link</button>${navigator.share ? `<button class="btn sm" data-act="fam-share" data-url="${esc(l.url)}" data-label="${esc(l.label)}">Share…</button>` : ''}<button class="btn sm ghost" data-act="fam-revoke" data-id="${l.id}" data-label="${esc(l.label)}">Turn off</button></div></li>`).join('')}</ul>` : '<p class="small muted">No links yet.</p>'}
@@ -972,6 +978,21 @@ async function loadFamilies() {
     const f = fams.get(sel.value.toLowerCase());
     $('#fam-fams').innerHTML = !f ? '' : `<div class="btns" style="margin-top:6px">${f.hasLink ? `<span class="small muted">${esc(f.family)} family already has a link ✓ (copy it from the list above)</span>` : `<button class="btn solid sm" data-act="fam-make" data-email="${esc(f.email)}" data-label="${esc(f.family)}">Make link: ${esc(f.family)} family</button>`}</div>`;
   };
+}
+
+// "Before you go": the uniform and extra lines for this meet, and which points from the two guides show at every meet.
+function famBefore(B) {
+  const days = [...new Set(SS().map((s) => s.day))].length;
+  return `<h4 style="margin:14px 0 4px">Before you go</h4>
+    <p class="small muted" style="margin:0 0 6px">A card families see before and during the meet.</p>
+    <label class="f" for="b4-uni">Uniform for this meet (${days} day${days > 1 ? 's' : ''})</label>
+    <select id="b4-uni"><option value="">Not set: families see no uniform</option>${B.uniforms.map((u) => `<option value="${esc(u.id)}" ${u.id === B.uniform ? 'selected' : ''}>${esc(u.title)}</option>`).join('')}</select>
+    <label class="f" for="b4-lines">Extra lines for this meet (one per line)</label>
+    <textarea id="b4-lines" rows="3" placeholder="Park in Lot B and use the side door">${esc(B.lines.join('\n'))}</textarea>
+    <div class="btns" style="margin-top:6px"><button class="btn" data-act="b4-save">Save for this meet</button></div>
+    <details class="info" style="margin-top:10px"><summary>Points from the guides (${B.points.filter((p) => p.on).length} of ${B.points.length})</summary><div style="padding:0 12px 12px">
+      <p class="small muted" style="margin-top:0">Ticked points show at every meet. The wording comes from the guides.</p>
+      ${B.guides.map((g) => `<p class="kicker" style="margin-top:10px"><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a></p>${B.points.filter((p) => p.guide === g.key).map((p) => `<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="checkbox" data-act="b4-point" data-id="${esc(p.id)}" ${p.on ? 'checked' : ''} style="width:auto;margin-top:3px"> <span>${esc(p.text)}</span></label>`).join('')}`).join('')}</div></details>`;
 }
 
 // A swimmer here with another family: let that family see the swimmer's heats, lanes and times at this meet.
@@ -1343,6 +1364,12 @@ document.addEventListener('click', async (ev) => {
     if (a === 'fo-near') { S.foNear = !S.foNear; render(); return; }
     if (a === 'fam-on') { await addOp('familyview', { on: t.dataset.on === '1' }); toast(t.dataset.on === '1' ? 'Family view on' : 'Family view off'); render(); return; }
     if (a === 'fam-info') { const sections = parseInfoText($('#fam-info').value); await addOp('finfo', { sections }); toast(sections.length ? `Meet info saved (${sections.length} section${sections.length > 1 ? 's' : ''})` : 'Meet info cleared'); render(); return; }
+    if (a === 'b4-save') { await addOp('b4go', { uniform: $('#b4-uni').value, lines: cleanLines($('#b4-lines').value) }); toast('Saved for this meet'); render(); return; }
+    if (a === 'b4-point') {
+      const on = t.checked; t.disabled = true;
+      try { await api('POST', '/meetday/family-point', { id: t.dataset.id, on }); toast(on ? 'Shows at every meet' : 'Hidden at every meet'); } catch (e) { t.checked = !on; toast(e.message); }
+      t.disabled = false; return;
+    }
     if (a === 'fam-make') { const r = await api('POST', '/meetday/family-link', { email: t.dataset.email, label: t.dataset.label }); try { await navigator.clipboard.writeText(r.url); toast('Link made and copied'); } catch { toast('Link made'); } loadFamilies(); return; }
     if (a === 'fam-copy') { await navigator.clipboard.writeText(t.dataset.url); toast('Link copied'); return; }
     if (a === 'fam-share') { try { await navigator.share({ title: 'NSEA Meet Day', text: `Meet Day for the ${t.dataset.label} family (private link, please don't share):`, url: t.dataset.url }); } catch { /* cancelled */ } return; }

@@ -98,6 +98,8 @@ Our team suit is a **solid black** suit. FINIS is our preferred brand. The style
 </div>
 </div>
 
+<!-- meet-day apparel off: On deck, wear team gear only. -->
+
 ## Team Apparel and Bags
 
 On deck, wear team gear only. The **NSEA_2026 Team Shirt**, plus other team apparel and bags, are available from the team store.
@@ -109,6 +111,8 @@ On deck, wear team gear only. The **NSEA_2026 Team Shirt**, plus other team appa
 <p class="btn-row"><a class="btn" href="https://shop.creativeadscreenprinting.com/index.php/product-category/nsea_swim/" target="_blank" rel="noopener">Team Apparel Store</a></p>
 </div>
 </div>
+
+<!-- meet-day tech-suits off: Tech suits are for swimmers 13 & older, and only at meets the coaches have approved. -->
 
 ## Tech Suits
 
