@@ -207,6 +207,14 @@ Cloudflare's own Git builds deploy every push to `main`. `.github/workflows/depl
 - **Getting results in.** Type a time (`5912` = 59.12), upload a heat sheet / results PDF, photograph a re-seed (OCR in the browser, Tesseract.js from jsDelivr, cached for offline from Tools), screenshot Meet Mobile (it has no public feed), or paste a live results URL (fetched through `/api/admin/meetday/fetch`, polled every minute).
 - **Database:** apply `migrations/0015_meetday.sql` by hand: `npx wrangler d1 migrations apply nsea-carpool --remote`.
 
+## Meet setup and coaching
+
+Admin console > Meet Setup (coaches see it as Meet Coaching). Code: `worker/coaching.mjs`, `vCoaching` in `AdminConsole.astro`, `migrations/0018_meet_coaching.sql` and `0033_meet_setup.sql`.
+
+- A meet is picked from the events calendar and keeps that calendar id, which is also how Meet Day finds its coaches. Pools in Wilmington start as home meets.
+- **Home / UNCW** meets ask coaches only which sessions they can coach. **Away** meets can also ask how they travel, hotel nights (from the night before the meet) and JP's own questions, each on or off per meet.
+- In `coaching.json`, only coaches driving themselves are marked for mileage. Meets that don't ask about travel mark every assigned coach. Miles themselves go on the coaches' hours sheets.
+
 ## Data hub
 
 `/times/data-hub/` (embed `public/embeds/data-hub.html`) looks up any swimmer, lists top times for any event, age, period and
