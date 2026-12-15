@@ -139,7 +139,7 @@ async function sync(force) {
     S.lastSync = new Date(); await store.set('lastSync', S.lastSync.toISOString());
     S.outbox = (await store.outbox()).length;
     // Don't redraw under someone mid-task (uploads/reviews on Tools, an open swim sheet, typing in search)
-    if ((changed && !hadPkg) || (changed && route().v !== 'tools' && $('#sheet').hidden && !['q', 'gnote', 'tag-new', 'as-coach', 'as-other'].includes(document.activeElement?.id) && !document.querySelector('#o-ttphoto table'))) render();
+    if ((changed && !hadPkg) || (changed && route().v !== 'tools' && $('#sheet').hidden && !['q', 'gnote', 'tag-new', 'as-coach', 'as-other'].includes(document.activeElement?.id) && !document.querySelector('#o-ttphoto table, .as-at:checked'))) render();
   } catch (e) {
     if (e.auth) S.authed = false;
     else if (!navigator.onLine) S.online = false;
@@ -177,7 +177,8 @@ function render() {
   if (!S.pkg) return renderNoMeet();
   if (r.v === 'day') return renderDay(r.a, r.b);
   if (r.v === 'summary') return renderSummary(+r.a);
-  if (r.v === 'setup') return renderSetup(+r.a);
+  if (r.v === 'preview' || (r.v === 'setup' && r.a)) return renderPreview(+r.a); // #/setup/<n>: links from before Setup was one page
+  if (r.v === 'setup') return renderSetup();
   if (r.v === 'daywrap') return renderDayWrap(r.a);
   if (r.v === 'wrapup') return renderWrapup();
   if (r.v === 'standards') return renderStandards(r.a, r.b);
@@ -188,7 +189,7 @@ function render() {
 }
 function tabs(r) {
   const days = S.pkg ? [...new Set(SS().filter((s) => s.nsea !== false).map((s) => s.day))] : [];
-  const items = [['#/', 'Meet', S.pkg ? S.pkg.short || 'Summary' : '', r.v === 'meet'], ...days.map((d) => [`#/day/${d}`, dayShort(d), d === todayIso() ? 'today' : d.slice(5).replace('-', '/'), (['day', 'daywrap'].includes(r.v) && r.a === d) || (['setup', 'summary'].includes(r.v) && SS().find((s) => s.n === +r.a)?.day === d)]), ['#/wrapup', 'Wrap-up', 'whole meet', r.v === 'wrapup'], ['#/tools', 'Tools', 'upload · live', r.v === 'tools']];
+  const items = [['#/', 'Meet', S.pkg ? S.pkg.short || 'Summary' : '', r.v === 'meet' || (r.v === 'setup' && !r.a)], ...days.map((d) => [`#/day/${d}`, dayShort(d), d === todayIso() ? 'today' : d.slice(5).replace('-', '/'), (['day', 'daywrap'].includes(r.v) && r.a === d) || (['preview', 'setup', 'summary'].includes(r.v) && SS().find((s) => s.n === +r.a)?.day === d)]), ['#/wrapup', 'Wrap-up', 'whole meet', r.v === 'wrapup'], ['#/tools', 'Tools', 'upload · live', r.v === 'tools']];
   $('#tabs').innerHTML = items.map(([h, t, s, on]) => `<a href="${h}" ${on ? 'aria-current="page"' : ''}>${esc(t)}<small>${esc(s)}</small></a>`).join('');
 }
 
@@ -247,6 +248,7 @@ function renderMeet() {
       <div class="stat"><b>${M.rows.filter((r) => !r.scratched && r.pre.some((f) => f.kind === 'record' && !f.open && f.tier)).length}</b><span>possible team records</span></div>
       <div class="stat"><b>${M.rows.filter((r) => !r.scratched && r.pre.some((f) => f.kind === 'cut' && f.tier)).length}</b><span>swims near a new standard</span></div>
     </div>
+    <div class="btns" style="margin-top:12px"><a class="btn" href="#/setup">Setup</a></div>
     <div class="legend">${['hit', 'under', '1', '3'].map((k) => `<span class="pill t-${k}">${k === 'hit' ? 'Got it (unofficial)' : k === 'under' ? 'Seed already under' : k === '1' ? 'Within 1%' : 'Within 3%'}</span>`).join('')}</div>
   </div>
 
@@ -267,7 +269,7 @@ function renderMeet() {
           ${B.multi ? `<div class="small">${B.sessions.map((x) => `${esc(poolName(x))} ${esc(hm(x.start))}–${esc(hm(x.finish || ''))} (${rows.filter((r) => r.session === x.n).length})`).join(' · ')}</div>` : ''}
           <div class="small">${rows.length ? `${sw} swimmers · ${rows.length} swims` : esc(B.note || 'Entries come from the heat sheet.')} ${off ? '<span class="pill ok">official</span>' : ''}</div>
           <div>${pills(flagCounts(rows))}</div>
-          <div class="btns" style="margin-top:6px"><a class="btn sm ghost" href="#/setup/${B.n}">Setup</a><a class="btn sm" href="#/day/${d}/${B.n}">Events</a>${rows.length ? `<a class="btn sm ghost" href="#/summary/${B.n}">Wrap-up</a>` : ''}${B.sessions.some((x) => (x.events || []).some((e) => /prelim/i.test(e.round || ''))) ? `<a class="btn sm ghost" href="#/finals/${d}">Finals outlook</a>` : ''}</div>`}
+          <div class="btns" style="margin-top:6px"><a class="btn sm ghost" href="#/preview/${B.n}">Preview</a><a class="btn sm" href="#/day/${d}/${B.n}">Events</a>${rows.length ? `<a class="btn sm ghost" href="#/summary/${B.n}">Wrap-up</a>` : ''}${B.sessions.some((x) => (x.events || []).some((e) => /prelim/i.test(e.round || ''))) ? `<a class="btn sm ghost" href="#/finals/${d}">Finals outlook</a>` : ''}</div>`}
         </div></div>`;
       }).join('')}${dayBlocks(d).length > 1 ? `<div class="btns" style="margin-top:8px"><a class="btn sm ghost" href="#/daywrap/${d}">${esc(weekday(d))} wrap-up</a></div>` : ''}</div>`;
   }).join('')}
@@ -281,7 +283,7 @@ function renderMeet() {
     const c = flagCounts(M.rows.filter((r) => r.swimmerId === s.id));
     return `<tr data-act="go" data-href="#/swimmer/${s.id}" style="cursor:pointer"><td><b>${esc(s.name)}</b> <span class="muted small">${s.age}</span><div>${pills(c)}</div></td><td class="num">${n} swims</td></tr>`;
   }).join('')}</tbody></table></div>
-  <p class="small muted">Records and Top 10 from the live boards (${esc(P.refs.asOf?.records || '')}) are tracked in every session. Standards (meet default): ${esc(cutLabel(M.meetCuts || S.settings.cuts))}; each session or pool can change its own on its Setup page. Package built ${esc(new Date(P.builtAt).toLocaleString())}.</p>
+  <p class="small muted">Records and Top 10 from the live boards (${esc(P.refs.asOf?.records || '')}) are tracked in every session. Standards (meet default): ${esc(cutLabel(M.meetCuts || S.settings.cuts))}; each session or pool can have its own, in Setup. Package built ${esc(new Date(P.builtAt).toLocaleString())}.</p>
   <div class="btns"><a class="btn" href="#/wrapup">Meet wrap-up</a>${prelimEvents(SS()).size ? '<a class="btn ghost" href="#/finals">Finals outlook</a>' : ''}<a class="btn ghost" href="#/standards">Time standards</a></div>`;
 }
 
@@ -329,9 +331,9 @@ function renderDay(day, sessN) {
   ${sessNav(B, 'live')}
   <p class="kicker">${esc(dayName(day))} · ${B.lead.tt ? 'Time trials (added in the app)' : `Session ${esc(B.multi ? B.lead.block : (B.lead.code || B.n))}`}${B.multi ? ` · ${B.sessions.length} pools` : ''}</p>
   <h1>${esc(B.name)}</h1>
-  <p class="small muted times">${B.multi ? B.sessions.map((x) => `<b>${esc(poolName(x))}</b> ${esc(hm(x.start))}–${esc(hm(x.finish || ''))}`).join(' · ') : `Starts <b>${esc(hm(B.start))}</b>${B.finish ? ` · est. finish ${esc(hm(B.finish))}` : ''}`}${w || B.owu ? ` · <a href="#/setup/${B.n}">${B.owu ? 'open warm-up' : 'warm-up'} &amp; setup</a>` : ''}</p>
+  <p class="small muted times">${B.multi ? B.sessions.map((x) => `<b>${esc(poolName(x))}</b> ${esc(hm(x.start))}–${esc(hm(x.finish || ''))}`).join(' · ') : `Starts <b>${esc(hm(B.start))}</b>${B.finish ? ` · est. finish ${esc(hm(B.finish))}` : ''}`}${w || B.owu ? ` · <a href="#/preview/${B.n}">${B.owu ? 'open warm-up' : 'warm-up'} &amp; check-in</a>` : ''}</p>
   ${B.note ? `<div class="banner warn">${esc(B.note)}</div>` : ''}
-  ${out.length ? `<p class="small muted">Absent this session: ${[...new Set(out.map((r) => r.swimmer.name))].map(esc).join(', ')} · <a href="#/setup/${B.n}">check-in</a></p>` : ''}
+  ${out.length ? `<p class="small muted">Absent this session: ${[...new Set(out.map((r) => r.swimmer.name))].map(esc).join(', ')} · <a href="#/preview/${B.n}">check-in</a></p>` : ''}
   ${B.lead.tt ? `<div class="card ttcard"><h3>Time trials</h3><p class="small muted">Add our swims as they're posted. Officials' handwritten changes (combined heats, moved lanes, merged events) can't be read from a photo, so check every row before applying.</p>
     <div class="btns"><button class="btn solid" data-act="tt-add" data-s="${B.n}">Add swims</button><label class="btn">Photo of the sheet<input type="file" id="f-ttphoto" accept="image/*" capture="environment" hidden></label></div><div id="o-ttphoto"></div></div>` : ''}
   ${notesCard(B.lead)}
@@ -416,7 +418,7 @@ function quickBar(r) {
     ${tags ? `<div class="chips">${tagList().map((t) => `<button class="chip qt" data-act="qtag" data-id="${esc(r.id)}" data-t="${esc(t)}" aria-pressed="${has.has(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div>`;
 }
 function sessNav(B, cur) {
-  return `<div class="chips stepnav noprint">${[['setup', '1 · Setup', `#/setup/${B.n}`], ['live', '2 · Events', `#/day/${B.day}/${B.n}`], ['wrap', '3 · Wrap-up', `#/summary/${B.n}`]].map(([k, t, h]) => `<a class="chip" href="${h}" aria-pressed="${k === cur}">${t}</a>`).join('')}</div>`;
+  return `<div class="chips stepnav noprint">${[['preview', '1 · Preview', `#/preview/${B.n}`], ['live', '2 · Events', `#/day/${B.day}/${B.n}`], ['wrap', '3 · Wrap-up', `#/summary/${B.n}`]].map(([k, t, h]) => `<a class="chip" href="${h}" aria-pressed="${k === cur}">${t}</a>`).join('')}</div>`;
 }
 // Cut names in the order coaches think of them: age group first, national meets last.
 const cutLabel = (list) => { const l = list || []; const mot = MOTIVATIONAL.every((c) => l.includes(c)); return [...(mot ? ['B–AAAA'] : []), ...l.filter((c) => !mot || !MOTIVATIONAL.includes(c))].join(', ') || 'none'; };
@@ -460,7 +462,7 @@ function openEntry(id) {
       ${res ? `<button class="btn sm ghost" data-act="clear-time" data-id="${esc(id)}">Clear time</button>` : ''}
       ${r.meetOut ? '' : `<button class="btn sm ghost" data-act="scratch" data-id="${esc(id)}">${r.scratched ? 'Un-scratch' : 'Scratch'}</button>`}</div>
     ${res && res.status === 'DQ' ? `<div class="banner warn" style="margin-top:10px"><b>DQ</b>${r.dq ? `: ${esc(dqText(r.dq))} <span class="small">(${esc(r.dq.by)})</span>` : ' · no reason yet'}${r.dqOfficial && !r.dq.official ? `<div class="small">Official results: ${esc(r.dqOfficial.call ? dqCallLabel(r.dqOfficial.call) : r.dqOfficial.desc)}</div>` : ''} · <a href="#" data-act="dq-open" data-id="${esc(id)}">${r.dq && !r.dq.official ? 'Edit the call' : 'Add the call'}</a></div>` : ''}
-    ${r.sessOut ? `<p class="small" style="color:var(--coral)">Marked absent for this session. <a href="#/setup/${r.session}" data-act="close-go">Check-in</a></p>` : ''}
+    ${r.sessOut ? `<p class="small" style="color:var(--coral)">Marked absent for this session. <a href="#/preview/${r.session}" data-act="close-go">Check-in</a></p>` : ''}
     ${r.meetOut ? `<p class="small" style="color:var(--coral)">Scratched from the whole meet. <a href="#/swimmer/${r.swimmerId}" data-act="close-go">Change on ${esc(r.swimmer.first || 'their')} page</a></p>` : ''}
     <details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--teal-dark)">Change heat / lane${r.heat ? '' : ' (not set yet)'}</summary>
       <div class="timein" style="margin-top:8px"><input id="hh" inputmode="numeric" placeholder="Heat" value="${r.heat ?? ''}" style="font-size:18px"><input id="ll" inputmode="numeric" placeholder="Lane" value="${r.lane ?? ''}" style="font-size:18px"><button class="btn" data-act="save-hl" data-id="${esc(id)}">Save</button></div></details>
@@ -562,8 +564,10 @@ function owuTime(t, B) {
   return n == null ? null : minClock(n);
 }
 
-// ---------- session setup: who's here, which coach is where, which cuts to watch ----------
-function renderSetup(n) {
+// ---------- session preview: warm-up, who's coaching, check-in ----------
+const poolsText = (B, a) => (B.multi ? (a.pools.length && a.pools.length < B.sessions.length ? a.pools.map((p) => esc(poolName(B.sessions.find((x) => x.n === p) || {}))).join(', ') : 'both pools') + ' · ' : '');
+const blockTitle = (B) => (/(sun|mon|tues|wednes|thurs|fri|satur)day/i.test(B.name) ? B.name : `${dayShort(B.day)} · ${B.name}`);
+function renderPreview(n) {
   const B = blockOf(SS(), n);
   if (!B) { app.innerHTML = '<p class="empty">Session not found.</p>'; return; }
   const M = S.model, ns = B.sessions.map((x) => x.n);
@@ -574,24 +578,10 @@ function renderSetup(n) {
   const asg = M.assigns.filter((a) => a.block === B.n);
   const arr = owuArrivals(B, M.rows);
   const CI = S.coachInfo || {};
-  const staff = CI.coaches || [];
-  const known = [...new Set([...staff, ...[S.me && S.me.name, ...S.ops.map((o) => o.by), ...M.assigns.map((a) => a.coach)].filter((x) => x && x !== 'Meet Mobile' && x !== 'me' && !staff.includes(x)).sort()])];
-  const pickDefault = (S.me && S.me.name && known.includes(S.me.name) && !asg.some((a) => a.coach === S.me.name)) ? S.me.name : (known.find((k) => !asg.some((a) => a.coach === k)) || '');
-  const schedNote = CI.meet ? `<p class="small muted">Coaches JP assigned to this session in Meet Setup (<b>${esc(CI.meet.name)}</b>${CI.meet.status && CI.meet.status !== 'none' ? ' · ' + esc(CI.meet.status) : ''}) show here automatically. Removing one here only changes Meet Day, not the coaching schedule.</p>` : (staff.length ? '' : '<p class="small muted">Coach list loads from Staff records the next time this phone syncs.</p>');
-  const names = cutOrder(S.pkg.refs.cutNames || []).filter((c) => !MOTIVATIONAL.includes(c));
-  const hasMot = MOTIVATIONAL.some((c) => (S.pkg.refs.cutNames || []).includes(c));
   const poolOfSw = (id) => B.multi ? [...new Set(rows.filter((r) => r.swimmerId === id).map((r) => poolName(B.sessions.find((x) => x.n === r.session))))].join(', ') : '';
-  const cutCard = (x) => {
-    const info = M.cutsInfo(x.n), list = info.list;
-    const how = { session: 'set for this ' + (B.multi ? 'pool' : 'session'), auto: '12 & Under pool default', meet: 'meet default', phone: 'meet default' }[info.how];
-    const mot = MOTIVATIONAL.every((c) => list.includes(c));
-    return `<div style="margin-top:10px">${B.multi ? `<p class="kicker" style="margin:0 0 4px">${esc(poolName(x))}</p>` : ''}
-      <div class="tags">${hasMot ? `<button class="chip" data-act="cut-s" data-s="${x.n}" data-c="__mot" aria-pressed="${mot}">B–AAAA</button>` : ''}${names.map((c) => `<button class="chip" data-act="cut-s" data-s="${x.n}" data-c="${esc(c)}" aria-pressed="${list.includes(c)}">${esc(c)}</button>`).join('')}</div>
-      <p class="small muted" style="margin:0">${esc(how)}${info.how === 'session' ? ` · <a href="#" data-act="cut-reset" data-s="${x.n}">use the default</a>` : ''}</p></div>`;
-  };
-  app.innerHTML = `${sessNav(B, 'setup')}
+  app.innerHTML = `${sessNav(B, 'preview')}
   <p class="kicker">${esc(dayName(B.day))} · Session ${esc(B.multi ? B.lead.block : (B.lead.code || B.n))}${B.multi ? ` · ${B.sessions.length} pools` : ''}</p>
-  <h1>${esc(B.name)}: setup</h1>
+  <h1>${esc(B.name)}</h1>
   ${(() => { const w = B.warmup, pools = B.sessions.map((x) => `<div class="small">${B.multi ? `<b>${esc(poolName(x))}</b>: starts` : 'Meet starts'} <b>${esc(hm(x.start))}</b>${x.finish ? ` · est. finish ${esc(hm(x.finish))}` : ''} · ${M.rows.filter((r) => r.session === x.n && !r.scratched).length} of our swims</div>`).join('');
     if (B.owu) return owuCard(B, arr, sw, pools);
     const set = `<p class="small" style="margin:8px 0 0"><a href="#" data-act="owu-edit" data-b="${B.n}">Open warm-up? Set the pool opening and arrival times</a></p>`;
@@ -599,21 +589,10 @@ function renderSetup(n) {
       <div><b>${esc(w.pool || '')}</b>${w.lanes ? ` · lanes ${esc(w.lanes)}` : ''}</div>${w.sprints ? `<div class="small">${esc(w.sprints)}</div>` : ''}${pools}${set}</div>`
       : `<div class="card tight">${pools}${set}</div>`; })()}
   ${B.note ? `<div class="banner warn">${esc(B.note)}</div>` : ''}
-  ${(() => { const t = setupStart(BB(), CI.sessions, B); return t ? `<p class="small muted">Meet Setup says this session starts at <b>${esc(hm(t))}</b>. Meet Day is using ${esc(hm(B.start))}, from the meet file, the host's timeline or a change made here.</p>` : ''; })()}
-
-  <div class="card"><h3>Coaches</h3><p class="small muted">Who is mainly watching which ${B.multi ? 'pool and ' : ''}swimmers. On the Events page each coach can switch to their own view.</p>
-    ${asg.length ? `<ul class="sumlist">${asg.map((a) => `<li><b>${esc(a.coach)}</b> · ${B.multi ? (a.pools.length && a.pools.length < B.sessions.length ? a.pools.map((p) => esc(poolName(B.sessions.find((x) => x.n === p) || {}))).join(', ') : 'both pools') + ' · ' : ''}${esc(GROUPS[a.group] || a.group)}${a.from === 'schedule' ? ` <span class="muted small">· Meet Setup${a.poolNote ? `: ${esc(a.poolNote)} (no pool here by that name; assign them below to pick one)` : ''}</span>` : ''} <a href="#" data-act="assign-del" data-c="${esc(a.coach)}" data-b="${B.n}" class="small">remove</a></li>`).join('')}</ul>` : '<p class="small muted">No one assigned yet.</p>'}
-    ${schedNote}
-    <label class="f" for="as-coach">Coach</label>
-    <select id="as-coach">${known.map((k) => `<option value="${esc(k)}"${k === pickDefault ? ' selected' : ''}>${esc(k)}${asg.some((a) => a.coach === k) ? ' (assigned)' : ''}</option>`).join('')}<option value="__other"${known.length ? '' : ' selected'}>Someone else…</option></select>
-    <input id="as-other" type="text" placeholder="Name" ${known.length ? 'hidden' : ''} style="margin-top:6px">
-    ${B.multi ? `<label class="f">Pool</label><div class="tags">${B.sessions.map((x) => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="as-pool" value="${x.n}" style="width:auto;margin:0"> ${esc(poolName(x))}</label>`).join('')}</div>` : ''}
-    <label class="f" for="as-group">Swimmers</label><select id="as-group">${Object.entries(GROUPS).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select>
-    <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="assign-save" data-b="${B.n}">Assign</button></div></div>
-
-  <div class="card"><h3>Standards to flag</h3><p class="small muted">Team records and Top 10 are always tracked. Pick the ones worth watching ${B.multi ? 'in each pool' : 'this session'}: a 12 &amp; Under pool starts with B–AAAA and NC AG.</p>
-    ${B.multi ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cut-both" style="width:auto"> Change every pool together</label>` : ''}
-    ${B.sessions.map(cutCard).join('')}</div>
+  ${(() => { const t = setupStart(BB(), CI.sessions, B); return t ? `<p class="small muted">The admin console's Meet Setup says this session starts at <b>${esc(hm(t))}</b>. Meet Day is using ${esc(hm(B.start))}, from the meet file, the host's timeline or a change made here.</p>` : ''; })()}
+  <div class="card tight"><p class="small" style="margin:0"><b>Coaches:</b> ${asg.map((a) => `${esc(a.coach)} <span class="muted">(${poolsText(B, a)}${esc(GROUPS[a.group] || a.group)})</span>`).join(', ') || 'no one assigned yet'}</p>
+    <p class="small" style="margin:4px 0 0"><b>Flagging:</b> ${B.sessions.map((x) => `${B.multi ? esc(poolName(x)) + ': ' : ''}${esc(cutLabel(M.cutsOf(x.n)))}`).join(' · ')}</p>
+    <p class="small" style="margin:4px 0 0"><a href="#/setup">Change in Setup</a></p></div>
 
   <div class="card checkin"><h3>Check-in</h3>
     <div class="cicount"><span class="ci-tally in">✓ ${sw.length - nAbs} checked in</span>${nAbs ? `<span class="ci-tally out">✕ ${nAbs} absent</span>` : ''}</div>
@@ -622,8 +601,54 @@ function renderSetup(n) {
       return `<tr class="${off ? 'ci-out' : 'ci-in'}"><td><span class="ci ${off ? 'out' : 'in'}" aria-label="${off ? 'Absent' : 'Checked in'}">${off ? '✕' : '✓'}</span><b>${esc(w.name)}</b> <span class="muted small">${w.age ?? ''}${B.multi ? ' · ' + esc(poolOfSw(w.id)) : ''} · ${c} swim${c === 1 ? '' : 's'}${off ? ' · <span class="ci-word">absent</span>' : B.owu ? (arr.get(w.id) ? ` · arrive <b>${esc(hm(arr.get(w.id).time))}</b>` : ' · <span class="owu-miss">no arrival time</span>') : ''}</span></td><td class="num"><button class="btn sm ${off ? '' : 'ghost'}" data-act="checkin" data-id="${w.id}" data-b="${B.n}" data-on="${off ? 0 : 1}">${off ? 'Undo' : 'Mark absent'}</button></td></tr>`; }).join('') || '<tr><td class="muted small">No swimmers in this session yet (entries come from the heat sheet).</td></tr>'}</tbody></table>
     ${M.meetOut.size ? `<p class="small muted">Out for the whole meet: ${[...M.meetOut.keys()].map((id) => M.swimmers.get(id)).filter(Boolean).map((w) => esc(w.name)).join(', ')}</p>` : ''}</div>
   <div class="btns"><a class="btn solid" href="#/day/${B.day}/${B.n}">Go to events →</a></div>`;
+}
+
+// ---------- setup: one page for the whole meet (coaches, warm-ups, standards for every session) ----------
+const SETUP = { open: new Set(), both: new Set() }; // what's unfolded and "every pool together", kept across redraws
+function renderSetup() {
+  const M = S.model, blocks = BB().filter((b) => b.nsea), days = [...new Set(blocks.map((b) => b.day))];
+  const CI = S.coachInfo || {}, staff = CI.coaches || [];
+  const known = [...new Set([...staff, ...[S.me && S.me.name, ...S.ops.map((o) => o.by), ...M.assigns.map((a) => a.coach)].filter((x) => x && x !== 'Meet Mobile' && x !== 'me' && !staff.includes(x)).sort()])];
+  const pick = S.me && known.includes(S.me.name) ? S.me.name : known[0] || '';
+  const schedNote = CI.meet ? `<p class="small muted">Coaches assigned in the admin console's Meet Setup (<b>${esc(CI.meet.name)}</b>${CI.meet.status && CI.meet.status !== 'none' ? ' · ' + esc(CI.meet.status) : ''}) show here automatically. Removing one here only changes Meet Day, not the coaching schedule.</p>` : (staff.length ? '' : '<p class="small muted">Coach list loads from Staff records the next time this phone syncs.</p>');
+  const all = S.pkg.refs.cutNames || [], names = cutOrder(all).filter((c) => !MOTIVATIONAL.includes(c)), hasMot = MOTIVATIONAL.some((c) => all.includes(c));
+  const chips = (act, list, extra = '') => `<div class="tags">${hasMot ? `<button class="chip" data-act="${act}" ${extra} data-c="__mot" aria-pressed="${MOTIVATIONAL.every((c) => list.includes(c))}">B–AAAA</button>` : ''}${names.map((c) => `<button class="chip" data-act="${act}" ${extra} data-c="${esc(c)}" aria-pressed="${list.includes(c)}">${esc(c)}</button>`).join('')}</div>`;
+  const cutCard = (B) => {
+    const own = B.sessions.some((x) => M.cutsInfo(x.n).how === 'session');
+    return `<details class="info" data-key="cuts-${B.n}" ${SETUP.open.has(`cuts-${B.n}`) ? 'open' : ''}><summary>${esc(blockTitle(B))}<small>${own ? 'has its own' : B.sessions.some((x) => M.cutsInfo(x.n).how === 'auto') ? '12 &amp; Under pool default' : 'meet default'}</small></summary><div style="padding:0 12px 12px">
+      ${B.multi ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="cut-both" data-b="${B.n}" ${SETUP.both.has(B.n) ? 'checked' : ''} style="width:auto"> Change every pool together</label>` : ''}
+      ${B.sessions.map((x) => { const info = M.cutsInfo(x.n);
+        return `<div style="margin-top:8px">${B.multi ? `<p class="kicker" style="margin:0 0 4px">${esc(poolName(x))}</p>` : ''}${chips('cut-s', info.list, `data-s="${x.n}"`)}
+          <p class="small muted" style="margin:0">${info.how === 'session' ? `Set for this ${B.multi ? 'pool' : 'session'} · <a href="#" data-act="cut-reset" data-s="${x.n}">use the default</a>` : info.how === 'auto' ? '12 &amp; Under pool default' : 'Meet default'}</p></div>`; }).join('')}</div></details>`;
+  };
+  app.innerHTML = `<p class="kicker">${esc(S.pkg.short || S.pkg.name)}</p><h1>Setup</h1>
+  <p class="small muted">Do this once, before the meet. Each session then has a Preview (warm-up and check-in), Events and a Wrap-up.</p>
+
+  <div class="card"><h3>Coaches</h3><p class="small muted">Who is mainly watching which swimmers. On the Events page each coach can switch to their own view.</p>
+    <ul class="sumlist">${blocks.map((B) => { const asg = M.assigns.filter((a) => a.block === B.n);
+      return `<li><b>${esc(blockTitle(B))}</b>${asg.length ? asg.map((a) => `<div class="small">${esc(a.coach)} · ${poolsText(B, a)}${esc(GROUPS[a.group] || a.group)}${a.from === 'schedule' ? ` <span class="muted">· from Meet Setup${a.poolNote ? `: ${esc(a.poolNote)} (no pool here by that name; assign them below to pick one)` : ''}</span>` : ''} <a href="#" data-act="assign-del" data-c="${esc(a.coach)}" data-b="${B.n}" aria-label="Remove ${esc(a.coach)} from ${esc(blockTitle(B))}">remove</a></div>`).join('') : '<div class="small muted">No one assigned yet.</div>'}</li>`; }).join('')}</ul>
+    ${schedNote}
+    <h4 style="margin:14px 0 0">Assign a coach</h4>
+    <label class="f" for="as-coach">Coach</label>
+    <select id="as-coach">${known.map((k) => `<option value="${esc(k)}"${k === pick ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__other"${known.length ? '' : ' selected'}>Someone else…</option></select>
+    <input id="as-other" type="text" placeholder="Name" ${known.length ? 'hidden' : ''} style="margin-top:6px">
+    <label class="f" for="as-group">Swimmers</label><select id="as-group">${Object.entries(GROUPS).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select>
+    <label class="f">Sessions</label>
+    ${days.map((d) => `<div class="tags" style="margin-top:6px">${blocks.filter((b) => b.day === d).flatMap((B) => B.sessions.map((x) => `<label class="chip as-chip"><input type="checkbox" class="as-at" data-b="${B.n}" value="${x.n}"> ${esc(blockTitle(B))}${B.multi ? `: ${esc(poolName(x))}` : ''}</label>`)).join('')}</div>`).join('')}
+    <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="assign-save">Assign</button><button class="btn ghost" data-act="assign-all">Tick every session</button></div></div>
+
+  <div class="card"><h3>Warm-ups</h3>
+    <ul class="sumlist">${blocks.map((B) => `<li><b>${esc(blockTitle(B))}</b><div class="small">${B.owu ? `Open warm-up${B.owu.opens ? ` · pool opens ${esc(hm(B.owu.opens))}` : ''}${B.owu.groups.length ? ` · ${B.owu.groups.length} arrival time${B.owu.groups.length > 1 ? 's' : ''}` : ''}` : B.warmup ? `${esc(B.warmup.time)}${B.warmup.pool ? ` · ${esc(B.warmup.pool)}` : ''}${B.warmup.lanes ? ` · lanes ${esc(B.warmup.lanes)}` : ''}` : 'No warm-up time yet'}${B.start ? ` · starts ${esc(hm(B.start))}` : ''}</div>
+      <div class="small"><a href="#" data-act="owu-edit" data-b="${B.n}">${B.owu ? 'Edit open warm-up' : 'Set an open warm-up'}</a></div></li>`).join('')}</ul></div>
+
+  <div class="card"><h3>Standards to flag</h3><p class="small muted">Shared with every coach. Team records and Top 10 are always tracked.</p>
+    <p class="kicker" style="margin:0 0 4px">Whole meet</p>${chips('cut', M.meetCuts || S.settings.cuts)}
+    <p class="kicker" style="margin:12px 0 6px">Different for one session</p>${blocks.map(cutCard).join('')}</div>
+
+  <div class="btns"><a class="btn ghost" href="#/tools">Families, uploads and other tools</a></div>`;
   const ac = $('#as-coach');
   if (ac) ac.onchange = () => { const o = $('#as-other'); o.hidden = ac.value !== '__other'; if (!o.hidden) o.focus(); };
+  for (const d of document.querySelectorAll('details[data-key]')) d.ontoggle = () => { SETUP.open[d.open ? 'add' : 'delete'](d.dataset.key); };
 }
 
 function legsEditor(r) {
@@ -984,9 +1009,8 @@ function renderTools() {
   <div class="card"><h3>Offline</h3><p class="small muted">Downloads the PDF and photo readers to this phone so uploads and photos work with no signal. Do this on Wi-Fi before the meet.</p>
     <div class="btns"><button class="btn" data-act="offline-libs">Download readers for offline</button></div><div id="o-off"></div></div>
 
-  ${S.pkg ? (() => { const cur = S.model.meetCuts || S.settings.cuts, names = S.pkg.refs.cutNames || [], mot = MOTIVATIONAL.every((c) => cur.includes(c));
-    return `<div class="card"><h3>Standards to flag (meet default)</h3><p class="small muted">Shared with every coach for this meet. Team records and Top 10 are always tracked. Each session or pool can pick its own on its Setup page; 12 &amp; Under pools start with B–AAAA and NC AG.</p>
-    <div class="tags">${MOTIVATIONAL.some((c) => names.includes(c)) ? `<button class="chip" data-act="cut" data-c="__mot" aria-pressed="${mot}">B–AAAA</button>` : ''}${cutOrder(names).filter((c) => !MOTIVATIONAL.includes(c)).map((c) => `<button class="chip" data-act="cut" data-c="${esc(c)}" aria-pressed="${cur.includes(c)}">${esc(c)}</button>`).join('')}</div></div>
+  ${S.pkg ? (() => {
+    return `<div class="card"><h3>Coaches, warm-ups and standards to flag</h3><p class="small muted">These are set for the whole meet on one page.</p><div class="btns"><a class="btn" href="#/setup">Open Setup</a></div></div>
   <div class="card"><h3>Swim cards</h3><label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-act="quick-toggle" ${S.settings.quick !== false ? 'checked' : ''} style="width:auto"> Show the one-tap tags under each swim (this phone; the ☆ and DQ buttons always show)</label></div>`; })() : ''}
 
   ${S.pkg ? `<div class="card"><h3>Note tags</h3><p class="small muted">The quick tags on swim and coach notes. Changes sync to every coach for this meet; renaming a tag also relabels notes that already use it.</p>
@@ -1540,9 +1564,10 @@ document.addEventListener('click', async (ev) => {
     if (a === 'cut') { const list = toggleCut(S.model.meetCuts || S.settings.cuts, t.dataset.c); S.settings.cuts = list; await store.set('settings', S.settings); await addOp('cuts', { session: null, list }); return; }
     if (a === 'cut-s') {
       const n = +t.dataset.s, list = toggleCut(S.model.cutsOf(n), t.dataset.c), B = blockOf(SS(), n);
-      const targets = $('#cut-both') && $('#cut-both').checked && B ? B.sessions.map((x) => x.n) : [n];
+      const targets = B && SETUP.both.has(B.n) ? B.sessions.map((x) => x.n) : [n];
       await addOp('cuts', { session: targets, list }); return;
     }
+    if (a === 'cut-both') { SETUP.both[t.checked ? 'add' : 'delete'](+t.dataset.b); return; }
     if (a === 'cut-reset') { ev.preventDefault(); await addOp('cuts', { session: [+t.dataset.s], list: null }); return; }
     if (a === 'quick-toggle') { S.settings.quick = t.checked; await store.set('settings', S.settings); return; }
     if (a === 'coach') { S.coach = t.dataset.c; S.pool = ''; render(); return; }
@@ -1576,9 +1601,13 @@ document.addEventListener('click', async (ev) => {
     }
     if (a === 'assign-save') {
       const sel = $('#as-coach').value, coach = (sel === '__other' ? $('#as-other').value : sel).trim(); if (!coach) { toast('Pick or type the coach’s name'); return; }
-      const pools = [...document.querySelectorAll('.as-pool:checked')].map((x) => +x.value);
-      await addOp('assign', { block: +t.dataset.b, coach, pools, group: $('#as-group').value }); toast(`${coach} assigned`); return;
+      const group = $('#as-group').value, at = new Map();
+      for (const x of document.querySelectorAll('.as-at:checked')) (at.get(+x.dataset.b) || at.set(+x.dataset.b, []).get(+x.dataset.b)).push(+x.value);
+      if (!at.size) { toast('Tick at least one session'); return; }
+      for (const [block, pools] of at) { const B = blockOf(SS(), block); await addOp('assign', { block, coach, pools: B.multi && pools.length < B.sessions.length ? pools : [], group }); }
+      toast(`${coach} assigned to ${at.size} session${at.size > 1 ? 's' : ''}`); return;
     }
+    if (a === 'assign-all') { for (const x of document.querySelectorAll('.as-at')) x.checked = true; return; }
     if (a === 'owu-edit') { ev.preventDefault(); owuOpen(+t.dataset.b); return; }
     if (a === 'owu-key') { owuRead(); const i = +t.dataset.i, k = t.dataset.k; const g = OWU.groups[i]; const had = g.keys.includes(k);
       OWU.groups.forEach((x) => { x.keys = x.keys.filter((y) => y !== k); }); if (!had) g.keys.push(k); owuSheet(); return; }

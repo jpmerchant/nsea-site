@@ -231,3 +231,9 @@ details.std summary small{display:block;font:400 13px/1.4 var(--f-body);color:va
 details.std table{margin:0 12px 10px;width:calc(100% - 24px)}
 tr.met td{color:var(--gray)}
 tr.ours td{background:var(--teal-tint);font-weight:600}
+
+/* Setup */
+.as-chip{display:inline-flex;gap:6px;align-items:center;white-space:normal;text-align:left;line-height:1.25}
+.as-chip input{width:auto;margin:0}
+.as-chip:has(input:checked){background:var(--teal-tint);border-color:var(--teal)}
+details.info summary small{font:400 12px var(--f-body);color:var(--gray);margin-left:8px}
