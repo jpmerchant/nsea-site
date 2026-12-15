@@ -141,7 +141,7 @@ function swimCard(s, V, { soon = false } = {}) {
     if (r.time != null) {
       const vs = s.isFinal && s.dPrelim != null ? `<span class="${s.dPrelim < 0 ? 'drop' : 'add'}">${sgn(s.dPrelim)} vs prelims</span> ` : '';
       res = `<div class="res"><span class="time">${fmt(r.time)}</span>${vs}${s.dEntry != null ? `<span class="${s.dEntry < 0 ? 'drop' : 'add'}">${sgn(s.dEntry)} vs entry</span>` : ''}
-        ${s.best ? '<span class="pill best">Best time</span>' : ''}${s.cuts.map((c) => `<span class="pill cut">New cut: ${esc(c.label)}</span>`).join('')}
+        ${s.best ? '<span class="pill best">Best time</span>' : ''}${s.cuts.map((c) => `<span class="pill cut">New: ${esc(c.text || c.label)}</span>`).join('')}
         ${s.honors.map((h) => `<span class="pill rec">${h.kind === 'record' ? 'NEW ' : ''}${esc(h.label)}${h.sub ? ' · ' + esc(h.sub) : ''}</span>`).join('')}
         ${r.official ? '' : '<span class="pill unoff">Unofficial</span>'}</div>`;
     } else res = `<div class="res"><span class="time">${esc(r.status || '')}</span>${r.status === 'DQ' ? `<span class="small muted">${esc(s.dqWhy || 'Disqualified — your coach will talk it through with your swimmer.')}</span>` : ''}${r.official ? '' : '<span class="pill unoff">Unofficial</span>'}</div>`;
@@ -182,7 +182,7 @@ function finalsCard(list, V) {
 // Before a swim, for a family following standards: each target and how much the seed has to drop to get there.
 function targetsHtml(s) {
   if (!s.targets || !s.targets.length) return '';
-  const one = (t) => `<span class="pill tgt ${t.kind}">${esc(t.label)}${t.cs != null ? ' ' + fmt(t.cs) : ''}${t.sub ? ' · ' + esc(t.sub) : ''}${t.cs != null && s.seed != null ? ` · drop <b>${fmt(s.seed - t.cs)}</b>` : ''}</span>`;
+  const one = (t) => `<span class="pill tgt ${t.kind}">${esc(t.text || t.label)}${t.cs != null ? ' ' + fmt(t.cs) : ''}${t.sub ? ' · ' + esc(t.sub) : ''}${t.cs != null && s.seed != null ? ` · drop <b>${fmt(s.seed - t.cs)}</b>` : ''}</span>`;
   return `<div class="targets"><span class="small muted">Chasing</span> ${s.targets.slice(0, 3).map(one).join('')}${s.targets.length > 3 ? `<span class="small muted">+${s.targets.length - 3} more</span>` : ''}</div>`;
 }
 const followLine = (V) => {
@@ -251,10 +251,10 @@ function recap(V, day) {
     const mine = sw.filter((s) => s.swimmer === p.id);
     if (!mine.length) return '';
     const best = mine.filter((s) => s.best).length, drop = mine.reduce((n, s) => n + (s.dEntry != null && s.dEntry < 0 ? -s.dEntry : 0), 0);
-    const cuts = [...new Set(mine.flatMap((s) => s.cuts.map((c) => `${c.label} (${evName(s.title).replace(/^\d+ & (Under|Over) |^\d+-\d+ |^Open /, '')})`)))];
+    const cuts = [...new Set(mine.flatMap((s) => s.cuts.map((c) => `${c.text || c.label} (${evName(s.title).replace(/^\d+ & (Under|Over) |^\d+-\d+ |^Open /, '')})`)))];
     const hon = mine.flatMap((s) => s.honors.map((h) => `${h.label} · ${evName(s.title).replace(/^\d+ & (Under|Over) |^\d+-\d+ |^Open /, '')}`));
     return `<tr><td><b>${esc(p.name)}</b><div class="small muted">${mine.length} swim${mine.length > 1 ? 's' : ''} · ${best} best time${best === 1 ? '' : 's'}</div>
-      ${cuts.length ? `<div class="small">New cuts: ${esc(cuts.join(', '))}</div>` : ''}${hon.length ? `<div class="small"><b>${esc(hon.join(' · '))}</b></div>` : ''}</td><td class="num">${drop ? '−' + fmt(drop) : ''}<div class="small muted">${drop ? 'dropped' : ''}</div></td></tr>`;
+      ${cuts.length ? `<div class="small">New standards: ${esc(cuts.join(', '))}</div>` : ''}${hon.length ? `<div class="small"><b>${esc(hon.join(' · '))}</b></div>` : ''}</td><td class="num">${drop ? '−' + fmt(drop) : ''}<div class="small muted">${drop ? 'dropped' : ''}</div></td></tr>`;
   }).join('');
   const allDone = V.swims.filter((s) => s.day === day && !s.scratched).every((s) => s.result);
   return `<div class="card recap"><h3>${allDone ? 'End of day' : 'So far today'}</h3><table>${rows}</table>
@@ -264,7 +264,7 @@ function recap(V, day) {
 function recapText(V, day) {
   const L = [`${V.meet.short} · ${dayName(day)}`];
   for (const s of ordered(V.swims.filter((x) => x.day === day && !x.relay && x.result && x.result.time != null))) {
-    L.push(`${many(V) ? s.name.split(' ')[0] + ': ' : ''}${evName(s.title)} ${fmt(s.result.time)}${s.dEntry != null ? ` (${sgn(s.dEntry)})` : ''}${s.best ? ' best time' : ''}${s.cuts.length ? ' · new ' + s.cuts.map((c) => c.label).join(', ') : ''}${s.result.official ? '' : ' (unofficial)'}`);
+    L.push(`${many(V) ? s.name.split(' ')[0] + ': ' : ''}${evName(s.title)} ${fmt(s.result.time)}${s.dEntry != null ? ` (${sgn(s.dEntry)})` : ''}${s.best ? ' best time' : ''}${s.cuts.length ? ' · new ' + s.cuts.map((c) => c.text || c.label).join(', ') : ''}${s.result.official ? '' : ' (unofficial)'}`);
   }
   return L.join('\n');
 }

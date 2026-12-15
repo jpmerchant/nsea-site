@@ -11,11 +11,14 @@
 //    the coaches' session picks apply and no targets show.
 //  * Finals outlook (JP, Dec 4 2026): for their own prelim swims, the final their entry time projects from the psych
 //    sheet and what it takes to move up, so families know who may have a second swim. Coaches can turn it off.
-//  * Never: coach notes and tags, stars, coach DQ calls (only the official DQ reason), coaches' "close to a cut" flags,
+//  * DQ reason (JP, Dec 14 2026): the official one when the results print it, else the coach's calls by their slip
+//    wording. Never the details a coach typed, or which coach entered it.
+//  * Never: coach notes and tags, stars, coaches' "close to a cut" flags,
 //    check-in / absence details, admin tools.
 import { blocksOf, blockFlow, poolName, owuArrivals, owuGroupLabel } from '../public/admin/meet/lib/model.mjs';
 import { sameSwimmer } from '../public/admin/meet/lib/parse.mjs';
-import { flagsFor, ev as evKey, recordGroup, top10Group, cutGroup } from '../public/admin/meet/lib/flags.mjs';
+import { flagsFor, stdLabel, ev as evKey, recordGroup, top10Group, cutGroup } from '../public/admin/meet/lib/flags.mjs';
+import { DQ_BY_CODE } from '../public/admin/meet/lib/dqcodes.mjs';
 import { familyInfo } from '../public/admin/meet/lib/familyinfo.mjs';
 export { familyInfo, familyViewOn, parseInfoText, infoText } from '../public/admin/meet/lib/familyinfo.mjs';
 
@@ -31,12 +34,18 @@ export function findSwimmers(pkg, roster) {
 
 const first = (s) => (s ? `${s.first || ''} ${s.last || ''}`.trim() || s.name : '');
 
+// Coach calls without a slip code are the coach's own words, so they stay with the coaches.
+function dqReason(r) {
+  if (r.dqOfficial) return r.dqOfficial.desc;
+  return ((r.dq && r.dq.calls) || []).filter((c) => DQ_BY_CODE.has(c.code)).map((c) => c.desc || DQ_BY_CODE.get(c.code).desc).join('; ') || null;
+}
+
 // Targets before a swim for a family that follows standards: each followed standard, team record and Top 10 spot the
 // seed hasn't reached yet, nearest first. f: { cuts: [names], records, top10 }.
 export function targetsFor(swim, refs, f) {
   const out = [], e = evKey(swim.dist, swim.stroke), sx = swim.sex, seed = swim.seed;
   const open = (cs) => seed == null || seed > cs;
-  for (const c of refs.cuts?.[sx]?.[cutGroup(swim.age)]?.[e] || []) if (f.cuts.includes(c.name) && open(c.cs)) out.push({ kind: 'cut', label: c.name, cs: c.cs });
+  for (const c of refs.cuts?.[sx]?.[cutGroup(swim.age)]?.[e] || []) if (f.cuts.includes(c.name) && open(c.cs)) out.push({ kind: 'cut', label: c.name, text: stdLabel(c.name), cs: c.cs });
   if (f.records) for (const g of [recordGroup(swim.age), 'Open'].filter(Boolean)) {
     const r = refs.records?.[sx]?.[g]?.[e];
     if (r && r.cs != null && open(r.cs)) out.push({ kind: 'record', label: `Team record ${g}`, cs: r.cs });
@@ -84,9 +93,9 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
         seed: r.seed ?? null, entryTime: r.entryTime ?? null, scratched: !!r.scratched,
         result: res ? { time, status: res.status || null, official: off } : null,
         dEntry: off || time != null ? r.dEntry ?? null : null, best: !!r.best, isFinal: !!r.isFinal, prelim: r.prelim || null, dPrelim: r.dPrelim ?? null,
-        cuts: hits.filter((f) => f.kind === 'cut').map((f) => ({ label: f.label, sub: f.sub })),
+        cuts: hits.filter((f) => f.kind === 'cut').map((f) => ({ label: f.label, text: stdLabel(f.label), sub: f.sub })),
         honors: off ? hits.filter((f) => f.kind === 'record' || f.kind === 'top10').map((f) => ({ kind: f.kind, label: f.label, sub: f.kind === 'top10' ? f.sub : '' })) : [],
-        dqWhy: res && res.status === 'DQ' && r.dqOfficial ? r.dqOfficial.desc : null,
+        dqWhy: res && res.status === 'DQ' ? dqReason(r) : null,
         targets: fl && !res && !r.scratched ? targetsFor(sw, pkg.refs, fl) : [],
         following: !!fl,
         // Finals outlook from the psych sheet: which final the entry time projects, and what moves them up.

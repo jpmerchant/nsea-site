@@ -126,6 +126,7 @@ export async function handleMeetdayFamilyPage(req, env, url) {
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-cache', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' } });
 }
 
+const VIEW = 2;
 export async function handleMeetdayFamily(req, env, url) {
   const path = url.pathname.replace(/^\/api\/meetday\/family/, '') || '/';
   if (path === '/push-key' && req.method === 'GET') return json({ key: (await vapidKeys(env)).pub });
@@ -161,7 +162,8 @@ export async function handleMeetdayFamily(req, env, url) {
     // Family wall notes for this meet (good-luck notes): team and group notes, plus notes to this family's swimmers.
     const keys = new Set(st.pkg.swimmers.filter((s) => mine.has(s.id)).map((s) => (s.usaId ? String(s.usaId) : 'm:' + s.id)));
     const wall = await meetNotes(env, id, keys).catch(() => null);
-    const v = `${st.v}|${[...mine].sort().join('.')}|${fol.v}|${wall ? hashOf(JSON.stringify(wall)) : '-'}`;
+    // VIEW: raise it when familyView's output changes, so phones holding an older copy fetch again.
+    const v = `${VIEW}|${st.v}|${[...mine].sort().join('.')}|${fol.v}|${wall ? hashOf(JSON.stringify(wall)) : '-'}`;
     if (url.searchParams.get('v') === v) return json({ same: true, v });
     return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map), wall });
   }
@@ -346,7 +348,7 @@ export function alertsFor(view, now, recentResult) {
     if (s.result && recentResult(s.id)) {
       const r = s.result;
       const txt = r.time != null ? `${fmt(r.time)}${s.dEntry != null ? ` (${s.dEntry < 0 ? '−' : '+'}${fmt(Math.abs(s.dEntry))} vs entry)` : ''}` : (r.status || 'result in');
-      const extra = s.cuts.length ? ` · New cut: ${s.cuts.map((c) => c.label).join(', ')}` : '';
+      const extra = s.cuts.length ? ` · New: ${s.cuts.map((c) => c.text || c.label).join(', ')}` : '';
       out.push({ key: `res|${s.id}|${r.time ?? r.status}`, title: `${who}: ${shortEv(s)} ${txt}`, body: `${r.official ? 'Official' : 'Unofficial'}${extra}` });
     }
     if (s.isFinal && s.heat && s.lane && s.day === now.day) {

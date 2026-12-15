@@ -1,7 +1,7 @@
 // NSEA Meet Day: coaches' meet app. Offline-first: everything renders from IndexedDB; the server is only
 // for syncing between coaches and for fetching live results pages.
 import { fmt, readPdf, pdfLines, sameSwimmer, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns } from './lib/parse.mjs';
-import { DEFAULT_CUTS, cutOrder } from './lib/flags.mjs';
+import { DEFAULT_CUTS, cutOrder, stdLabel } from './lib/flags.mjs';
 import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, withSchedule, withSetup, setupStart, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
 import { guessSession, heatSheetRows, photoHeatRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
@@ -21,6 +21,7 @@ const TAGS = ['Great start', 'Breakouts', 'Underwaters', 'Turns', 'Finish', 'Pac
 // DQ is not a tag: it has its own button and record (codes + details), so any old "DQ…" tag is left out.
 const tagList = () => ((S.model && S.model.tags) || S.settings.tags || TAGS).filter((t) => !/^DQ\b/i.test(t));
 const TIER_TXT = { hit: 'Got it', under: 'Seed under', 1: '≤1%', 3: '≤3%' };
+const flagName = (f) => (f.kind === 'cut' ? stdLabel(f.label) : f.label);
 const KIND_TXT = { record: 'REC', top10: 'T10', cut: 'CUT' };
 // A DQ as text: "3A Alternating kick · 2nd length". Short form (codes only) for the swim card button.
 const dqText = (q) => (q ? [...(q.calls || []).map(dqCallLabel), q.text].filter(Boolean).join(' · ') : '');
@@ -238,7 +239,7 @@ function renderMeet() {
       <div class="stat"><b>${swimmers.length}</b><span>${esc(P.teamName)} swimmers (${girls} G · ${swimmers.length - girls} B)</span></div>
       <div class="stat"><b>${M.rows.filter((r) => !r.scratched).length}</b><span>swims entered</span></div>
       <div class="stat"><b>${M.rows.filter((r) => !r.scratched && r.pre.some((f) => f.kind === 'record' && !f.open && f.tier)).length}</b><span>possible team records</span></div>
-      <div class="stat"><b>${M.rows.filter((r) => !r.scratched && r.pre.some((f) => f.kind === 'cut' && f.tier)).length}</b><span>swims near a new cut</span></div>
+      <div class="stat"><b>${M.rows.filter((r) => !r.scratched && r.pre.some((f) => f.kind === 'cut' && f.tier)).length}</b><span>swims near a new standard</span></div>
     </div>
     <div class="legend">${['hit', 'under', '1', '3'].map((k) => `<span class="pill t-${k}">${k === 'hit' ? 'Got it (unofficial)' : k === 'under' ? 'Seed already under' : k === '1' ? 'Within 1%' : 'Within 3%'}</span>`).join('')}</div>
   </div>
@@ -274,7 +275,7 @@ function renderMeet() {
     const c = flagCounts(M.rows.filter((r) => r.swimmerId === s.id));
     return `<tr data-act="go" data-href="#/swimmer/${s.id}" style="cursor:pointer"><td><b>${esc(s.name)}</b> <span class="muted small">${s.age}</span><div>${pills(c)}</div></td><td class="num">${n} swims</td></tr>`;
   }).join('')}</tbody></table></div>
-  <p class="small muted">Records and Top 10 from the live boards (${esc(P.refs.asOf?.records || '')}) are tracked in every session. Cuts (meet default): ${esc(cutLabel(M.meetCuts || S.settings.cuts))}; each session or pool can change its own on its Setup page. Package built ${esc(new Date(P.builtAt).toLocaleString())}.</p>
+  <p class="small muted">Records and Top 10 from the live boards (${esc(P.refs.asOf?.records || '')}) are tracked in every session. Standards (meet default): ${esc(cutLabel(M.meetCuts || S.settings.cuts))}; each session or pool can change its own on its Setup page. Package built ${esc(new Date(P.builtAt).toLocaleString())}.</p>
   <div class="btns"><a class="btn" href="#/wrapup">Meet wrap-up</a>${prelimEvents(SS()).size ? '<a class="btn ghost" href="#/finals">Finals outlook</a>' : ''}</div>`;
 }
 
@@ -362,7 +363,7 @@ function rowHtml(r, showHeat = true, quick = false) {
   const flags = (res && res.time != null ? r.post : r.pre);
   const top = flags.find((f) => !f.open && !f.improve) || flags[0];
   const tier = top ? top.tier : '';
-  const chips = flags.slice(0, 4).map((f) => `<span class="pill t-${f.tier}" title="${esc(f.label + ' ' + (f.sub || ''))}">${KIND_TXT[f.kind]} ${esc(shortLabel(f))}</span>`).join('');
+  const chips = flags.slice(0, 4).map((f) => `<span class="pill t-${f.tier}" title="${esc(f.label + ' ' + (f.sub || ''))}">${f.kind === 'cut' && MOTIVATIONAL.includes(f.label) ? esc(flagName(f)) : `${KIND_TXT[f.kind]} ${esc(shortLabel(f))}`}</span>`).join('');
   const seedLine = r.isFinal ? `prelims ${r.prelim ? (r.prelim.time != null ? fmt(r.prelim.time) : esc(r.prelim.status)) : fmt(r.seed)} · entry ${fmt(r.entryTime)}` : `seed ${fmt(r.seed)}`;
   const dqLine = res && res.status === 'DQ' ? `<div class="small dqwhy">DQ${r.dq ? ': ' + esc(dqText(r.dq)) : ' · <i>reason?</i>'}</div>`
     : res && STATUS_TXT[res.status] ? `<div class="small dqwhy">${esc(STATUS_TXT[res.status])}${r.dq && r.dq.text ? ' · ' + esc(r.dq.text) : ''}</div>` : '';
@@ -436,7 +437,7 @@ function openEntry(id) {
       <div class="timein" style="margin-top:8px"><input id="hh" inputmode="numeric" placeholder="Heat" value="${r.heat ?? ''}" style="font-size:18px"><input id="ll" inputmode="numeric" placeholder="Lane" value="${r.lane ?? ''}" style="font-size:18px"><button class="btn" data-act="save-hl" data-id="${esc(id)}">Save</button></div></details>
     ${r.relay ? legsEditor(r) : ''}
     ${r.relay ? '' : `<h3 style="margin-top:14px">Flags ${res && res.time != null ? (r.official ? '' : '<span class="pill off">unofficial</span>') : '<span class="muted small">(from seed)</span>'}</h3>
-    ${flags.length ? `<ul class="flaglist">${flags.map((f) => `<li><span class="pill t-${f.tier}">${TIER_TXT[f.tier]}</span><span><b>${esc(f.label)}</b> <span class="muted">${esc(f.sub || '')}</span>${f.target != null && isFinite(f.target) ? ` · target <span class="mono">${fmt(f.target)}</span>${r.seed != null && !(res && res.time != null) ? ` · needs <span class="mono">${r.seed > f.target ? '−' + fmt(r.seed - f.target) : 'a PB'}</span>` : ''}${res && res.time != null ? ` · <span class="mono">${f.gap <= 0 ? 'by ' + fmt(-f.gap) : ''}</span>` : ''}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing within 3% of a record, Top 10 or the cuts we flag.</p>'}`}
+    ${flags.length ? `<ul class="flaglist">${flags.map((f) => `<li><span class="pill t-${f.tier}">${TIER_TXT[f.tier]}</span><span><b>${esc(flagName(f))}</b> <span class="muted">${esc(f.sub || '')}</span>${f.target != null && isFinite(f.target) ? ` · target <span class="mono">${fmt(f.target)}</span>${r.seed != null && !(res && res.time != null) ? ` · needs <span class="mono">${r.seed > f.target ? '−' + fmt(r.seed - f.target) : 'a PB'}</span>` : ''}${res && res.time != null ? ` · <span class="mono">${f.gap <= 0 ? 'by ' + fmt(-f.gap) : ''}</span>` : ''}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing within 3% of a record, Top 10 or the cuts we flag.</p>'}`}
     <h3 style="margin-top:14px">Notes</h3>
     ${r.notes.length ? `<ul class="notes">${r.notes.map((n) => `<li>${n.tags && n.tags.length ? `<b>${n.tags.map(esc).join(' · ')}</b> ` : ''}${esc(n.text)}<small>${esc(n.by)} · ${new Date(n.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${n.op ? ` · <a href="#" data-act="undo" data-op="${esc(n.op)}">remove</a>` : ''}</small></li>`).join('')}</ul>` : ''}
     <div class="tags">${tagList().map((t) => `<button class="chip" data-act="tag" aria-pressed="false">${esc(t)}</button>`).join('')}</div>
@@ -459,7 +460,7 @@ function openDq(id) {
   sheet(`<p class="kicker">${evNo(r.event)} ${esc(r.ev.title || '')} · ${esc(r.round)}${r.heat ? ` · H${r.heat} L${r.lane ?? '?'}` : ''}</p>
     <h2 style="margin-bottom:2px">DQ · ${esc(r.swimmer.name)}</h2>
     ${r.dqOfficial ? `<p class="small dqwhy" style="margin-top:0">Official results: ${esc(r.dqOfficial.call ? dqCallLabel(r.dqOfficial.call) : r.dqOfficial.desc)}</p>` : ''}
-    <p class="small muted" style="margin-top:0">Tap the call from the DQ slip (more than one is fine). Not sure yet? Save the DQ and add the call in the wrap-up.</p>
+    <p class="small muted" style="margin-top:0">Tap the call from the DQ slip (more than one is fine). Not sure yet? Save the DQ and add the call in the wrap-up. The swimmer's family sees the call you tap; the details you type stay with the coaches.</p>
     <input id="dqfind" type="search" placeholder="Find a call (e.g. kick, 15, touch)…" autocomplete="off" style="margin-bottom:6px">
     ${extra.length ? `<div class="tags dqg">${extra.map((c) => `<button class="chip dqc" data-act="tag" data-desc="${esc(c.desc)}" aria-pressed="true">${esc(c.desc)}</button>`).join('')}</div>` : ''}
     ${groups.map((g, i) => `<details class="dqg" ${i < (groups.length > 2 ? 2 : 1) || g.codes.some((c) => on.has(c.code)) ? 'open' : ''}><summary class="kicker">${esc(g.name)}</summary><div class="tags">${g.codes.map(chip).join('')}</div></details>`).join('')}
@@ -581,7 +582,7 @@ function renderSetup(n) {
     <label class="f" for="as-group">Swimmers</label><select id="as-group">${Object.entries(GROUPS).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select>
     <div class="btns" style="margin-top:8px"><button class="btn solid" data-act="assign-save" data-b="${B.n}">Assign</button></div></div>
 
-  <div class="card"><h3>Standards to flag</h3><p class="small muted">Team records and Top 10 are always tracked. Pick the cuts worth watching ${B.multi ? 'in each pool' : 'this session'}: a 12 &amp; Under pool starts with B–AAAA and NC AG.</p>
+  <div class="card"><h3>Standards to flag</h3><p class="small muted">Team records and Top 10 are always tracked. Pick the ones worth watching ${B.multi ? 'in each pool' : 'this session'}: a 12 &amp; Under pool starts with B–AAAA and NC AG.</p>
     ${B.multi ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cut-both" style="width:auto"> Change every pool together</label>` : ''}
     ${B.sessions.map(cutCard).join('')}</div>
 
@@ -614,7 +615,7 @@ function renderSummary(n) {
   if (!s) { app.innerHTML = '<p class="empty">Session not found.</p>'; return; }
   const ns = B.sessions.map((x) => x.n), X = sessionSummary(S.model, ns);
   const tag = X.official ? '' : ' <span class="pill off">unofficial</span>';
-  const li = (a) => a.map(({ r, f }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(f.label)} ${f.sub ? `<span class="muted">(${esc(f.sub)})</span>` : ''}</li>`).join('');
+  const li = (a) => a.map(({ r, f }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(flagName(f))} ${f.sub ? `<span class="muted">(${esc(f.sub)})</span>` : ''}</li>`).join('');
   const finalsBack = /Prelim/.test(B.sessions.flatMap((x) => x.events).map((e) => e.round).join()) ? S.model.rows.filter((r) => ns.includes(r.session) && /Prelim/.test(r.round) && r.result && r.result.place && r.result.place <= 40) : [];
   const todo = X.dqNoReason.length + X.starred.filter((r) => !r.notes.some((x) => x.text)).length;
   app.innerHTML = `${sessNav(B, 'wrap')}
@@ -625,7 +626,7 @@ function renderSummary(n) {
     <div class="stat"><b>${X.swum}/${X.entries}</b><span>swims with a result</span></div>
     <div class="stat"><b>${X.best}</b><span>best times (${X.pctBest}% of timed swims)</span></div>
     <div class="stat"><b>${fmt(X.drop)}</b><span>time dropped vs entry times</span></div>
-    <div class="stat"><b>${X.records.length + X.top10.length + X.cuts.length}</b><span>records · Top 10 · new cuts</span></div>
+    <div class="stat"><b>${X.records.length + X.top10.length + X.cuts.length}</b><span>records · Top 10 · new standards</span></div>
   </div>
   ${X.dqNoReason.length || X.starred.length ? `<div class="card todo"><h3>To finish${todo ? ` <span class="pill t-1">${todo}</span>` : ''}</h3>
     ${X.dqNoReason.length ? `<p class="kicker" style="margin:6px 0 2px">DQs that need a reason</p><ul class="sumlist">${X.dqNoReason.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <button class="btn sm" data-act="dq-open" data-id="${esc(r.id)}">Add reason</button></li>`).join('')}</ul>` : ''}
@@ -633,10 +634,10 @@ function renderSummary(n) {
       ${r.notes.length ? `<div class="small" style="color:var(--violet)">${r.notes.map((n) => esc([...(n.tags || []), n.text].filter(Boolean).join(' · '))).join('<br>')}</div>` : ''}
       <button class="btn sm ${r.notes.some((x) => x.text) ? 'ghost' : ''}" data-act="entry" data-id="${esc(r.id)}">${r.notes.some((x) => x.text) ? 'Add more' : 'Add note'}</button></li>`).join('')}</ul>` : ''}</div>` : ''}
   ${X.records.length ? `<div class="card"><h3>Team records${tag}</h3><ul class="sumlist">${li(X.records)}</ul></div>` : ''}
-  ${X.cuts.length ? `<div class="card"><h3>New championship cuts${tag}</h3><ul class="sumlist">${li(X.cuts)}</ul></div>` : ''}
+  ${X.cuts.length ? `<div class="card"><h3>New time standards${tag}</h3><ul class="sumlist">${li(X.cuts)}</ul></div>` : ''}
   ${X.top10.length ? `<div class="card"><h3>Top 10 boards${tag}</h3><ul class="sumlist">${li(X.top10)}</ul></div>` : ''}
   ${finalsBack.length ? `<div class="card"><h3>Back for finals (top 40)${tag}</h3><ul class="sumlist">${finalsBack.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} · ${r.result.place}${ordinal(r.result.place)} <span class="mono">${fmt(r.result.time)}</span></li>`).join('')}</ul></div>` : ''}
-  ${X.close.length ? `<div class="card"><h3>Just missed (within 1%)</h3><ul class="sumlist">${X.close.map(({ r, f, miss }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(f.label)} by <span class="mono">${fmt(miss)}</span></li>`).join('')}</ul></div>` : ''}
+  ${X.close.length ? `<div class="card"><h3>Just missed (within 1%)</h3><ul class="sumlist">${X.close.map(({ r, f, miss }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(flagName(f))} by <span class="mono">${fmt(miss)}</span></li>`).join('')}</ul></div>` : ''}
   ${X.dq.length ? `<div class="card"><h3>${statusHead(X.dq)}</h3><ul class="sumlist">${X.dq.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} · ${esc(r.result.status)}${r.result.status !== 'DQ' && STATUS_TXT[r.result.status] ? ` <span class="muted small">${esc(STATUS_TXT[r.result.status].toLowerCase())}</span>` : ''}${r.result.status === 'DQ' ? (r.dq ? `: ${esc(dqText(r.dq))} <a href="#" class="small" data-act="dq-open" data-id="${esc(r.id)}">edit</a>` : ` · <a href="#" data-act="dq-open" data-id="${esc(r.id)}">add reason</a>`) : ''}</li>`).join('')}</ul></div>` : ''}
   <h2>Session thoughts</h2>
   ${notesCard(s)}
@@ -650,8 +651,8 @@ const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd
 const who = (r) => `${r.swimmer.first || r.swimmer.name} ${r.swimmer.last || ''}`.trim();
 const noteLine = (n) => [...(n.tags || []), n.text].filter(Boolean).join(' · ');
 function textBlocks(L, X) {
-  const sec = (t, a) => { if (a.length) { L.push('', t); a.forEach(({ r, f }) => L.push(`• ${who(r)} – ${r.ev.title} ${fmt(r.result.time)} (${f.label})`)); } };
-  sec('TEAM RECORDS', X.records); sec('NEW CUTS', X.cuts); sec('TOP 10', X.top10);
+  const sec = (t, a) => { if (a.length) { L.push('', t); a.forEach(({ r, f }) => L.push(`• ${who(r)} – ${r.ev.title} ${fmt(r.result.time)} (${flagName(f)})`)); } };
+  sec('TEAM RECORDS', X.records); sec('NEW TIME STANDARDS', X.cuts); sec('TOP 10', X.top10);
   if (X.dq.length) { L.push('', statusHead(X.dq)); X.dq.forEach((r) => L.push(`• ${who(r)} – ${r.ev.title}: ${r.result.status}${r.result.status !== 'DQ' && STATUS_TXT[r.result.status] ? ` (${STATUS_TXT[r.result.status].toLowerCase()})` : ''}${r.result.status === 'DQ' && r.dq ? ' – ' + dqText(r.dq) : r.dq && r.dq.text ? ' – ' + r.dq.text : ''}`)); }
 }
 function summaryText(n) {
@@ -668,18 +669,18 @@ function summaryText(n) {
 function renderWrapup() {
   const M = S.model, W = meetSummary(M), P = S.pkg;
   const tag = W.official ? '' : ' <span class="pill off">unofficial</span>';
-  const li = (a) => a.map(({ r, f }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(f.label)}</li>`).join('');
+  const li = (a) => a.map(({ r, f }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(flagName(f))}</li>`).join('');
   const nl = (x) => `<li>${x.r ? `<b>${esc(x.r.swimmer.name)}</b> · ${evNo(x.r.event)} ${esc(x.r.ev.title)}${x.n.text ? ': ' : ''}` : '<b>Coach note</b>: '}${esc(x.n.text)} <span class="muted small">${esc(x.n.by)}</span></li>`;
   app.innerHTML = `<p class="kicker">${esc(dayName(P.start))} – ${esc(dayName(P.end))}</p><h1>${esc(P.name)}: meet wrap-up</h1>
   <div class="grid2" style="margin-bottom:12px">
     <div class="stat"><b>${W.swimmers}</b><span>swimmers · ${W.swum}/${W.entries} swims with a result</span></div>
     <div class="stat"><b>${W.best}/${W.events}</b><span>events with a best time (${W.pctBest}%)</span></div>
     <div class="stat"><b>${fmt(W.drop)}</b><span>time dropped vs entry times (fastest swim per event)</span></div>
-    <div class="stat"><b>${W.records.length + W.top10.length + W.cuts.length}</b><span>records · Top 10 · new cuts</span></div>
+    <div class="stat"><b>${W.records.length + W.top10.length + W.cuts.length}</b><span>records · Top 10 · new standards</span></div>
   </div>
   ${W.dqNoReason.length ? `<div class="card todo"><h3>DQs that need a reason <span class="pill t-1">${W.dqNoReason.length}</span></h3><ul class="sumlist">${W.dqNoReason.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <button class="btn sm" data-act="dq-open" data-id="${esc(r.id)}">Add reason</button></li>`).join('')}</ul></div>` : ''}
   ${W.records.length ? `<div class="card"><h3>Team records${tag}</h3><ul class="sumlist">${li(W.records)}</ul></div>` : ''}
-  ${W.cuts.length ? `<div class="card"><h3>New championship cuts${tag}</h3><ul class="sumlist">${li(W.cuts)}</ul></div>` : ''}
+  ${W.cuts.length ? `<div class="card"><h3>New time standards${tag}</h3><ul class="sumlist">${li(W.cuts)}</ul></div>` : ''}
   ${W.top10.length ? `<div class="card"><h3>Top 10 boards${tag}</h3><ul class="sumlist">${li(W.top10)}</ul></div>` : ''}
   ${W.dq.length ? `<div class="card"><h3>${statusHead(W.dq)}</h3><ul class="sumlist">${W.dq.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} · ${esc(r.result.status)}${r.result.status !== 'DQ' && STATUS_TXT[r.result.status] ? ` <span class="muted small">${esc(STATUS_TXT[r.result.status].toLowerCase())}</span>` : ''}${r.result.status === 'DQ' && r.dq ? ': ' + esc(dqText(r.dq)) : r.dq && r.dq.text ? ': ' + esc(r.dq.text) : ''}</li>`).join('')}</ul></div>` : ''}
   ${W.tags.length ? `<div class="card"><h3>Notes by tag</h3><p class="small muted">Every swim note and coach note this meet, grouped by its tags. Useful for planning practice.</p>
@@ -877,14 +878,14 @@ function renderTools() {
     <input type="file" id="f-official" accept="application/pdf,.pdf"><div id="o-official"></div>
     <div class="btns" style="margin-top:8px"><button class="btn" data-act="official" data-s="${sessN}">${S.model.official.get(sessN)?.on ? 'Mark session unofficial' : 'Mark session official'}</button></div></div>` : ''}
 
-  ${S.pkg ? `<div class="card" id="fam-card"><h3>Families</h3><p class="small muted">The family side of Meet Day: each family's private link shows their own swimmers (heats, lanes, estimated times, results, new cuts), a team heat list with names only, and the meet info below. Nothing coach-only goes to families. Links last the season and work at every meet with family view on.</p>
+  ${S.pkg ? `<div class="card" id="fam-card"><h3>Families</h3><p class="small muted">The family side of Meet Day: each family's private link shows their own swimmers (heats, lanes, estimated times, results, DQ reasons, new time standards), a team heat list with names only, and the meet info below. Nothing coach-only goes to families. Links last the season and work at every meet with family view on.</p>
     <div id="fam-body"><p class="small muted">${S.online ? 'Loading…' : 'Needs a signal.'}</p></div></div>` : ''}
 
   <div class="card"><h3>Offline</h3><p class="small muted">Downloads the PDF and photo readers to this phone so uploads and photos work with no signal. Do this on Wi-Fi before the meet.</p>
     <div class="btns"><button class="btn" data-act="offline-libs">Download readers for offline</button></div><div id="o-off"></div></div>
 
   ${S.pkg ? (() => { const cur = S.model.meetCuts || S.settings.cuts, names = S.pkg.refs.cutNames || [], mot = MOTIVATIONAL.every((c) => cur.includes(c));
-    return `<div class="card"><h3>Cuts to flag (meet default)</h3><p class="small muted">Shared with every coach for this meet. Team records and Top 10 are always tracked. Each session or pool can pick its own on its Setup page; 12 &amp; Under pools start with B–AAAA and NC AG.</p>
+    return `<div class="card"><h3>Standards to flag (meet default)</h3><p class="small muted">Shared with every coach for this meet. Team records and Top 10 are always tracked. Each session or pool can pick its own on its Setup page; 12 &amp; Under pools start with B–AAAA and NC AG.</p>
     <div class="tags">${MOTIVATIONAL.some((c) => names.includes(c)) ? `<button class="chip" data-act="cut" data-c="__mot" aria-pressed="${mot}">B–AAAA</button>` : ''}${cutOrder(names).filter((c) => !MOTIVATIONAL.includes(c)).map((c) => `<button class="chip" data-act="cut" data-c="${esc(c)}" aria-pressed="${cur.includes(c)}">${esc(c)}</button>`).join('')}</div></div>
   <div class="card"><h3>Swim cards</h3><label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-act="quick-toggle" ${S.settings.quick !== false ? 'checked' : ''} style="width:auto"> Show the one-tap tags under each swim (this phone; the ☆ and DQ buttons always show)</label></div>`; })() : ''}
 
