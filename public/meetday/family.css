@@ -125,3 +125,9 @@ table.team tr.me td{background:var(--teal-tint);font-weight:600}
 .wallnotes .to{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--teal-dark, #006A5C)}
 .wallnotes .by{font-size:13px;font-weight:600;color:var(--teal-dark, #006A5C)}
 .wallnotes summary{cursor:pointer;margin-top:4px}
+
+/* Day wrap-up and followed teammates */
+.daywho{margin-top:8px}
+.recap td.num + td.num{width:1%}
+.matecard{border-left:4px solid var(--gray-light)}
+.matecard h3{margin:0 0 4px}
