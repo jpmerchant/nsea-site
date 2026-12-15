@@ -1,10 +1,10 @@
 # NSEA Swim site rebuild: migration inventory
 
-_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 121 pages in the new structure._
+_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 120 pages in the new structure._
 
 Status key: **ready** = already built, HTML saved in `legacy/` · **pull** = lives on BUILD, content must be pulled · **rebuild** = exists today but merged/redesigned · **new** = does not exist yet.
 
-Counts: rebuild 15 · done 89 · ready 14 · new 3
+Counts: rebuild 15 · done 88 · ready 14 · new 3
 
 ## 1. Live page -> new location
 
@@ -188,7 +188,6 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/families/team-store/group-equipment/` | Equipment by Group 🔒 | page | done | `/practice-equipment` | NSEA_Required_Practice_Equipment.pdf |
 | `/families/team-store/tech-suit-order/` | Tech Suit Order Form | link | ready | - | - |
 | `/families/team-store/tech-suit-guide/` | Tech Suit Guide 🔒 | page | done | `/tech-suit-info` | FINIS Suit Guide.pdf |
-| `/families/forms/` | Opt-Out & Intent Forms 🔒 | page | done | - | - |
 | `/families/carpool/` | Carpool Board 🔒 | page | done | - | - |
 | `/meets/` | Meets | hub | rebuild | `/calendar` | - |
 | `/meets/calendar/` | Calendar of Events | tool | ready | `/calendar` | tools/events/ (site-src) |

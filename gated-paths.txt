@@ -21,7 +21,6 @@
 /families/team-store/*
 /families/team-store/group-equipment/*
 /families/team-store/tech-suit-guide/*
-/families/forms/*
 /families/carpool/*
 /meets/guide/*
 /meets/uniform/*

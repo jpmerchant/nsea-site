@@ -5,7 +5,6 @@ import HubGrid from '../components/HubGrid.astro';
 import ToolEmbed from '../components/ToolEmbed.astro';
 import Glossary from '../components/Glossary.astro';
 import Carpool from '../components/Carpool.astro';
-import FamilyForms from '../components/FamilyForms.astro';
 import CoachCorner from '../components/CoachCorner.astro';
 import CoachingStaff from '../components/CoachingStaff.astro';
 import FeesTable from '../components/FeesTable.astro';
@@ -61,8 +60,6 @@ const hasEmbed = p.embed || p.variants;
 
   {p.carpool && <Carpool />}
 
-  {p.familyForms && <FamilyForms />}
-
   {p.assessmentForm && <AssessmentRequest />}
 
   {p.coach && <CoachCorner mode="list" />}
@@ -77,7 +74,7 @@ const hasEmbed = p.embed || p.variants;
 
   {Content && p.contentAfter && <div class="prose after-embed"><Content /></div>}
 
-  {!Content && !hasEmbed && !p.schedule && !p.glossary && !p.carpool && !p.familyForms && !p.assessmentForm && !p.coach && !p.staff && !p.spotlights && !p.recognition && !p.newsletterArchive && p.type !== 'hub' && !live && (
+  {!Content && !hasEmbed && !p.schedule && !p.glossary && !p.carpool && !p.assessmentForm && !p.coach && !p.staff && !p.spotlights && !p.recognition && !p.newsletterArchive && p.type !== 'hub' && !live && (
     <div class="todo">
       <h3>Content not migrated yet</h3>
       <dl>

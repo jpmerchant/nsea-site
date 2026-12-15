@@ -15,9 +15,9 @@ This will be a two-step process:
 
 At this stage, you will only need to fill out a form if you intend **not** to return, otherwise you will automatically be registered for the 2027 - 28 Season.  
 
-All three forms are signed online by a parent or guardian, after signing in with the email you use with Captyn. One form covers all your swimmers, and you can change or withdraw it until the deadline.
+All three forms are in the Forms section of My Family, signed online by a parent or guardian after signing in with the email you use with Captyn. One form covers all your swimmers, and you can change or withdraw it until the deadline.
 
-<p class="btn-row"><a class="btn" href="/families/forms/#form-session">Session Opt-Out (Spring / Summer)</a><a class="btn" href="/families/forms/#form-intent">Swimmer Intent to Return</a><a class="btn" href="/families/forms/#form-season">Season Opt-Out</a></p>
+<p class="btn-row"><a class="btn" href="/account/#form-session">Session Opt-Out (Spring / Summer)</a><a class="btn" href="/account/#form-intent">Swimmer Intent to Return</a><a class="btn" href="/account/#form-season">Season Opt-Out</a></p>
 
 ## Important Dates
 

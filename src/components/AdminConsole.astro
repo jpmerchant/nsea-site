@@ -304,7 +304,7 @@
         el('p', null, el('button', { class: 'btn small', type: 'submit' }, 'Add form')));
       box.replaceChildren(el('h2', null, 'Opt-Out & Intent Forms'),
         el('div', { class: 'cp-panel' },
-          el('p', { class: 'cp-small' }, 'Families sign at /families/forms/ (members only; parents and guardians sign). Each form opens on its date and closes after its deadline in the events calendar, so change deadlines there. Confirmations go to the household’s guardians' + (o.mail ? '' : ' (email is not set up on this deployment)') + ', and one reminder goes out 7 days before the Intent and Season Opt-Out deadlines.'),
+          el('p', { class: 'cp-small' }, 'Families sign in the Forms section of My Family (/account/; parents and guardians sign). Each form opens on its date and closes after its deadline in the events calendar, so change deadlines there. Confirmations go to the household’s guardians' + (o.mail ? '' : ' (email is not set up on this deployment)') + ', and one reminder goes out 7 days before the Intent and Season Opt-Out deadlines.'),
           list.length ? list : el('p', { class: 'cp-empty' }, 'No forms yet.')),
         el('div', { id: 'fm-one' }),
         el('details', { class: 'cp-panel' }, el('summary', null, 'Add next season’s form'), add));

@@ -175,6 +175,8 @@ test('wording: the Jotform acknowledgements carry over', () => {
   assert.equal(checkAnswer({ kind: 'intent' }, '2027-01-01', 'maybe', null), 'Please choose an answer for each swimmer.');
 });
 
-test('the Forms page is members-only', () => {
-  assert.equal(isGated('/families/forms/'), true);
+test('the old Forms address forwards to My Family › Forms', async () => {
+  const { moved } = await import('../src/data/site.mjs');
+  assert.equal(moved.find((m) => m.path === '/families/forms/').to, '/account/#forms');
+  assert.equal(isGated('/account/'), false);
 });
