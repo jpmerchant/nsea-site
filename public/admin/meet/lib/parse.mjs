@@ -311,8 +311,10 @@ export function extractByName(text, swimmers, { team } = {}) {
 
 // OCR text -> heat sheet lines (photos of re-seeds). Same layer-2 parser; lines missing an event header
 // can be pinned to an event by the caller (defaultEvent).
+// "Heat 3 of 12" as OCR prints it: "30f12", "3o0f12", "3 0of12", "3of12". "100f12" is 10 of 12; "40of12" can only be 4.
+export const heatOf = (t) => t.replace(/(\d+?)\s*([oO]0|0[oO]|[oO]{1,2}|0)f\s*(\d+)/g, (m, n, o, of) => `${o[0] === '0' && o.length > 1 && +(n + '0') <= +of && !/\d\s/.test(m.slice(0, n.length + 1)) ? n + '0' : n} of ${of}`);
 export function parseHeatSheetText(text, defaultEvent) {
-  const lines = String(text).split(/\r?\n/).map((x) => x.replace(/[|_]/g, ' ').replace(/(\d+?)\s*[0oO]f\s*(\d+)/g, '$1 of $2').replace(/Startsat/gi, 'Starts at').replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const lines = String(text).split(/\r?\n/).map((x) => heatOf(x.replace(/[|_]/g, ' ')).replace(/Startsat/gi, 'Starts at').replace(/\s+/g, ' ').trim()).filter(Boolean)
     .map((l) => l.replace(/^[Il](?=\s+[A-Z])/, '1').replace(/(\d)[,](\d{2})\b/g, '$1.$2').replace(/\bO(?=\d)|(?<=\d)O\b/g, '0'));
   if (defaultEvent && !lines.some((l) => EVENT_RE.test(l))) lines.unshift(`Event ${defaultEvent.num} ${defaultEvent.title}`);
   return parseHeatSheet(lines);
@@ -364,52 +366,127 @@ export function parseHy3(text) {
 }
 const mdy = (s) => `${s.slice(4, 8)}-${s.slice(0, 2)}-${s.slice(2, 4)}`;
 
+// ---------- Photo clean-up before OCR ----------
+// data: RGBA pixels, changed in place. Pen circles and highlighter in colour fade to the paper and black print stays, then evens out shadows by comparing each spot with the paper around it.
+export function cleanPhoto(data, W, H) {
+  const cell = Math.max(8, Math.round(Math.max(W, H) / 92)), cw = Math.ceil(W / cell), ch = Math.ceil(H / cell);
+  const paper = new Float32Array(cw * ch), hist = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 4) {
+    const hi = Math.max(data[i], data[i + 1], data[i + 2]), colour = hi - Math.min(data[i], data[i + 1], data[i + 2]);
+    data[i] = Math.min(255, hi + Math.max(0, colour - 45) * 1.5);
+  }
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+    hist.fill(0); let n = 0;
+    for (let y = j * cell; y < Math.min(H, (j + 1) * cell); y += 2) for (let x = i * cell; x < Math.min(W, (i + 1) * cell); x += 2) { hist[data[(y * W + x) * 4]]++; n++; }
+    let v = 255, seen = hist[255]; while (v > 0 && seen < n * 0.2) seen += hist[--v];
+    paper[j * cw + i] = v;
+  }
+  for (let y = 0; y < H; y++) {
+    const fy = Math.max(0, Math.min(ch - 1, y / cell - 0.5)), j = Math.floor(fy), j2 = Math.min(ch - 1, j + 1), ty = fy - j;
+    for (let x = 0; x < W; x++) {
+      const fx = Math.max(0, Math.min(cw - 1, x / cell - 0.5)), i = Math.floor(fx), i2 = Math.min(cw - 1, i + 1), tx = fx - i;
+      const bg = (paper[j * cw + i] * (1 - tx) + paper[j * cw + i2] * tx) * (1 - ty) + (paper[j2 * cw + i] * (1 - tx) + paper[j2 * cw + i2] * tx) * ty;
+      const p = (y * W + x) * 4, v = Math.max(0, Math.min(255, ((data[p] / Math.max(30, bg)) * 255 - 60) * 1.35));
+      data[p] = data[p + 1] = data[p + 2] = v;
+    }
+  }
+}
+
 // ---------- OCR layout: words with boxes -> lines, one column at a time ----------
-// Phone photos of Hy-Tek programs are two columns; reading straight across mixes the columns (and their heats).
-// words: [{ text, x0, y0, x1, y1 }] from Tesseract. Finds the gutter (an x band in the middle with almost no
-// words) and rebuilds lines in the left column, then the right.
+// Phone photos of Hy-Tek programs are one to four columns; reading straight across mixes the columns (and their
+// heats). words: [{ text, x0, y0, x1, y1 }] from Tesseract. Columns are found by their gutters, then each column's
+// lines are rebuilt top to bottom, following the paper where it tilts or curves.
+const MAX_COLS = 4;
+// Drawn lines, folds and specks the reader takes for words ("|", "~~").
+const isMark = (t) => !/^[-—–]$/.test(t) && /^[|~_\-—–=.,:;'"`]+$/.test(t); // a lone dash is "D - Final"
+const realWords = (words) => words.filter((w) => w.text && w.text.trim() && w.x1 > w.x0 && !isMark(w.text.trim()));
 export function ocrColumns(words) {
-  const ws = words.filter((w) => w.text && w.text.trim() && w.x1 > w.x0);
-  if (!ws.length) return '';
-  const minX = Math.min(...ws.map((w) => w.x0)), maxX = Math.max(...ws.map((w) => w.x1));
-  const W = maxX - minX;
-  // coverage histogram over 60 bins between 30% and 70% of the width
-  const bins = 60, lo = minX + W * 0.3, hi = minX + W * 0.7, cov = new Array(bins).fill(0);
-  for (const w of ws) for (let b = 0; b < bins; b++) {
-    const a = lo + ((hi - lo) * b) / bins, z = lo + ((hi - lo) * (b + 1)) / bins;
-    if (w.x0 < z && w.x1 > a) cov[b]++;
-  }
-  let best = -1, bestV = Infinity;
-  cov.forEach((v, b) => { if (v < bestV) { bestV = v; best = b; } });
-  const split = lo + ((hi - lo) * (best + 0.5)) / bins;
-  const left = ws.filter((w) => (w.x0 + w.x1) / 2 < split), right = ws.filter((w) => (w.x0 + w.x1) / 2 >= split);
-  const twoCol = bestV <= Math.max(2, ws.length * 0.01) && left.length > 15 && right.length > 15;
-  const cols = twoCol ? [left, right] : [ws];
-  const out = [];
-  for (const c of cols) {
-    const hs = c.map((w) => w.y1 - w.y0).sort((a, b) => a - b);
-    const h = hs[Math.floor(hs.length / 2)] || 20;
-    // Photos are usually a little rotated: estimate the tilt from neighbouring words and level the lines.
-    const slopes = [];
-    for (const w of c) {
-      const cy = (w.y0 + w.y1) / 2;
-      let nb = null;
-      for (const v of c) if (v !== w && v.x0 >= w.x1 - 2 && v.x0 - w.x1 < h * 3 && Math.abs((v.y0 + v.y1) / 2 - cy) < h * 0.6 && (!nb || v.x0 < nb.x0)) nb = v;
-      if (nb) slopes.push(((nb.y0 + nb.y1) / 2 - cy) / ((nb.x0 + nb.x1) / 2 - (w.x0 + w.x1) / 2));
+  const ws = realWords(words);
+  return ws.length ? columnsOf(ws).flatMap(linesOf).join('\n') : '';
+}
+// The columns as boxes, to read each one again on its own; null for a single-column page. `row(x, y)` follows a line of
+// print across curled paper: its height at x when it starts at height y on the column's left edge.
+export function ocrColumnBoxes(words) {
+  const ws = realWords(words), cols = ws.length ? columnsOf(ws) : [];
+  return cols.length > 1 ? cols.map((c) => ({ x0: Math.min(...c.map((w) => w.x0)), y0: Math.min(...c.map((w) => w.y0)), x1: Math.max(...c.map((w) => w.x1)), y1: Math.max(...c.map((w) => w.y1)), row: rowCurve(c).row })) : null;
+}
+const mid = (w) => [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2];
+const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+// A real column holds whole swimmer rows: names ("Last, First") with their teams or times (a first reading can miss
+// one or the other). The gap between a name and its age, or a team and its time, can be as empty as a gutter.
+const NAMEISH = /^[A-Za-z][A-Za-z'’.\-]+,/, TIMEISH = /^(NT|(\d{1,2}:)?\d{2}[.,]\d{2}|\d{4,6}|\d{1,2}:\d{3,4})[A-Z]?$/, TEAMISH = /[A-Za-z]-[A-Za-z]{2}$/;
+const isData = (w) => TIMEISH.test(w.text) || TEAMISH.test(w.text);
+const isColumn = (ws) => ws.filter((w) => NAMEISH.test(w.text)).length >= 2 && ws.filter(isData).length >= 2;
+// Teams or times standing left of a column's names belong to the column before it: the cut is in the wrong place.
+const strays = (ws) => { const x = ws.filter((w) => NAMEISH.test(w.text)).map((w) => w.x0).sort((a, b) => a - b), at = x[Math.floor(x.length * 0.2)]; return ws.filter((w) => isData(w) && w.x1 < at).length; };
+function columnsOf(ws, room = MAX_COLS) {
+  const cut = room > 1 && (gutter(ws) || (room === MAX_COLS && plainGutter(ws)));
+  if (!cut) return [ws];
+  const left = columnsOf(cut[0], room - 1);
+  return [...left, ...columnsOf(cut[1], room - left.length)];
+}
+// The emptiest band between two real columns. The photo may lean, so bands at a few slants are tried.
+function gutter(ws) {
+  const y0 = Math.min(...ws.map((w) => w.y0)), BINS = 160;
+  const limit = Math.max(2, ws.length * 0.015);
+  let best = null;
+  for (let s = -8; s <= 8; s++) {
+    const k = s / 100, at = ws.map((w) => { const d = k * (mid(w)[1] - y0); return [w.x0 - d, w.x1 - d]; });
+    const lo = Math.min(...at.map((a) => a[0])), W = Math.max(...at.map((a) => a[1])) - lo;
+    const cov = new Array(BINS).fill(0);
+    for (const [a, z] of at) for (let b = Math.max(0, Math.floor(((a - lo) / W) * BINS)); b <= Math.min(BINS - 1, Math.floor(((z - lo) / W) * BINS)); b++) cov[b]++;
+    for (let b = 1; b < BINS - 1; b++) {
+      if (cov[b] > limit) continue;
+      let e = b; while (e + 1 < BINS - 1 && cov[e + 1] === cov[b]) e++;
+      const x = lo + (W * (b + e + 1)) / 2 / BINS, width = e - b + 1, v = cov[b]; b = e;
+      if (best && (v > best.v || (v === best.v && width <= best.width))) continue;
+      const L = [], R = []; at.forEach(([a, z], i) => ((a + z) / 2 < x ? L : R).push(ws[i]));
+      if (isColumn(L) && isColumn(R) && strays(R) <= Math.max(1, R.length * 0.01)) best = { v, width, cut: [L, R] };
     }
-    slopes.sort((a, b) => a - b);
-    const k = slopes.length ? slopes[Math.floor(slopes.length / 2)] : 0;
-    const lv = (w) => (w.y0 + w.y1) / 2 - k * (w.x0 + w.x1) / 2;
-    const sorted = [...c].sort((a, b) => lv(a) - lv(b));
-    const lines = [];
-    for (const w of sorted) {
-      const cy = lv(w);
-      const l = lines.find((x) => Math.abs(x.cy - cy) < h * 0.5);
-      if (l) { l.words.push(w); l.cy = (l.cy * (l.words.length - 1) + cy) / l.words.length; } else lines.push({ cy, words: [w] });
-    }
-    for (const l of lines.sort((a, b) => a.cy - b.cy)) out.push(l.words.sort((a, b) => a.x0 - b.x0).map((w) => w.text).join(' '));
   }
-  return out.join('\n');
+  return best && best.cut;
+}
+// Sheets without "Last, First" names: two columns split by a clearly empty band in the middle.
+function plainGutter(ws) {
+  if (isColumn(ws)) return null;
+  const minX = Math.min(...ws.map((w) => w.x0)), W = Math.max(...ws.map((w) => w.x1)) - minX;
+  let best = null;
+  for (let b = 0; b < 60; b++) {
+    const a = minX + W * (0.3 + (0.4 * b) / 60), z = a + (W * 0.4) / 60, v = ws.filter((w) => w.x0 < z && w.x1 > a).length;
+    if (!best || v < best.v) best = { v, x: (a + z) / 2 };
+  }
+  const L = ws.filter((w) => mid(w)[0] < best.x), R = ws.filter((w) => mid(w)[0] >= best.x);
+  return best.v <= Math.max(2, ws.length * 0.01) && L.length > 15 && R.length > 15 ? [L, R] : null;
+}
+function rowCurve(c) {
+  const h = median(c.map((w) => w.y1 - w.y0)) || 20;
+  // Tilt, measured between neighbouring words. Paper curls, so it changes across the column and down the page.
+  const tilt = [];
+  for (const w of c) {
+    const [cx, cy] = mid(w);
+    let nb = null;
+    for (const v of c) if (v !== w && v.x0 >= w.x1 - 2 && v.x0 - w.x1 < h * 3 && Math.abs(mid(v)[1] - cy) < h * 0.6 && (!nb || v.x0 < nb.x0)) nb = v;
+    if (nb) { const [nx, ny] = mid(nb); tilt.push({ x: (cx + nx) / 2, y: (cy + ny) / 2, k: (ny - cy) / (nx - cx) }); }
+  }
+  const x0 = Math.min(...c.map((w) => w.x0)), W = Math.max(...c.map((w) => w.x1)) - x0, STEPS = 8;
+  const all = tilt.length ? median(tilt.map((t) => t.k)) : 0;
+  const slope = (x, y) => { const near = tilt.filter((t) => Math.abs(t.x - x) < W / 5 && Math.abs(t.y - y) < h * 8); return near.length >= 5 ? median(near.map((t) => t.k)) : all; };
+  const dx = (x) => (x - x0) / STEPS;
+  return {
+    h,
+    row: (x, y) => { for (let i = 0; i < STEPS; i++) y += slope(x0 + dx(x) * (i + 0.5), y) * dx(x); return y; },
+    level: (x, y) => { for (let i = STEPS; i > 0; i--) y -= slope(x0 + dx(x) * (i - 0.5), y) * dx(x); return y; },
+  };
+}
+function linesOf(c) {
+  const { h, level } = rowCurve(c);
+  const at = new Map(c.map((w) => [w, level(...mid(w))]));
+  const lines = [];
+  for (const w of [...c].sort((a, b) => at.get(a) - at.get(b))) {
+    const y = at.get(w), l = lines.filter((x) => Math.abs(x.y - y) < h * 0.6).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+    if (l) { l.words.push(w); l.y += (y - l.y) / l.words.length; } else lines.push({ y, words: [w] });
+  }
+  return lines.sort((a, b) => a.y - b.y).map((l) => l.words.sort((a, b) => a.x0 - b.x0).map((w) => w.text).join(' '));
 }
 
 // Seed/result times as OCR mangles them: "61191" -> 6:11.91, "51989" -> 5:19.89, "5:3912" -> 5:39.12, "8.0835" -> 8:08.35

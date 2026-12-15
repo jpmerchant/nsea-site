@@ -1,9 +1,9 @@
 // NSEA Meet Day: coaches' meet app. Offline-first: everything renders from IndexedDB; the server is only
 // for syncing between coaches and for fetching live results pages.
-import { fmt, readPdf, pdfLines, sameSwimmer, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns } from './lib/parse.mjs';
+import { fmt, readPdf, pdfLines, sameSwimmer, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns, ocrColumnBoxes, cleanPhoto } from './lib/parse.mjs';
 import { DEFAULT_CUTS, cutOrder, stdLabel } from './lib/flags.mjs';
 import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, withSchedule, withSetup, setupStart, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
-import { guessSession, heatSheetRows, photoHeatRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
+import { guessSession, heatSheetRows, photoRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
 import { dqGroups, DQ_BY_CODE, dqCall, dqCallLabel } from './lib/dqcodes.mjs';
 import { familyViewOn, parseInfoText } from './lib/familyinfo.mjs';
@@ -332,7 +332,7 @@ function renderDay(day, sessN) {
   const tf = $('#f-ttphoto');
   if (tf) tf.onchange = async () => { const o = $('#o-ttphoto'); if (!tf.files.length) return; const f = tf.files[0]; tf.value = '';
     busy(o, 'Reading the photo (this takes a few seconds)…');
-    try { const text = await ocr(f, o, { columns: true }); const rows = ttPhotoRows(S.model, text); ttReview(o, B.n, rows.length ? rows : [{}], rows.length ? `Found ${rows.length} of our swimmers. Fix events, heats and lanes to match the officials' changes, add anyone missed, then apply.` : "Couldn't find our swimmers in the photo. Add them by hand below.", text); }
+    try { const texts = await ocr(f, o, { columns: true }), tries = texts.map((t) => ttPhotoRows(S.model, t)), rows = tries.reduce((a, b) => (b.length > a.length ? b : a)), text = texts[tries.indexOf(rows)]; ttReview(o, B.n, rows.length ? rows : [{}], rows.length ? `Found ${rows.length} of our swimmers. Fix events, heats and lanes to match the officials' changes, add anyone missed, then apply.` : "Couldn't find our swimmers in the photo. Add them by hand below.", text); }
     catch (e) { out(o, `<p class="small" style="color:var(--coral)">${esc(e.message)}</p>`); } };
   const qi = $('#q');
   qi.oninput = () => { S.q = qi.value; const pos = qi.selectionStart; renderDay(day, B.n); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -1001,14 +1001,64 @@ async function ocr(file, el, { columns = false } = {}) {
   const p = $('#pg'); if (p) p.parentElement.previousElementSibling.textContent = 'Loading the photo reader (first time needs signal)…';
   const w = await Promise.race([tessP, new Promise((_, rej) => setTimeout(() => rej(new Error('The photo reader did not load. With signal, try again; before the next meet use Tools › Download readers for offline.')), 60000))]).catch((e) => { tessP = null; throw e; });
   if (p) p.parentElement.previousElementSibling.textContent = 'Reading the image…';
-  await w.setParameters({ tessedit_pageseg_mode: columns ? '3' : '6', preserve_interword_spaces: '1' });
-  const img = await shrink(file);
-  if (!columns) { const { data } = await w.recognize(img); return data.text; }
-  // Heat sheet photos: two columns. Rebuild lines column by column from the word boxes (and level a tilted photo).
-  const { data } = await w.recognize(img, {}, { blocks: true, text: true });
-  const words = [];
-  for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const wd of l.words || []) words.push({ text: wd.text, ...wd.bbox });
-  return words.length ? ocrColumns(words) : data.text;
+  const mode = (m) => w.setParameters({ tessedit_pageseg_mode: m, preserve_interword_spaces: '1' });
+  if (!columns) { await mode('6'); const { data } = await w.recognize(await shrink(file)); return data.text; }
+  // Heat sheet photos have one to four columns. Read the page once to find them, then each column on its own at full
+  // size, which loses far fewer rows. Returns every reading, best first (photoRows puts them together).
+  const read = async (img, strip) => {
+    const { data } = await w.recognize(img, {}, { blocks: true, text: true });
+    const words = [];
+    for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const wd of l.words || []) {
+      // Words cut by the edge of the strip are the next column's
+      if (!strip || (wd.bbox.x0 > 3 && wd.bbox.x1 < img.width - 3)) words.push({ text: wd.text, ...wd.bbox });
+    }
+    return { words, text: words.length ? ocrColumns(words) : data.text };
+  };
+  const full = await photoCanvas(file), small = shrinkTo(full, 2200), k = small.height / full.height;
+  await mode('3');
+  const page = await read(small), boxes = ocrColumnBoxes(page.words);
+  if (!boxes) return [page.text];
+  await mode('4');
+  const cols = [], m = 14;
+  for (const [i, b] of boxes.entries()) {
+    const note = $('#pg'); if (note) note.parentElement.previousElementSibling.textContent = `Reading column ${i + 1} of ${boxes.length}…`;
+    cols.push((await read(flatColumn(full, b, k, m), true)).text);
+  }
+  return [cols.join('\n'), page.text];
+}
+// A heat sheet photo, up to 4000px, with shadows evened out and coloured pen faded.
+async function photoCanvas(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 4000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, c.width, c.height);
+  const px = g.getImageData(0, 0, c.width, c.height); cleanPhoto(px.data, c.width, c.height); g.putImageData(px, 0, 0);
+  return c;
+}
+// One column cut out of the photo with its lines of print pulled straight (paper curls and photos lean).
+// box and box.row are in the smaller image's pixels; k = smaller / full size; m = margin.
+function flatColumn(full, box, k, m) {
+  const left = Math.max(0, Math.round((box.x0 - m) / k)), top = Math.max(0, Math.round((box.y0 - 2 * m) / k));
+  const W = Math.min(full.width - left, Math.round((box.x1 - box.x0 + 2 * m) / k)), H = Math.min(full.height - top, Math.round((box.y1 - box.y0 + 4 * m) / k));
+  const px = full.getContext('2d').getImageData(0, 0, full.width, full.height).data;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), out = g.createImageData(W, H), G = 24, nx = Math.ceil(W / G) + 1, ny = Math.ceil(H / G) + 1;
+  const src = new Float32Array(nx * ny); // where each grid point of the straight strip comes from in the photo
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) src[j * nx + i] = box.row((left + i * G) * k, (top + j * G) * k) / k;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = Math.floor(x / G), j = Math.floor(y / G), tx = x / G - i, ty = y / G - j, n = j * nx + i;
+    const sy = (src[n] * (1 - tx) + src[n + 1] * tx) * (1 - ty) + (src[n + nx] * (1 - tx) + src[n + nx + 1] * tx) * ty;
+    const y0 = Math.floor(sy), f = sy - y0, at = (yy) => (yy >= 0 && yy < full.height ? px[(yy * full.width + left + x) * 4] : 255);
+    const v = at(y0) * (1 - f) + at(y0 + 1) * f, p = (y * W + x) * 4;
+    out.data[p] = out.data[p + 1] = out.data[p + 2] = v; out.data[p + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  return c;
+}
+function shrinkTo(src, max) {
+  const k = Math.min(1, max / Math.max(src.width, src.height)), c = document.createElement('canvas');
+  c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
 }
 // Big phone photos make OCR slow: scale to ~2000px wide, greyscale.
 async function shrink(file) {
@@ -1097,13 +1147,14 @@ async function timelineUpload(files, el) {
   };
 }
 async function photoUpload(files, el) {
-  busy(el, 'Reading the photo (this takes a few seconds)…');
-  const text = await ocr(files[0], el, { columns: true });
+  busy(el, 'Reading the photo (a full page can take a minute)…');
+  const texts = await ocr(files[0], el, { columns: true }), text = texts[0];
   const ev = +$('#ev-photo').value || null;
-  const data = photoHeatRows(PK(), S.model, text, selSession(), ev);
-  if (!data.rows.length) return out(el, `<p class="small">Couldn't find our swimmers in that photo. Try a straighter, closer shot, or pick the event.</p><details><summary class="small">What was read</summary><pre class="small">${esc(text)}</pre></details>`);
+  const data = photoRows(PK(), S.model, texts, selSession(), ev);
+  const read = text.split('\n').filter((l) => /[A-Za-z]{2,},\s*[A-Za-z]/.test(l)).length; // swimmer rows on the page
+  if (!data.rows.length) return out(el, `<p class="small">${read >= 10 ? `Read about ${read} swimmers on this page and none are ours. If one should be, try a straighter, closer shot.` : "Couldn't find our swimmers in that photo. Try a straighter, closer shot, or pick the event."}</p><details><summary class="small">What was read</summary><pre class="small">${esc(texts.join('\n\n=== whole page ===\n'))}</pre></details>`);
   reviewEntries(el, data, `Found ${data.rows.length} of our swimmers. Check heats and lanes before applying.`, true);
-  el.insertAdjacentHTML('beforeend', `<details><summary class="small muted">What the photo reader saw</summary><pre class="small" style="white-space:pre-wrap">${esc(text)}</pre></details>`);
+  el.insertAdjacentHTML('beforeend', `<details><summary class="small muted">What the photo reader saw</summary><pre class="small" style="white-space:pre-wrap">${esc(texts.join('\n\n=== whole page ===\n'))}</pre></details>`);
 }
 function reviewEntries(el, data, head, editable) {
   out(el, `<p class="small"><b>${esc(head)}</b></p><table class="t review"><thead><tr><th>Swimmer</th><th>Ev</th><th>Heat</th><th>Lane</th><th style="text-align:right">Seed</th></tr></thead><tbody>

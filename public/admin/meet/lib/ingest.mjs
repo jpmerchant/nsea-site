@@ -1,6 +1,6 @@
 // Turning outside material (heat sheet PDFs, photos, live results pages, Meet Mobile screenshots) into
 // proposed changes the coach confirms. Pure functions; the app does the file reading / OCR / fetching.
-import { parseHeatSheet, parseHeatSheetText, teamEntries, parseResults, extractByName, parseEventTitle, parseLaneLine, sameSwimmer, toCs, lineHasSwimmer, ocrTime } from './parse.mjs';
+import { heatOf, parseHeatSheet, parseHeatSheetText, teamEntries, parseResults, extractByName, parseEventTitle, parseLaneLine, sameSwimmer, toCs, lineHasSwimmer, ocrTime } from './parse.mjs';
 import { heatInfoOf } from './model.mjs';
 
 const teamRe = (pkg) => { const re = new RegExp(pkg.teamMatch || 'nsea', 'i'); return { test: (t) => re.test(String(t || '')) || re.test(String(t || '').replace(/[\s.\-]+/g, '')) }; };
@@ -37,6 +37,18 @@ export function heatSheetRows(pkg, model, parsed, session, mode = 'replace') {
   return { session, mode, rows, events, heatInfo: heatInfoOf(parsed), newEvents: parsed.events.filter((e) => !pkg.events[e.num]).map(({ heats, ...m }) => m), source: `heat sheet: ${parsed.session || 'unnamed'}` };
 }
 
+// The same photo read more than one way (each column on its own, then the whole page): the first reading leads, the
+// others fill in a swimmer, heat or lane it lost. Anything filled in is marked to check.
+export function photoRows(pkg, model, texts, session, defaultEvent) {
+  const [data, ...more] = texts.map((t) => photoHeatRows(pkg, model, t, session, defaultEvent));
+  for (const d of more) for (const r of d.rows) {
+    const same = data.rows.find((x) => x.name === r.name && x.event === r.event);
+    if (!same) { data.rows.push({ ...r, guessed: true }); continue; }
+    for (const k of ['heat', 'lane', 'seed']) if (same[k] == null && r[k] != null) { same[k] = r[k]; same.guessed = true; }
+  }
+  return data;
+}
+
 // OCR text of a photographed heat sheet (usually one re-seeded event) -> 'entries' op data (mode merge).
 // Name-anchored: we only look for our own swimmers, so OCR noise elsewhere on the page doesn't matter.
 export function photoHeatRows(pkg, model, text, session, defaultEvent) {
@@ -47,24 +59,30 @@ export function photoHeatRows(pkg, model, text, session, defaultEvent) {
   const page = lines.join(' ').toLowerCase();
   const hint = { dists: [...page.matchAll(/\b(50|100|200|400|500|1000|1650)\b/g)].map((m) => +m[1]), strokes: STROKE_WORDS.filter(([, re]) => re.test(page)).map(([k]) => k) };
   const rows = [];
-  let heat = null, ev = defaultEvent || null, pair = null;
-  const leadLane = (l) => { const m = l.match(/^\W{0,3}(\d{1,2})\b/); return m && +m[1] >= 1 && +m[1] <= 10 ? +m[1] : null; };
+  let heat = null, ev = defaultEvent || null, pair = null, alternates = false;
+  const leadLane = (l) => { const m = l.match(/^(?:(?:[^A-Za-z\s]{1,8}|\S{1,3})\s+)?\W{0,3}(\d{1,2})\W{0,3}\s*[A-Za-z]/) || l.match(/^\W{0,3}(\d{1,2})\b/); return m && +m[1] >= 1 && +m[1] <= 10 ? +m[1] : null; };
   for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
+    const l = lines[i].replace(/^\d{1,2}\s+(?=\d{1,2}\s+[A-Za-z'’\-]{2,},)/, ''); // a stray mark read as a number before the lane
     // Combined deck-seeded events: "Event 19 / 20 Girls / Boys 13&O 500 Free"
     const comb = l.match(/Event\s*(\d{1,3})\s*\/\s*(\d{1,3})\s+(?:Girls|Women)\s*\/\s*(?:Boys|Men)/i);
-    if (comb) { pair = { F: +comb[1], M: +comb[2] }; ev = null; continue; }
-    const e = parseEventTitle(l); if (e) { ev = e.num; pair = null; continue; }
-    const h = l.match(/^\W{0,3}Heat\s*(\d{1,2})/i);
+    if (comb) { pair = { F: +comb[1], M: +comb[2] }; ev = null; alternates = false; continue; }
+    const e = parseEventTitle(l); if (e) { if (e.num !== ev) heat = null; ev = e.num; pair = null; alternates = false; continue; }
+    const h = l.match(/^(?:(?:[^A-Za-z\s]{1,8}|\S{1,3})\s+)?\W{0,3}Heat\s*(\d{1,2})/i);
     if (h) {
-      heat = +h[1];
+      heat = +h[1]; alternates = false;
       const sx = /\bgirls|women\b/i.test(l) ? 'F' : /\bboys|men\b/i.test(l) ? 'M' : null;
       if (pair && sx) ev = pair[sx];
       const c = l.match(/\(#\s*(\d+)\s*(?:\/\s*(\d+))?/);
       if (c && c[2]) { pair = { F: +c[1], M: +c[2] }; if (sx) ev = pair[sx]; } else if (c) ev = +c[1];
       continue;
     }
-    const s = team.find((sw) => lineHasSwimmer(l, sw.name));
+    // "Heat 3 B - Final" with the heat smudged: finals heats run in order
+    if (heat && /^(?:(?:[^A-Za-z\s]{1,8}|\S{1,3})\s+)?\W{0,3}[A-H]\s*[-.]\s*Final/i.test(l)) { heat++; alternates = false; continue; }
+    // Alternates listed under a final are numbered 1, 2 like lanes, but they aren't swimming.
+    if (/^\W{0,3}(\d\s+)?Alternates\b/i.test(l)) { alternates = true; continue; }
+    if (alternates) continue;
+    // The name as printed first; only then a near match, for names the reader garbled
+    const p = parseLaneLine(l), s = (p && team.find((sw) => sameSwimmer(sw.name, p.name))) || team.find((sw) => lineHasSwimmer(l, sw.name));
     if (!s) continue;
     // Which of the swimmer's swims this is: the event on the page, else the pair by sex, else their one swim
     // in this session that matches the page's distance/stroke, else their one swim still without a heat (deck seeding).
@@ -76,20 +94,19 @@ export function photoHeatRows(pkg, model, text, session, defaultEvent) {
     if (!evNum) { const m = mine.filter(fits); if (m.length === 1) evNum = m[0].event; }
     if (!evNum) evNum = ev;
     if (!evNum) continue;
-    const p = parseLaneLine(l);
     let lane = p ? p.lane : leadLane(l);
     // Circled or smudged lane number: count swimmer rows to the nearest readable lane above or below
     // (lanes run 1–10 in order; stray OCR fragments between rows are skipped).
     if (!lane) {
       const rowLike = (x) => /[A-Za-z]{2,},\s*[A-Za-z]/.test(x || '') || /\b1?\d\s+[A-Za-z.\-]*[A-Z]{2,}[A-Za-z.\-]*\s+\S*\d/.test(x || '');
-      const walk = (dir) => { let k = 0; for (let d = 1; d <= 8; d++) { const x = lines[i + dir * d]; if (x == null || /^\W{0,3}Heat/i.test(x)) return null; if (!rowLike(x)) continue; k++; const n = leadLane(x); if (n) return { lane: n - dir * k, k }; } return null; };
+      const walk = (dir) => { let k = 0; for (let d = 1; d <= 8; d++) { const x = lines[i + dir * d]; if (x == null || /^(?:(?:[^A-Za-z\s]{1,8}|\S{1,3})\s+)?\W{0,3}(Heat|Alternates|[A-H]\s*[-.]\s*Final)/i.test(x)) return null; if (!rowLike(x)) continue; k++; const n = leadLane(x); if (n) return { lane: n - dir * k, k }; } return null; };
       const up = walk(-1), dn = walk(1);
       const c = [up, dn].filter((x) => x && x.lane >= 1 && x.lane <= 10).sort((a, b) => a.k - b.k)[0];
       if (c) lane = c.lane;
     }
     const last = l.split(/\s+/).reverse().find((t) => /^(NT|\d[\d:.,]{3,7})$/i.test(t.replace(/[_\-—|]+$/, '')));
     const seed = p ? p.seed : last && !/^NT$/i.test(last) ? ocrTime(last.replace(/,/g, '.')) : null;
-    rows.push({ event: evNum, round: roundFor(pkg, session, evNum), swimmerId: s.id, name: s.name, age: s.age, sex: s.sex, heat, lane, seed, start: null, guessed: !p });
+    rows.push({ event: evNum, round: roundFor(pkg, session, evNum), swimmerId: s.id, name: s.name, age: s.age, sex: s.sex, heat, lane, seed, start: null, guessed: !p || !sameSwimmer(s.name, p.name) });
   }
   for (const v of viaParser) if (!rows.some((r) => r.event === v.event && sameSwimmer(r.name, v.name))) {
     const s = team.find((sw) => sameSwimmer(sw.name, v.name));
@@ -98,7 +115,7 @@ export function photoHeatRows(pkg, model, text, session, defaultEvent) {
   return { session, mode: 'merge', rows, source: 'photo of heat sheet (OCR)' };
 }
 // Common OCR slips on Hy-Tek sheets: "110f13" -> "11 of 13", "Startsat", pipes for I/l.
-export const ocrFix = (l) => l.replace(/[|_]/g, ' ').replace(/(\d+?)\s*[0oO]f\s*(\d+)/g, '$1 of $2').replace(/Startsat/gi, 'Starts at').replace(/\s+/g, ' ').trim();
+export const ocrFix = (l) => heatOf(l.replace(/[|_]/g, ' ')).replace(/Startsat/gi, 'Starts at').replace(/\s+/g, ' ').trim();
 function titleOf(pkg, n) { const e = pkg.events[n]; return e ? e.title.replace(/(\d+) (Free|Back|Breast|Fly|IM)\w*$/, (m, d, s) => `${d} Yard ${({ Free: 'Freestyle', Back: 'Backstroke', Breast: 'Breaststroke', Fly: 'Butterfly', IM: 'IM' })[s]}`) : ''; }
 export function lineHasName(line, name) { return lineHasSwimmer(line, name); }
 

@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { parseSessionReport, parseHeatSheet, parseLaneLine, parseResults, parseHy3, extractByName, toCs, fmt, pdfLines, sameSwimmer, ocrColumns, ocrTime, parseMmNotify } from '../public/admin/meet/lib/parse.mjs';
+import { parseSessionReport, parseHeatSheet, parseLaneLine, parseResults, parseHy3, extractByName, toCs, fmt, pdfLines, sameSwimmer, ocrColumns, ocrColumnBoxes, cleanPhoto, heatOf, ocrTime, parseMmNotify } from '../public/admin/meet/lib/parse.mjs';
 import { flagsFor } from '../public/admin/meet/lib/flags.mjs';
 import { buildRefs } from '../public/admin/meet/lib/refs.mjs';
 import { derive, sessionSummary, meetSummary, parseTyped, nowEvent, sessionFlow, notesFor, blocksOf, blockFlow, nowInPools, applyTimeline, ttEvent, youngSession, inGroup, MOTIVATIONAL, owuKey, owuLabel, owuGroupLabel, owuArrivals, blockOwuKeys } from '../public/admin/meet/lib/model.mjs';
-import { ttPhotoRows, heatSheetRows, resultsFromText, screenshotResults, photoHeatRows, guessSession, htmlToText, resultLinks } from '../public/admin/meet/lib/ingest.mjs';
+import { ttPhotoRows, heatSheetRows, resultsFromText, screenshotResults, photoHeatRows, photoRows, guessSession, htmlToText, resultLinks } from '../public/admin/meet/lib/ingest.mjs';
 import { handleMeetdayAdmin, blockedHost, handleMeetdayNotify } from '../worker/meetday.mjs';
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node */ }
@@ -195,6 +195,54 @@ test('photos: two-column OCR layout, deck-seeded combined 500s, circled lanes, m
   assert.ok(text.indexOf('Some, Cara') < text.indexOf('Heat 7'));
   const r = photoHeatRows(P, M, text, 2, null);
   assert.deepEqual(r.rows.map((x) => [x.swimmerId, x.event, x.heat, x.lane, x.seed]), [[2, 19, 7, 4, 36441], [3, 20, 11, 5, 37191]]);
+});
+
+test('photos: three columns on curled paper, an empty last column, one column, alternates', () => {
+  // Lays rows out the way a Hy-Tek program does; `bend` is how far a row rises and falls across its column.
+  const lay = (cols, bend = 0) => cols.flatMap((rows, c) => rows.flatMap((row, i) => {
+    const [a, ...rest] = row.split('|'), x0 = 100 + c * 500, out = [];
+    const put = (t, x) => t.split(' ').reduce((at, w) => { const y = 200 + i * 26 + bend * Math.sin(((at - x0) / 440) * Math.PI); out.push({ text: w, x0: at, y0: y, x1: at + w.length * 9, y1: y + 15 }); return at + w.length * 9 + 8; }, x);
+    put(a, x0); rest.forEach((t, k) => put(t, x0 + [250, 365][k]));
+    return out;
+  }));
+  const last = ['Adams', 'Brook', 'Clark', 'Dunne', 'Evans', 'Frost', 'Grant', 'Hayes'];
+  const heat = (n, tag, t) => [`Heat ${n} ${'DCBA'[n - 1]} - Final`, ...last.map((l, i) => `${i + 1} ${l}${tag}, Sam|15 RSA-NC|1:0${i}.${t}`)];
+  const three = [['#10 Boys 13 & Over 100 Yard Freestyle', ...heat(1, 'a', 11), ...heat(2, 'b', 12)], [...heat(3, 'c', 13), 'Alternates', '1 Fishman, Coral|15 NSEA-NC|1:09.00', '#11 Girls 13 & Over 100 Yard Backstroke', ...heat(1, 'd', 14)], [...heat(2, 'e', 15), ...heat(3, 'f', 16)]];
+  three[2][5] = '@ Fishman, Coral|15 NSEA-NC|1:05.10'; // lane 5, circled
+  for (const bend of [0, 18]) {
+    const words = [...lay(three, bend), { text: '|', x0: 590, y0: 150, x1: 594, y1: 900 }];
+    const L = ocrColumns(words).split('\n');
+    assert.equal(ocrColumnBoxes(words).length, 3);
+    assert.deepEqual(L, three.flat().map((r) => r.replace(/\|/g, ' ')), `bend ${bend}`);
+  }
+  assert.equal(ocrColumnBoxes(lay(three.slice(0, 2))).length, 2, 'the last column is empty');
+  assert.equal(ocrColumnBoxes(lay(three.slice(0, 1))), null, 'the gaps inside one column are not gutters');
+  // The first reading can lose a whole column's times, or its teams
+  const noTimes = lay(three).filter((w) => !(w.x0 > 1100 && /^\d:/.test(w.text))), noTeams = lay(three).filter((w) => !(w.x0 > 600 && w.x0 < 1100 && /-NC$/.test(w.text)));
+  assert.deepEqual([noTimes, noTeams].map((w) => ocrColumnBoxes(w).length), [3, 3]);
+  const P = pkg(), M = derive(P, []), text = ocrColumns(lay(three, 18));
+  const r = photoRows(P, M, [text], null, null);
+  assert.deepEqual(r.rows.map((x) => [x.swimmerId, x.event, x.heat, x.lane, x.seed]), [[1, 11, 2, 5, 6510]], 'the alternate line under event 10 is not a swim');
+  // A smudged heading and a stray mark before one; the second reading fills in what the first lost
+  const a = '#11 Girls 13 & Over 100 Yard Backstroke\nHeat 2 C - Final\n1 Other, Amy 15 RSA-NC 1:04.00\nq B-Final\n1 4 Lane, Penny 17 NSEA-NC 1:02.72\nY Heat 4 A-Final\n5 Someone, Else 15 RSA-NC 1:01.00';
+  const b = a + '\n6 Fishman, Coral 15 NSEA-NC 1:05.10';
+  assert.deepEqual(photoRows(P, M, [a, b], null, null).rows.map((x) => [x.swimmerId, x.heat, x.lane, !!x.guessed]), [[2, 3, 4, false], [1, 4, 6, true]]);
+});
+
+test('photos: "Heat 3 of 12" however the reader prints it', () => {
+  const read = ['Heat 30f12', 'Heat 3o0f12', 'Heat 3 0of12', 'Heat 3of12', 'Heat 3 of 12', 'Heat 100f12', 'Heat 10 of 12', 'Heat 10of12', 'Heat 110f13', 'Heat 40of12'].map((t) => heatOf(t).replace('Heat ', ''));
+  assert.deepEqual(read, ['3 of 12', '3 of 12', '3 of 12', '3 of 12', '3 of 12', '10 of 12', '10 of 12', '10 of 12', '11 of 13', '4 of 12']);
+});
+
+test('photos: red pen fades, black print stays, shadows even out', () => {
+  const W = 64, H = 64, px = new Uint8ClampedArray(W * H * 4);
+  const at = (x, y) => (y * W + x) * 4;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = x < 32 ? 210 : 110; px.set([v, v, v - 8, 255], at(x, y)); } // right half in shadow
+  px.set([30, 30, 30, 255], at(10, 20)); px.set([15, 15, 15, 255], at(55, 20)); px.set([190, 40, 50, 255], at(10, 40));
+  cleanPhoto(px, W, H);
+  assert.ok(px[at(10, 20)] < 40 && px[at(55, 20)] < 40, 'print is dark in light and shadow');
+  assert.ok(px[at(10, 40)] > 200, 'red pen is gone');
+  assert.ok(px[at(5, 5)] > 220 && px[at(60, 5)] > 220, 'paper is white in light and shadow');
 });
 
 function d1() {
