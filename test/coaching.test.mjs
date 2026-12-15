@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node: skip */ }
-const { handleCoachingAdmin, daysBetween, exportCoaching } = await import('../worker/coaching.mjs');
+const { handleCoachingAdmin, daysBetween, nightsOf, calendarMeets, isAnswered, exportCoaching } = await import('../worker/coaching.mjs');
 
 function env() {
   const db = new DatabaseSync(':memory:');
@@ -43,8 +43,14 @@ test('JP adds a meet, coaches answer by session with hotel nights, JP assigns an
   d = (await call(e, JP, 'GET', `/coaching/${id}`)).json;
   assert.equal(d.avail.filter((a) => a.coach_id === rid).length, 3); assert.equal(d.avail.filter((a) => a.coach_id === jid).length, 0);
   assert.deepEqual(d.info.find((i) => i.coach_id === rid).nights, ['2026-12-11', '2026-12-12']); // no room the night the meet ends
-  // list shows she answered
-  assert.equal((await call(e, RACHEL, 'GET', '/coaching')).json.meets[0].mine_answered, true);
+  // still waiting on her until every session and how she's traveling are answered
+  const mine = async () => (await call(e, RACHEL, 'GET', '/coaching')).json.meets[0].mine_answered;
+  assert.equal(await mine(), false);
+  await call(e, RACHEL, 'POST', `/coaching/${id}/answers`, { answers: { [d.sessions[3].id]: 'no', [d.sessions[4].id]: 'no' } });
+  assert.equal(await mine(), false);
+  await call(e, RACHEL, 'POST', `/coaching/${id}/answers`, { travel: 'drive' });
+  assert.equal(await mine(), true);
+  assert.equal((await call(e, JP, 'GET', `/coaching/${id}`)).json.info.find((i) => i.coach_id === rid).hotel, 'yes'); // kept
   // only managers assign / export
   assert.equal((await call(e, RACHEL, 'POST', `/coaching/${id}/assign`, { assign: {} })).status, 403);
   assert.equal((await call(e, RACHEL, 'GET', `/coaching/${id}/export`)).status, 403);
@@ -53,6 +59,7 @@ test('JP adds a meet, coaches answer by session with hotel nights, JP assigns an
   assert.equal(x.status, 'preliminary');
   const rach = x.coaches.find((c) => c.name === 'Rachel'), jp = x.coaches.find((c) => c.name === 'JP');
   assert.deepEqual(rach.days, ['2026-12-12']); assert.equal(rach.sessions, 2); assert.equal(rach.hotel, true); assert.equal(rach.mileage, true);
+  assert.equal(jp.mileage, false); // hasn't said he's driving
   assert.deepEqual(jp.days, ['2026-12-11', '2026-12-12']); assert.equal(jp.sessions, 2); assert.equal(jp.hotel, false);
   assert.equal(x.coaches.find((c) => c.name === 'Devin').sessions, 0);
   // closing the meet stops coach answers; JP can still answer for anyone
@@ -109,4 +116,73 @@ test('Meet Day reads the coach list and the meet’s assignments straight from M
   assert.equal(merged.find((a) => a.block === 2 && a.coach === 'Rachel B').group, '12U');
   assert.ok(!merged.some((a) => a.block === 3));
   assert.ok(merged.some((a) => a.block === 2 && a.coach === 'JP Merchant' && a.from === 'schedule'));
+});
+
+test('a room can be needed from the night before the meet to the night before its last day', () => {
+  assert.deepEqual(nightsOf('2027-02-05', '2027-02-07'), ['2027-02-04', '2027-02-05', '2027-02-06']);
+  assert.deepEqual(nightsOf('2027-01-01', '2027-01-01'), ['2026-12-31']);
+});
+
+test('meets set up before the travel question still count every assigned coach for mileage', () => {
+  const d = { meet: { name: 'STAR', event_id: '', status: 'preliminary', travel: 1, questions: '' }, sessions: [{ id: 1, day: '2026-12-11', label: 'Distance' }],
+    coaches: [{ id: 7, name: 'JP Merchant' }], assign: [{ session_id: 1, coach_id: 7 }], info: [{ coach_id: 7, hotel: 'yes', nights: ['2026-12-11'], travel: '' }] };
+  const c = exportCoaching(d).coaches[0];
+  assert.equal(c.mileage, true); assert.deepEqual(c.hotel_nights, ['2026-12-11']);
+});
+
+test('a coach who can’t make any session has nothing else to answer', () => {
+  const away = { travel: 1, questions: '{"travel":true,"hotel":true,"custom":[]}' };
+  assert.equal(isAnswered(away, [1, 2], { 1: 'no', 2: 'no' }, null), true);
+  assert.equal(isAnswered(away, [1, 2], { 1: 'no', 2: 'yes' }, { travel: 'ride', hotel: '' }), false);
+  assert.equal(isAnswered({ travel: 0 }, [1], { 1: 'yes' }, null), true);
+  assert.equal(isAnswered({ travel: 0 }, [], {}, null), false);
+});
+
+test('the calendar picker lists meets with set dates and starts Wilmington pools as home meets', () => {
+  const venues = [{ key: 'EJP', name: 'Earl Jackson Pool', city: 'Wilmington, NC' }, { key: 'UNCW', name: 'Allen Natatorium', city: 'Wilmington, NC' }, { key: 'BCC', name: 'Brunswick', city: 'Bolivia, NC' }];
+  const ev = (id, type, start, end, precision, venue) => ({ id, title: id, type, start, end, precision, venue });
+  const m = calendarMeets({ venues, events: [ev('cupid', 'meet', '2027-02-05', '2027-02-07', 'day', 'BCC'), ev('intersquad-jan', 'meet', '2027-01-09', '2027-01-09', 'day', 'EJP'),
+    ev('wow', 'meet', '2027-03-06', '2027-03-07', 'day', 'UNCW'), ev('summer', 'meet', '', '', 'month', 'UNCW'), ev('party', 'team-event', '2027-01-02', '', 'day', 'EJP')] });
+  assert.deepEqual(m.map((x) => [x.id, x.home]), [['intersquad-jan', true], ['cupid', false], ['wow', true]]);
+});
+
+test('meet setup: home meets ask only availability; away meets ask travel, hotel and JP’s own questions', { skip: !DatabaseSync }, async () => {
+  const e = env(), rid = idOf(e, 'rachel@nseaswim.com');
+  assert.equal((await call(e, RACHEL, 'GET', '/coaching/calendar')).status, 403);
+  assert.equal((await call(e, JP, 'GET', '/coaching/calendar')).json.ok, false); // no calendar connection here: says so, no crash
+  const home = (await call(e, JP, 'POST', '/coaching', { name: 'Polar Plunge', start_on: '2027-01-09', end_on: '2027-01-09', event_id: 'intersquad-jan', venue: 'Earl Jackson Pool', travel: false,
+    sessions: [{ day: '2027-01-09', label: 'Session 1', warmup: '15:30', start: '16:15' }] })).json.id;
+  let d = (await call(e, JP, 'GET', `/coaching/${home}`)).json;
+  assert.deepEqual(d.questions, { travel: false, hotel: false, custom: [] });
+  assert.equal(d.sessions[0].warmup, '15:30'); assert.equal(d.sessions[0].start, '16:15'); assert.equal(d.meetday, null);
+  // one setup per calendar meet, on add and on edit
+  assert.equal((await call(e, JP, 'POST', '/coaching', { name: 'Again', start_on: '2027-01-09', event_id: 'intersquad-jan' })).status, 400);
+  assert.equal((await call(e, JP, 'POST', `/coaching/${home}/sessions`, { sessions: [{ day: '2027-01-09', label: 'X', start: '4pm' }] })).status, 400);
+
+  const away = (await call(e, JP, 'POST', '/coaching', { name: 'BAC Cupid', start_on: '2027-02-05', end_on: '2027-02-07', event_id: 'bac-cupid-qualifier', travel: true,
+    questions: { travel: true, hotel: true, custom: [{ text: 'Can you drive swimmers?' }, { text: ' ' }] }, sessions: [{ day: '2027-02-05', label: 'Friday' }] })).json.id;
+  assert.equal((await call(e, JP, 'POST', `/coaching/${away}`, { event_id: 'intersquad-jan' })).status, 400);
+  d = (await call(e, JP, 'GET', `/coaching/${away}`)).json;
+  const q = d.questions.custom[0], sid = d.sessions[0].id;
+  assert.equal(d.questions.custom.length, 1);
+  await call(e, RACHEL, 'POST', `/coaching/${away}/answers`, { answers: { [sid]: 'yes' }, travel: 'ride', hotel: 'yes', nights: ['2027-02-04', '2027-02-05', '2027-02-07'], custom: { [q.id]: 'Yes, four', nope: 'x' } });
+  await call(e, JP, 'POST', `/coaching/${away}/assign`, { assign: { [sid]: [rid] } });
+  // rewording keeps the answer; a new question gets its own id
+  await call(e, JP, 'POST', `/coaching/${away}`, { questions: { travel: true, hotel: true, custom: [{ id: q.id, text: 'How many swimmers can you drive?' }, { text: 'Deck pass?' }] } });
+  d = (await call(e, JP, 'GET', `/coaching/${away}`)).json;
+  const info = d.info.find((i) => i.coach_id === rid);
+  assert.deepEqual(info.answers, { [q.id]: 'Yes, four' }); assert.deepEqual(info.nights, ['2027-02-04', '2027-02-05']);
+  assert.equal(d.questions.custom[0].id, q.id); assert.notEqual(d.questions.custom[1].id, q.id);
+  const x = (await call(e, JP, 'GET', `/coaching/${away}/export`)).json.coaches.find((c) => c.name === 'Rachel');
+  assert.equal(x.travel, 'ride'); assert.equal(x.mileage, false); assert.equal(x.hotel, true); assert.equal(x.hotel_nights.length, 2);
+  // turning the hotel question off takes it out of the export
+  await call(e, JP, 'POST', `/coaching/${away}`, { questions: { travel: true, hotel: false, custom: [] } });
+  assert.equal((await call(e, JP, 'GET', `/coaching/${away}/export`)).json.coaches.find((c) => c.name === 'Rachel').hotel, false);
+  // dates can follow the calendar, but not away from a session
+  assert.equal((await call(e, JP, 'POST', `/coaching/${away}`, { start_on: '2027-02-06', end_on: '2027-02-07' })).status, 400);
+  assert.equal((await call(e, JP, 'POST', `/coaching/${away}`, { start_on: '2027-02-04', end_on: '2027-02-07' })).status, 200);
+  // once the Meet Day file is loaded, the setup page can say so
+  e.db.prepare(`INSERT INTO meetday_meet (id, name, start_date, end_date, pkg, updated_by) VALUES (?, ?, ?, ?, ?, ?)`).run('2027-polar-plunge', 'Polar Plunge', '2027-01-09', '2027-01-09', '{"eventId":"intersquad-jan"}', 'jp');
+  assert.equal((await call(e, JP, 'GET', `/coaching/${home}`)).json.meetday.id, '2027-polar-plunge');
+  assert.equal((await call(e, RACHEL, 'GET', `/coaching/${home}`)).json.meetday, null);
 });

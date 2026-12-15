@@ -364,13 +364,22 @@ main{padding:28px 0 64px;min-height:50vh}
 .mc-seg button.mc-yes[aria-pressed=true]{background:#E6F4F1;color:var(--teal-dark);font-weight:700}
 .mc-seg button.mc-maybe[aria-pressed=true]{background:#FFF4DB;color:#8a5a00;font-weight:700}
 .mc-seg button.mc-no[aria-pressed=true]{background:var(--coral-light);color:#a02a17;font-weight:700}
-.mc-nights{display:flex;flex-wrap:wrap;gap:6px 14px}
+.mc-nights{display:flex;flex-wrap:wrap;gap:6px 14px}.mc-nights[hidden]{display:none}
 .mc-grid{border-collapse:collapse;font-size:14px;min-width:100%}
 .mc-grid th,.mc-grid td{border:1px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}
 .mc-grid th[scope=row],.mc-grid tfoot th{text-align:left}
 .mc-grid td.mc-yes span{color:var(--teal-dark);font-weight:700}.mc-grid td.mc-no span{color:#a02a17}.mc-grid td.mc-maybe span{color:#8a5a00;font-weight:700}
 .mc-grid td.mc-on{background:#E6F4F1;box-shadow:inset 0 0 0 2px var(--teal)}
 .mc-grid td input{margin-left:6px;width:18px;height:18px;vertical-align:middle}
+.mc-grid td.mc-wrap,.mc-grid th.mc-wrap{white-space:normal;min-width:110px}
+.mc-times{display:block;font-weight:400;font-size:12px;color:var(--gray)}
+.mc-ask{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0 0 12px}.mc-ask legend{font-weight:600;padding:0 6px}.mc-ask .cp-inline{margin:6px 0}
+.cp-form+div+.cp-btns{margin-top:12px}.mc-settings{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.mc-settings h4{margin:0}
+.mc-session{flex-wrap:wrap;align-items:end}.mc-time{font-size:13px}.mc-time input{display:block}
+.mc-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.mc-steps li{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:8px 10px;margin:0;font-size:14px}
+.mc-steps li span{display:block;font-size:13px;color:var(--gray)}
+.mc-steps li.done{border-left-color:var(--teal)}.mc-steps li.next{border-left-color:#CA8A04;background:#FFF8E6}
 .mc-json{width:100%;font-family:var(--f-mono);font-size:12px}
 .mc-day{margin:0 0 14px}.mc-day .cp-inline{margin:0 0 6px}.mc-days h4{margin:14px 0 2px}
 
