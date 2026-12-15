@@ -1,0 +1,145 @@
+---
+// Opt-Out & Intent Forms (/families/forms/): guardians sign for their Active swimmers; helpers and swimmers see what was sent.
+// Talks to the Worker at /api/forms (worker/forms.mjs). Deadlines come from the events calendar. All user text goes in with textContent.
+---
+<div id="ff" class="cp ff">
+  <p class="cp-loading">Loading…</p>
+</div>
+<noscript><p>These forms need JavaScript.</p></noscript>
+
+<script is:inline>
+(function () {
+  var root = document.getElementById('ff');
+  var CONTACT = 'jp@nseaswim.com';
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'class') n.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k]);
+    }
+    (function add(list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (c == null || c === false) continue;
+        if (Array.isArray(c)) add(c);
+        else n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      }
+    })(Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+  function api(method, path, body) {
+    return fetch('/api/forms' + path, { method: method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(d.error || 'Something went wrong.'); e.status = r.status; throw e; } return d; }); });
+  }
+  function msg(kind, text) { return text ? el('p', { class: 'cp-msg ' + kind, role: kind === 'err' ? 'alert' : 'status' }, text) : null; }
+  function day(d) { return d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : ''; }
+  function when(t) { return t ? new Date(t.replace(' ', 'T') + 'Z').toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+  var data = null, flash = {};
+
+  function load() {
+    api('GET', '/').then(function (d) { data = d; draw(); }).catch(function (e) {
+      if (e.status === 401) root.replaceChildren(el('div', { class: 'cp-panel' }, el('p', null, 'Please sign in to see your family’s forms.'), el('p', null, el('a', { class: 'btn', href: '/account/?next=%2Ffamilies%2Fforms%2F' }, 'Sign in'))));
+      else root.replaceChildren(msg('err', e.message));
+    });
+  }
+
+  function draw() {
+    var out = [];
+    if (!data.swimmers.length) out.push(el('div', { class: 'cp-panel' }, el('p', null, 'There are no Active swimmers on your family, so there is nothing to sign here. Questions? Email ', el('a', { href: 'mailto:' + CONTACT }, CONTACT), '.')));
+    else if (!data.can_sign) out.push(msg('ok', 'Only a parent or guardian can sign these forms. You can see what has been sent for your family below.'));
+    if (!data.forms.length) out.push(el('p', { class: 'cp-empty' }, 'No forms are open right now.'));
+    var order = { open: 0, upcoming: 1, closed: 2 };
+    data.forms.slice().sort(function (a, b) { return order[a.state] - order[b.state] || (a.closes_on < b.closes_on ? -1 : 1); }).forEach(function (f) { out.push(formPanel(f)); });
+    out.push(el('p', { class: 'cp-small' }, 'See ', el('a', { href: '/families/how-to/session-opt-out/' }, 'Session & Season Opt-Out'), ' for how opting out works. Deadlines follow the ', el('a', { href: '/meets/calendar/' }, 'Calendar of Events'), '. Questions: ', el('a', { href: 'mailto:' + CONTACT }, CONTACT), '.'));
+    root.replaceChildren.apply(root, out);
+  }
+
+  function dueLine(f) {
+    if (f.state === 'upcoming') return 'Opens ' + day(f.opens_on) + ' · due ' + day(f.closes_on);
+    if (f.state === 'closed') return 'Closed after ' + day(f.closes_on);
+    if (f.kind === 'session') return (f.spring_open ? 'Spring due ' + day(f.spring_closes_on) + ' · ' : '') + 'Summer due ' + day(f.closes_on);
+    return 'Due ' + day(f.closes_on);
+  }
+
+  // The choices for one swimmer on one form, given what was already sent.
+  function choices(f, prev) {
+    var a = f.answers, out = [];
+    Object.keys(a).forEach(function (k) {
+      if (f.kind === 'session' && !f.spring_open) {
+        var had = prev && /^spring/.test(prev.answer);
+        if (had !== /^spring/.test(k)) return;
+      }
+      out.push([k, a[k]]);
+    });
+    if (prev && !(f.kind === 'session' && !f.spring_open && /^spring/.test(prev.answer))) out.push(['withdrawn', f.kind === 'intent' ? 'Clear my answer' : 'Withdraw (not opting out after all)']);
+    return out;
+  }
+
+  function formPanel(f) {
+    var sent = {}; f.sent.forEach(function (s) { sent[s.usa_id] = s; });
+    var kids = [el('h2', null, f.title), el('p', null, el('span', { class: 'chip ' + (f.state === 'open' ? 'done' : f.state === 'upcoming' ? '' : 'new') }, f.state === 'open' ? 'Open' : f.state === 'upcoming' ? 'Not open yet' : 'Closed'), ' ', el('strong', null, dueLine(f)))];
+    f.intro.forEach(function (t) { kids.push(el('p', { class: 'cp-small' }, t)); });
+    kids.push(el('ul', { class: 'ff-sent' }, data.swimmers.map(function (s) {
+      var x = sent[s.usa_id];
+      return el('li', null, el('strong', null, s.name), s.group ? ' · ' + s.group : '', ': ',
+        x ? el('span', null, x.label, el('span', { class: 'cp-small' }, ' (signed by ' + x.signed_name + ', ' + when(x.at) + ')')) : el('span', { class: 'cp-small' }, f.kind === 'intent' ? 'no answer yet' : 'nothing sent'));
+    })));
+    if (flash[f.id]) kids.push(flash[f.id]);
+    if (f.state === 'open' && data.can_sign && data.swimmers.length) kids.push(signForm(f, sent));
+    return el('section', { class: 'cp-panel ff-form', id: 'form-' + f.kind }, kids);
+  }
+
+  function signForm(f, sent) {
+    var picks = {};
+    var ackBox = el('div', { class: 'ff-ack' });
+    var out = el('div');
+    function drawAck() {
+      var lines = [];
+      data.swimmers.forEach(function (s) { var a = picks[s.usa_id]; if (a && a !== 'withdrawn' && f.ack[s.usa_id] && f.ack[s.usa_id][a]) lines = lines.concat(f.ack[s.usa_id][a]); });
+      var seen = {}; lines = lines.filter(function (l) { return seen[l] ? false : (seen[l] = true); });
+      ackBox.replaceChildren.apply(ackBox, lines.length ? [el('p', null, el('strong', null, 'I understand that by signing this form:')), el('ul', null, lines.map(function (l) { return el('li', null, l); }))] : []);
+    }
+    var rows = data.swimmers.map(function (s) {
+      var prev = sent[s.usa_id] || null;
+      var opts = choices(f, prev);
+      var sel = el('select', { 'aria-label': s.name, onchange: function (e) { if (e.target.value) picks[s.usa_id] = e.target.value; else delete picks[s.usa_id]; drawAck(); } },
+        el('option', { value: '' }, prev ? 'Keep: ' + prev.label : (f.kind === 'intent' ? 'Choose…' : 'Not opting out')),
+        opts.filter(function (o) { return !prev || o[0] !== prev.answer; }).map(function (o) { return el('option', { value: o[0] }, o[1]); }));
+      return el('label', null, s.name + (s.group ? ' (' + s.group + ')' : ''), sel);
+    });
+    var name = el('input', { name: 'signed', maxlength: 80, autocomplete: 'name', value: data.name || '', required: true });
+    var ok = el('input', { type: 'checkbox', name: 'ack' });
+    var form = el('form', { class: 'cp-form', onsubmit: function (e) {
+      e.preventDefault();
+      var list = Object.keys(picks).map(function (k) { return { usa_id: k, answer: picks[k] }; });
+      if (!list.length) { out.replaceChildren(msg('err', 'Choose an answer for at least one swimmer.')); return; }
+      var b = form.querySelector('button[type=submit]'); b.disabled = true;
+      api('POST', '/' + f.id, { signed_name: name.value, ack: ok.checked, answers: list }).then(function (r) {
+        flash[f.id] = msg('ok', r.saved ? 'Thank you. Your form was received' + (r.mailed ? ' and a confirmation email is on its way.' : '.') : 'Nothing changed.');
+        load();
+      }).catch(function (err) { out.replaceChildren(msg('err', err.message)); b.disabled = false; });
+    } },
+      el('fieldset', null, el('legend', null, f.kind === 'intent' ? 'Each swimmer' : 'Swimmers'), rows),
+      ackBox,
+      el('label', null, 'Type your full name to sign', name),
+      el('label', { class: 'inline' }, ok, f.kind === 'intent' ? ' This is our family’s plan for next season, as of today.' : ' I have read and understand the statements above.'),
+      el('p', { class: 'cp-small' }, 'Signing as ' + (data.name || 'you') + '. You can change or withdraw this until the deadline.'),
+      el('p', null, el('button', { class: 'btn', type: 'submit' }, 'Sign and send')),
+      out);
+    return form;
+  }
+
+  load();
+})();
+</script>
+
+<style is:global>
+  .ff-sent { margin: 0 0 12px; padding-left: 18px; }
+  .ff-sent li { margin: 4px 0; }
+  .ff-ack ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+  .ff-ack li { margin: 3px 0; }
+  .ff-form .cp-form fieldset { min-width: 0; }
+  .ff-form .cp-form fieldset label { margin: 6px 0; }
+  .ff-form select { width: 100%; max-width: 100%; }
+</style>

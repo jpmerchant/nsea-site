@@ -3,6 +3,7 @@
 import { fail } from './util.mjs';
 import { handleCarpool } from './carpool.mjs';
 import { handleAccount } from './account.mjs';
+import { handleForms, runFormReminders } from './forms.mjs';
 import { handleSite } from './gate.mjs';
 import { handleAdmin } from './admin.mjs';
 import { handleContent } from './content.mjs';
@@ -21,6 +22,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/account/')) return handleAccount(req, env, url);
+    if (url.pathname === '/api/forms' || url.pathname.startsWith('/api/forms/')) return handleForms(req, env, url);
     if (url.pathname.startsWith('/api/carpool/')) return handleCarpool(req, env, url);
     if (url.pathname.startsWith('/api/assessment/')) return handleAssessmentPublic(req, env, url);
     if (url.pathname.startsWith('/api/thanks/')) return handleThanksPublic(req, env, url);
@@ -58,6 +60,8 @@ export default {
       ctx.waitUntil(syncAll(env));
       // Daily (6:17 AM Eastern in winter): coach time off moving into the Chat window, calendar catch-up, JP's digest push
       ctx.waitUntil(coachDaily(env).catch((e) => console.error('coaching daily', e && e.message)));
+      // Opt-out / intent form reminders: one email 7 days before the Intent and Season Opt-Out deadlines
+      ctx.waitUntil(runFormReminders(env).catch((e) => console.error('form reminders', e && e.message)));
     }
   },
 };

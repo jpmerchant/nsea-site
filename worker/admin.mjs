@@ -17,6 +17,7 @@ import { handleStaffAdmin, isManager, linkedCoach } from './staff.mjs';
 import { handleCoachingAdmin } from './coaching.mjs';
 import { handleCoachSchedAdmin, pendingTimeOff } from './coachsched.mjs';
 import { handleFamiliesAdmin } from './families.mjs';
+import { handleFormsAdmin } from './forms.mjs';
 import { handleThanksAdmin, pendingThanks } from './thanks.mjs';
 
 export const MODULES = ['carpool', 'families', 'events', 'schedule', 'content', 'assessment', 'reports', 'meetday'];
@@ -187,6 +188,12 @@ export async function handleAdmin(req, env, url) {
         await audit(env, me, 'carpool', 'close post', '#' + m[1]);
         return json({ ok: true });
       }
+    }
+
+    // ----- opt-out and intent forms (Families module) -----
+    if (path === '/forms' || path.startsWith('/forms/')) {
+      if (!can(me, 'families')) return fail(403, 'You do not have access to Families & Roster.');
+      return handleFormsAdmin(env, me, method, path, body, audit);
     }
 
     // ----- families & roster module -----

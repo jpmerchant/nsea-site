@@ -61,7 +61,7 @@
   // The console is split: coaching tools first, club administration second. A heading shows only if its section has something you can open.
   var NAV = [['overview', 'Overview'],
     ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['coaching', 'Meet Coaching', 'coaching'], ['coach', 'Coach’s Corner', 'coach'], ['reports', 'Reports', 'reports'],
-    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
+    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
     ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
   function allowed(n) { return n[0] === '-' || !n[2] || (n[2] === 'owner' ? me.owner : me.modules.indexOf(n[2]) >= 0); }
   function navItems() {
@@ -138,7 +138,7 @@
         el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
     refreshBell();
   }
-  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -273,6 +273,97 @@
       drawFams();
       loadCaptyn();
     }).catch(function (e) { fail(box, e); });
+  }
+
+  // ---------- opt-out and intent forms (worker/forms.mjs) ----------
+  var fmSel = null;
+  function vForms() {
+    var box = el('div', null, loading()); shell(box);
+    api('GET', '/forms').then(function (o) {
+      var STATE = { open: 'Open', upcoming: 'Not open yet', closed: 'Closed' };
+      var CAL = { ok: '', missing: 'Calendar event not found: using the last date read.', unreachable: 'Calendar could not be read just now: using the last date read.' };
+      function d(x) { return x ? new Date(x + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—'; }
+      var list = o.windows.map(function (w) {
+        var n = Object.keys(w.counts).map(function (k) { return w.counts[k] + ' ' + (w.answers[k] || k).toLowerCase(); }).join(' · ') || 'no answers yet';
+        return el('div', { class: 'cp-row' },
+          el('div', null, el('strong', null, w.title), ' · ' + STATE[w.state],
+            el('p', { class: 'cp-small' }, 'Opens ' + d(w.opens_on) + ' · ' + (w.kind === 'session' ? 'Spring by ' + d(w.spring_closes_on) + ', Summer by ' : 'due ') + d(w.closes_on) + ' (calendar: ' + w.event_id + (w.spring_event_id ? ', ' + w.spring_event_id : '') + ')'),
+            el('p', { class: 'cp-small' }, n + (w.todo ? ' · ' + w.todo + ' not done in Captyn' : '') + (w.reminder_sent_at ? ' · reminder sent ' + date(w.reminder_sent_at).slice(0, 10) : '')),
+            CAL[w.calendar] ? msg('err', CAL[w.calendar]) : null),
+          el('div', { class: 'cp-btns' }, btn('View answers', function () { fmSel = w.id; fmOne(box, w); }, fmSel === w.id ? '' : 'ghost')));
+      });
+      var add = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault(); var f = e.target;
+        api('POST', '/forms', { kind: f.kind.value, season: f.season.value, opens_on: f.opens.value, event_id: f.ev.value, spring_event_id: f.sp.value }).then(function () { flash = 'Form added.'; vForms(); }).catch(function (err) { f.appendChild(msg('err', err.message)); });
+      } },
+        el('label', null, 'Form', el('select', { name: 'kind' }, el('option', { value: 'session' }, 'Session Opt-Out'), el('option', { value: 'intent' }, 'Intent to Return'), el('option', { value: 'season' }, 'Season Opt-Out'))),
+        el('label', null, 'Season (session form: the current season; intent and season opt-out: the next one)', el('input', { name: 'season', placeholder: '2027-28', required: true, maxlength: 7 })),
+        el('label', null, 'Opens', el('input', { name: 'opens', type: 'date', required: true })),
+        el('label', null, 'Calendar event id for the deadline (from Events & Calendar)', el('input', { name: 'ev', required: true, placeholder: 'e.g. optout-2829' })),
+        el('label', null, 'Session form only: calendar event id for the Spring cut-off', el('input', { name: 'sp', placeholder: 'e.g. spring-optout' })),
+        el('p', null, el('button', { class: 'btn small', type: 'submit' }, 'Add form')));
+      box.replaceChildren(el('h2', null, 'Opt-Out & Intent Forms'),
+        el('div', { class: 'cp-panel' },
+          el('p', { class: 'cp-small' }, 'Families sign at /families/forms/ (members only; parents and guardians sign). Each form opens on its date and closes after its deadline in the events calendar, so change deadlines there. Confirmations go to the household’s guardians' + (o.mail ? '' : ' (email is not set up on this deployment)') + ', and one reminder goes out 7 days before the Intent and Season Opt-Out deadlines.'),
+          list.length ? list : el('p', { class: 'cp-empty' }, 'No forms yet.')),
+        el('div', { id: 'fm-one' }),
+        el('details', { class: 'cp-panel' }, el('summary', null, 'Add next season’s form'), add));
+      if (fmSel) { var w = o.windows.filter(function (x) { return x.id === fmSel; })[0]; if (w) fmOne(box, w); }
+    }).catch(function (e) { fail(box, e); });
+  }
+  function fmOne(box, w) {
+    var slot = box.querySelector('#fm-one'); if (!slot) return;
+    slot.replaceChildren(el('div', { class: 'cp-panel' }, loading()));
+    api('GET', '/forms/' + w.id).then(function (r) {
+      var q = el('input', { type: 'search', placeholder: 'Filter by swimmer, group, answer or signer', 'aria-label': 'Filter answers' });
+      var only = el('input', { type: 'checkbox' });
+      var tbl = el('div');
+      function drawRows() {
+        var t = q.value.trim().toLowerCase();
+        var rows = r.answers.filter(function (a) { return (!only.checked || !a.captyn_done_at) && (!t || (a.name + ' ' + (a.group || '') + ' ' + a.label + ' ' + a.signed_name + ' ' + a.signer_email).toLowerCase().indexOf(t) >= 0); });
+        tbl.replaceChildren.apply(tbl, rows.length ? rows.map(function (a) {
+          var cb = el('input', { type: 'checkbox', checked: a.captyn_done_at ? 'checked' : null, onchange: function (e) {
+            api('POST', '/forms/answers/' + a.id + '/captyn', { done: e.target.checked }).then(function () { a.captyn_done_at = e.target.checked ? 'now' : null; }).catch(function (err) { e.target.checked = !e.target.checked; tbl.prepend(msg('err', err.message)); });
+          } });
+          return el('div', { class: 'cp-row' },
+            el('div', null, el('strong', null, a.name), (a.group ? ' · ' + a.group : '') + ' · ', el('strong', null, a.label),
+              el('p', { class: 'cp-small' }, 'Signed by ' + a.signed_name + ' (' + a.signer_email + ') · ' + date(a.at)),
+              a.history.length ? el('p', { class: 'cp-small' }, 'Earlier: ' + a.history.map(function (h) { return h.answer + ' (' + date(h.at).slice(0, 10) + ')'; }).join('; ')) : null),
+            el('label', { class: 'cp-small' }, cb, ' Done in Captyn' + (a.captyn_done_by ? ' (' + a.captyn_done_by + ')' : '')));
+        }) : [el('p', { class: 'cp-empty' }, 'No answers match.')]);
+      }
+      q.addEventListener('input', drawRows); only.addEventListener('change', drawRows);
+      function csv() {
+        var cell = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+        var lines = [['Swimmer', 'USA ID', 'Group', 'Answer', 'Signed by', 'Email', 'Signed at (UTC)', 'Done in Captyn'].join(',')].concat(r.answers.map(function (a) {
+          return [a.name, a.usa_id, a.group, a.label, a.signed_name, a.signer_email, a.at, a.captyn_done_at ? 'yes' : ''].map(cell).join(',');
+        }));
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+        a.download = (r.form.title + '.csv').replace(/[^\w .-]+/g, ''); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      }
+      var f = r.form;
+      var edit = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault(); var x = e.target;
+        api('POST', '/forms/' + w.id, { opens_on: x.opens.value, event_id: x.ev.value, spring_event_id: x.sp ? x.sp.value : '', copy_admin: x.copy.checked, resend_reminder: x.again && x.again.checked }).then(function () { flash = 'Saved.'; vForms(); }).catch(function (err) { x.appendChild(msg('err', err.message)); });
+      } },
+        el('label', null, 'Opens', el('input', { name: 'opens', type: 'date', value: f.opens_on, required: true })),
+        el('label', null, 'Calendar event for the deadline', el('input', { name: 'ev', value: f.event_id, required: true })),
+        f.kind === 'session' ? el('label', null, 'Calendar event for the Spring cut-off', el('input', { name: 'sp', value: f.spring_event_id || '' })) : null,
+        el('label', { class: 'inline' }, el('input', { type: 'checkbox', name: 'copy', checked: w.copy_admin ? 'checked' : null }), ' Email me a copy of each confirmation'),
+        w.reminder_sent_at ? el('label', { class: 'inline' }, el('input', { type: 'checkbox', name: 'again' }), ' Send the 7-day reminder again') : null,
+        el('p', null, el('button', { class: 'btn small', type: 'submit' }, 'Save')));
+      slot.replaceChildren.apply(slot, [el('div', { class: 'cp-panel' },
+        el('h3', null, f.title + ' (' + r.answers.length + ')'),
+        el('div', { class: 'cp-btns' }, btn('Download CSV', csv, 'ghost')),
+        q, el('label', { class: 'cp-small' }, only, ' Only ones not done in Captyn'), tbl,
+        r.withdrawn.length ? el('p', { class: 'cp-small' }, 'Withdrawn: ' + r.withdrawn.map(function (x) { return x.name + ' (' + x.signed_name + ', ' + date(x.at).slice(0, 10) + ')'; }).join('; ')) : null),
+        f.kind !== 'session' ? el('div', { class: 'cp-panel' },
+          el('h3', null, (f.kind === 'intent' ? 'No answer yet' : 'Said not returning or not sure, no opt-out yet') + ' (' + r.need.length + ')'),
+          r.need.length ? r.need.map(function (n) { return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, n.name), (n.group ? ' · ' + n.group : '') + (n.intent ? ' · ' + n.intent : ''), el('p', { class: 'cp-small' }, n.emails.join(', ') || 'no family email on file'))); })
+            : el('p', { class: 'cp-empty' }, 'Everyone is covered.')) : null,
+        el('details', { class: 'cp-panel' }, el('summary', null, 'Dates and settings'), edit)].filter(Boolean));
+      drawRows();
+    }).catch(function (e) { slot.replaceChildren(msg('err', e.message)); });
   }
 
   // ---------- carpool ----------

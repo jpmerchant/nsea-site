@@ -1,10 +1,10 @@
 # NSEA Swim site rebuild: migration inventory
 
-_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 119 pages in the new structure._
+_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 121 pages in the new structure._
 
 Status key: **ready** = already built, HTML saved in `legacy/` · **pull** = lives on BUILD, content must be pulled · **rebuild** = exists today but merged/redesigned · **new** = does not exist yet.
 
-Counts: rebuild 15 · done 87 · ready 14 · new 3
+Counts: rebuild 15 · done 89 · ready 14 · new 3
 
 ## 1. Live page -> new location
 
@@ -188,6 +188,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/families/team-store/group-equipment/` | Equipment by Group 🔒 | page | done | `/practice-equipment` | NSEA_Required_Practice_Equipment.pdf |
 | `/families/team-store/tech-suit-order/` | Tech Suit Order Form | link | ready | - | - |
 | `/families/team-store/tech-suit-guide/` | Tech Suit Guide 🔒 | page | done | `/tech-suit-info` | FINIS Suit Guide.pdf |
+| `/families/forms/` | Opt-Out & Intent Forms 🔒 | page | done | - | - |
 | `/families/carpool/` | Carpool Board 🔒 | page | done | - | - |
 | `/meets/` | Meets | hub | rebuild | `/calendar` | - |
 | `/meets/calendar/` | Calendar of Events | tool | ready | `/calendar` | tools/events/ (site-src) |
@@ -195,6 +196,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/meets/uniform/` | Meet Uniform 🔒 | page | done | `/swim-suit-guide` | Pictures/NSEA/Caps/Meet Caps (cap proofs); FINIS Suit Guide.pdf |
 | `/meets/pools/` | Meet Pools 🔒 | page | done | `/meet-pools` | - |
 | `/meets/recaps/` | Meet Recaps 🔒 | hub | new | - | content/recaps/ |
+| `/meets/recaps/star-triad-tropic-2026/` | STAR Triad Tropic Invitational 2026 🔒 | tool | done | - | Project: claude/newsletter-inserts/meet-recap-star-triad-tropic-2026.html |
 | `/meets/recaps/game-thanksgiving-2026/` | GAME Thanksgiving Turkey Invite 2026 🔒 | tool | done | - | Project: claude/newsletter-inserts/meet-recap-game-thanksgiving-2026.html |
 | `/meets/recaps/halloween-bash-2026/` | Halloween Bash 2026 (BAC) 🔒 | tool | done | - | Project: claude/newsletter-inserts/meet-recap-halloween-bash-2026.html |
 | `/meets/recaps/october-suprise-2026/` | October Suprise 2026 🔒 | tool | done | - | content/recaps/meet-recap-october-suprise-2026.html; content/recaps/october-suprise-2026-analysis.html |
