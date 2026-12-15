@@ -2,7 +2,7 @@
 // for syncing between coaches and for fetching live results pages.
 import { fmt, readPdf, pdfLines, sameSwimmer, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns, ocrColumnBoxes, cleanPhoto } from './lib/parse.mjs';
 import { DEFAULT_CUTS, cutOrder, stdLabel } from './lib/flags.mjs';
-import { derive, sessionSummary, meetSummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, withSchedule, withSetup, setupStart, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
+import { derive, sessionSummary, meetSummary, daySummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, withSchedule, withSetup, setupStart, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
 import { guessSession, heatSheetRows, photoRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
 import { dqGroups, DQ_BY_CODE, dqCall, dqCallLabel } from './lib/dqcodes.mjs';
@@ -176,6 +176,7 @@ function render() {
   if (r.v === 'day') return renderDay(r.a, r.b);
   if (r.v === 'summary') return renderSummary(+r.a);
   if (r.v === 'setup') return renderSetup(+r.a);
+  if (r.v === 'daywrap') return renderDayWrap(r.a);
   if (r.v === 'wrapup') return renderWrapup();
   if (r.v === 'swimmer') return renderSwimmer(+r.a);
   if (r.v === 'tools') return renderTools();
@@ -184,7 +185,7 @@ function render() {
 }
 function tabs(r) {
   const days = S.pkg ? [...new Set(SS().filter((s) => s.nsea !== false).map((s) => s.day))] : [];
-  const items = [['#/', 'Meet', S.pkg ? S.pkg.short || 'Summary' : '', r.v === 'meet'], ...days.map((d) => [`#/day/${d}`, dayShort(d), d === todayIso() ? 'today' : d.slice(5).replace('-', '/'), (r.v === 'day' && r.a === d) || (['setup', 'summary'].includes(r.v) && SS().find((s) => s.n === +r.a)?.day === d)]), ['#/wrapup', 'Wrap-up', 'whole meet', r.v === 'wrapup'], ['#/tools', 'Tools', 'upload · live', r.v === 'tools']];
+  const items = [['#/', 'Meet', S.pkg ? S.pkg.short || 'Summary' : '', r.v === 'meet'], ...days.map((d) => [`#/day/${d}`, dayShort(d), d === todayIso() ? 'today' : d.slice(5).replace('-', '/'), (['day', 'daywrap'].includes(r.v) && r.a === d) || (['setup', 'summary'].includes(r.v) && SS().find((s) => s.n === +r.a)?.day === d)]), ['#/wrapup', 'Wrap-up', 'whole meet', r.v === 'wrapup'], ['#/tools', 'Tools', 'upload · live', r.v === 'tools']];
   $('#tabs').innerHTML = items.map(([h, t, s, on]) => `<a href="${h}" ${on ? 'aria-current="page"' : ''}>${esc(t)}<small>${esc(s)}</small></a>`).join('');
 }
 
@@ -203,12 +204,14 @@ function gnoteList(list, label) {
   return `<p class="kicker" style="margin:8px 0 2px">${esc(label)}</p><ul class="notes">${list.map((n) => `<li>${n.tags.length ? `<b>${n.tags.map(esc).join(' · ')}</b> ` : ''}${esc(n.text)}<small>${esc(n.by)} · ${esc(tm(n.at))} · <a href="#" data-act="undo" data-op="${esc(n.op)}">remove</a></small></li>`).join('')}</ul>`;
 }
 // session: a session object or null (meet page). Notes are added for the chosen scope.
-function notesCard(session) {
+// dayNs: the day wrap-up, which shows the notes of every session that day and adds to the day or the meet.
+function notesCard(session, dayNs = null) {
   const N = notesFor(S.model, session);
-  const scopes = session ? ['session', 'day', 'meet'] : ['meet'];
+  if (dayNs) N.session = (S.model.gnotes || []).filter((n) => n.scope === 'session' && dayNs.includes(n.key));
+  const scopes = dayNs ? ['day', 'meet'] : session ? ['session', 'day', 'meet'] : ['meet'];
   const count = N.meet.length + N.day.length + N.session.length;
   return `<details class="card gnotes" ${count ? 'open' : ''}><summary><b>Coach notes</b> <span class="muted small">${count ? count + ' note' + (count === 1 ? '' : 's') : 'none yet'}</span></summary>
-    ${session ? gnoteList(N.session, 'This session') + gnoteList(N.day, dayName(session.day)) : ''}${gnoteList(N.meet, 'Whole meet')}
+    ${session ? gnoteList(N.session, dayNs ? 'From the sessions' : 'This session') + gnoteList(N.day, dayName(session.day)) : ''}${gnoteList(N.meet, 'Whole meet')}
     <div class="tags" style="margin-top:8px">${tagList().map((t) => `<button class="chip" data-act="tag" aria-pressed="false">${esc(t)}</button>`).join('')}</div>
     <textarea id="gnote" placeholder="Pool notes, reminders, who's on which events, things to tell the team…"></textarea>
     <div class="btns" style="margin-top:8px">${micBtn('gnote')}${scopes.length > 1 ? `<select id="gscope" style="width:auto">${scopes.map((k) => `<option value="${k}">${SCOPE_TXT[k]}</option>`).join('')}</select>` : ''}
@@ -263,7 +266,7 @@ function renderMeet() {
           <div>${pills(flagCounts(rows))}</div>
           <div class="btns" style="margin-top:6px"><a class="btn sm ghost" href="#/setup/${B.n}">Setup</a><a class="btn sm" href="#/day/${d}/${B.n}">Events</a>${rows.length ? `<a class="btn sm ghost" href="#/summary/${B.n}">Wrap-up</a>` : ''}${B.sessions.some((x) => (x.events || []).some((e) => /prelim/i.test(e.round || ''))) ? `<a class="btn sm ghost" href="#/finals/${d}">Finals outlook</a>` : ''}</div>`}
         </div></div>`;
-      }).join('')}</div>`;
+      }).join('')}${dayBlocks(d).length > 1 ? `<div class="btns" style="margin-top:8px"><a class="btn sm ghost" href="#/daywrap/${d}">${esc(weekday(d))} wrap-up</a></div>` : ''}</div>`;
   }).join('')}
 
   <h2>Meet info</h2>
@@ -613,18 +616,39 @@ $('#sheet-bg').onclick = closeSheet;
 function renderSummary(n) {
   const B = blockOf(SS(), n), s = B && B.lead;
   if (!s) { app.innerHTML = '<p class="empty">Session not found.</p>'; return; }
-  const ns = B.sessions.map((x) => x.n), X = sessionSummary(S.model, ns);
+  const ns = B.sessions.map((x) => x.n), more = dayBlocks(s.day).length > 1;
+  wrapPage(ns, sessionSummary(S.model, ns), {
+    top: sessNav(B, 'wrap'), kicker: `${esc(dayName(s.day))} · Session ${esc(B.multi ? s.block : s.n)}${B.multi ? ` · ${B.sessions.map((x) => esc(poolName(x))).join(' + ')}` : ''}`,
+    title: `${B.name}:`, notesHead: 'Session thoughts', notes: notesCard(s), copy: `data-act="copy-summary" data-s="${n}"`,
+    links: `${more ? `<a class="btn ghost" href="#/daywrap/${s.day}">Whole day</a>` : ''}<a class="btn ghost" href="#/day/${s.day}/${s.n}">Back to events</a>`,
+  });
+}
+// Every session of one day with our swims, in one wrap-up (each swimmer/event counted once for best times and drops).
+const dayBlocks = (day) => BB().filter((b) => b.day === day && b.nsea && S.model.rows.some((r) => !r.scratched && b.sessions.some((x) => x.n === r.session)));
+const weekday = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+function renderDayWrap(day) {
+  const bs = dayBlocks(day);
+  if (!bs.length) { app.innerHTML = '<p class="empty">No swims that day yet.</p>'; return; }
+  const ns = bs.flatMap((b) => b.sessions.map((x) => x.n));
+  wrapPage(ns, daySummary(S.model, ns), {
+    kicker: esc(dayName(day)), title: weekday(day), notesHead: 'Thoughts on the day', notes: notesCard(bs[0].lead, ns), copy: `data-act="copy-day" data-d="${day}"`,
+    extra: `<div class="card tight"><table class="t"><tbody>${bs.map(blockLine).join('')}</tbody></table></div>`,
+    links: `<a class="btn ghost" href="#/wrapup">Whole meet</a>`,
+  });
+}
+const blockLine = (b) => { const X = sessionSummary(S.model, b.sessions.map((x) => x.n)); return X.entries ? `<tr><td><a href="#/summary/${b.n}">${esc(dayShort(b.day))} · ${esc(b.name)}</a></td><td class="num small">${X.swum ? `${X.best} best · ${esc(fmt(X.drop))}` : '<span class="muted">no results yet</span>'}</td></tr>` : ''; };
+function wrapPage(ns, X, o) {
   const tag = X.official ? '' : ' <span class="pill off">unofficial</span>';
   const li = (a) => a.map(({ r, f }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(flagName(f))} ${f.sub ? `<span class="muted">(${esc(f.sub)})</span>` : ''}</li>`).join('');
-  const finalsBack = /Prelim/.test(B.sessions.flatMap((x) => x.events).map((e) => e.round).join()) ? S.model.rows.filter((r) => ns.includes(r.session) && /Prelim/.test(r.round) && r.result && r.result.place && r.result.place <= 40) : [];
+  const finalsBack = /Prelim/.test(SS().filter((x) => ns.includes(x.n)).flatMap((x) => x.events || []).map((e) => e.round).join()) ? S.model.rows.filter((r) => ns.includes(r.session) && /Prelim/.test(r.round) && r.result && r.result.place && r.result.place <= 40) : [];
   const todo = X.dqNoReason.length + X.starred.filter((r) => !r.notes.some((x) => x.text)).length;
-  app.innerHTML = `${sessNav(B, 'wrap')}
-  <p class="kicker">${esc(dayName(s.day))} · Session ${esc(B.multi ? s.block : s.n)}${B.multi ? ` · ${B.sessions.map((x) => esc(poolName(x))).join(' + ')}` : ''}</p>
-  <h1>${esc(B.name)}: wrap-up</h1>
+  app.innerHTML = `${o.top || ''}
+  <p class="kicker">${o.kicker}</p>
+  <h1>${esc(o.title)} wrap-up</h1>
   <div class="banner ${X.official ? 'off' : 'unoff'}">${X.official ? 'Built from official results.' : `Unofficial: built from ${X.swum ? 'live / entered times' : 'no results yet'}. ${X.pending ? X.pending + ' swims still have no result.' : ''} Load official results to confirm.`}</div>
   <div class="grid2" style="margin-bottom:12px">
     <div class="stat"><b>${X.swum}/${X.entries}</b><span>swims with a result</span></div>
-    <div class="stat"><b>${X.best}</b><span>best times (${X.pctBest}% of timed swims)</span></div>
+    <div class="stat"><b>${X.best}</b><span>${X.events != null ? `of ${X.events} events with a best time (${X.pctBest}%)` : `best times (${X.pctBest}% of timed swims)`}</span></div>
     <div class="stat"><b>${fmt(X.drop)}</b><span>time dropped vs entry times</span></div>
     <div class="stat"><b>${X.records.length + X.top10.length + X.cuts.length}</b><span>records · Top 10 · new standards</span></div>
   </div>
@@ -639,13 +663,14 @@ function renderSummary(n) {
   ${finalsBack.length ? `<div class="card"><h3>Back for finals (top 40)${tag}</h3><ul class="sumlist">${finalsBack.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} · ${r.result.place}${ordinal(r.result.place)} <span class="mono">${fmt(r.result.time)}</span></li>`).join('')}</ul></div>` : ''}
   ${X.close.length ? `<div class="card"><h3>Just missed (within 1%)</h3><ul class="sumlist">${X.close.map(({ r, f, miss }) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} <span class="mono">${fmt(r.result.time)}</span> — ${esc(flagName(f))} by <span class="mono">${fmt(miss)}</span></li>`).join('')}</ul></div>` : ''}
   ${X.dq.length ? `<div class="card"><h3>${statusHead(X.dq)}</h3><ul class="sumlist">${X.dq.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)} · ${esc(r.result.status)}${r.result.status !== 'DQ' && STATUS_TXT[r.result.status] ? ` <span class="muted small">${esc(STATUS_TXT[r.result.status].toLowerCase())}</span>` : ''}${r.result.status === 'DQ' ? (r.dq ? `: ${esc(dqText(r.dq))} <a href="#" class="small" data-act="dq-open" data-id="${esc(r.id)}">edit</a>` : ` · <a href="#" data-act="dq-open" data-id="${esc(r.id)}">add reason</a>`) : ''}</li>`).join('')}</ul></div>` : ''}
-  <h2>Session thoughts</h2>
-  ${notesCard(s)}
+  ${o.extra || ''}
+  <h2>${o.notesHead}</h2>
+  ${o.notes}
   ${X.relays.length ? `<div class="card"><h3>Relays</h3><table class="t"><tbody>${X.relays.map((r) => `<tr><td>${evNo(r.event)} ${esc(r.ev.title || '')} <b>${esc(r.relay)}</b><div class="small muted">${r.legSw.map((w, i) => `${i + 1} ${w ? esc(shortName(w)) : '?'}`).join(' · ')}</div></td><td class="num">${fmt(r.seed)}</td><td class="num">${r.result ? (r.result.time != null ? fmt(r.result.time) : esc(r.result.status)) : '—'}</td><td class="num ${r.delta < 0 ? 'drop' : 'add'}">${r.delta != null ? (r.delta < 0 ? '−' : '+') + fmt(Math.abs(r.delta)) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
   <div class="card"><h3>By swimmer</h3><table class="t"><thead><tr><th>Swim</th><th style="text-align:right">Entry</th><th style="text-align:right">Time</th><th style="text-align:right">+/− entry</th></tr></thead><tbody>
   ${X.swimmers.map((w) => `<tr><td colspan="4" style="background:var(--panel)"><b>${esc(w.swimmer.name)}</b> <span class="muted small">${w.best}/${w.rows.length} best times</span></td></tr>${w.rows.map((r) => `<tr><td>${r.starred ? '★ ' : ''}${evNo(r.event)} ${esc(r.ev.title)}${r.isFinal ? ` <span class="muted small">final${r.dPrelim != null ? ` · ${esc(sgn(r.dPrelim))} vs prelims` : ''}</span>` : ''}${r.dq ? `<div class="small dqwhy">DQ: ${esc(dqText(r.dq))}</div>` : ''}${r.notes.length ? `<div class="small" style="color:var(--violet)">${r.notes.map((n) => esc([...(n.tags || []), n.text].filter(Boolean).join(' · '))).join('<br>')}</div>` : ''}</td><td class="num">${fmt(r.entryTime)}</td><td class="num">${r.result ? (r.result.time != null ? fmt(r.result.time) : esc(r.result.status)) : '—'}</td><td class="num ${r.dEntry < 0 ? 'drop' : 'add'}">${esc(sgn(r.dEntry))}</td></tr>`).join('')}`).join('')}
   </tbody></table></div>
-  <div class="btns noprint"><button class="btn solid" data-act="copy-summary" data-s="${n}">Copy as text</button><button class="btn" data-act="print">Print / PDF</button><a class="btn ghost" href="#/day/${s.day}/${s.n}">Back to events</a></div>`;
+  <div class="btns noprint"><button class="btn solid" ${o.copy}>Copy as text</button><button class="btn" data-act="print">Print / PDF</button>${o.links}</div>`;
 }
 const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const who = (r) => `${r.swimmer.first || r.swimmer.name} ${r.swimmer.last || ''}`.trim();
@@ -656,11 +681,17 @@ function textBlocks(L, X) {
   if (X.dq.length) { L.push('', statusHead(X.dq)); X.dq.forEach((r) => L.push(`• ${who(r)} – ${r.ev.title}: ${r.result.status}${r.result.status !== 'DQ' && STATUS_TXT[r.result.status] ? ` (${STATUS_TXT[r.result.status].toLowerCase()})` : ''}${r.result.status === 'DQ' && r.dq ? ' – ' + dqText(r.dq) : r.dq && r.dq.text ? ' – ' + r.dq.text : ''}`)); }
 }
 function summaryText(n) {
-  const B = blockOf(SS(), n), s = B.lead, X = sessionSummary(S.model, B.sessions.map((x) => x.n));
-  const L = [`${S.pkg.short || S.pkg.name} · ${B.name}${X.official ? '' : ' (UNOFFICIAL)'}`, `${X.swum}/${X.entries} swims · ${X.best} best times (${X.pctBest}%) · ${fmt(X.drop)} dropped vs entry times`];
+  const B = blockOf(SS(), n), N = notesFor(S.model, B.lead);
+  return wrapText(B.name, sessionSummary(S.model, B.sessions.map((x) => x.n)), 'SESSION THOUGHTS', [...N.session, ...N.day, ...N.meet]);
+}
+function dayText(day) {
+  const ns = dayBlocks(day).flatMap((b) => b.sessions.map((x) => x.n));
+  return wrapText(weekday(day), daySummary(S.model, ns), 'THOUGHTS ON THE DAY', (S.model.gnotes || []).filter((x) => (x.scope === 'session' && ns.includes(x.key)) || (x.scope === 'day' && x.key === day)));
+}
+function wrapText(name, X, head, gn) {
+  const L = [`${S.pkg.short || S.pkg.name} · ${name}${X.official ? '' : ' (UNOFFICIAL)'}`, `${X.swum}/${X.entries} swims · ${X.best}${X.events != null ? `/${X.events} events with a best time` : ' best times'} (${X.pctBest}%) · ${fmt(X.drop)} dropped vs entry times`];
   textBlocks(L, X);
-  const N = notesFor(S.model, s), gn = [...N.session, ...N.day, ...N.meet];
-  if (gn.length) { L.push('', 'SESSION THOUGHTS'); gn.forEach((x) => L.push(`• ${noteLine(x)}`)); }
+  if (gn.length) { L.push('', head); gn.forEach((x) => L.push(`• ${noteLine(x)}`)); }
   if (X.notes.length) { L.push('', 'SWIM NOTES'); X.notes.forEach(({ r, n: x }) => L.push(`• ${r.starred ? '★ ' : ''}${who(r)} – ${r.ev.title}: ${noteLine(x)}`)); }
   return L.join('\n');
 }
@@ -688,7 +719,7 @@ function renderWrapup() {
   ${W.starred.length ? `<div class="card"><h3>Starred swims</h3><ul class="sumlist">${W.starred.map((r) => `<li><b>${esc(r.swimmer.name)}</b> · ${evNo(r.event)} ${esc(r.ev.title)}${r.notes.length ? `<div class="small" style="color:var(--violet)">${r.notes.map((n) => esc(noteLine(n))).join('<br>')}</div>` : ''}</li>`).join('')}</ul></div>` : ''}
   <h2>Final thoughts</h2>
   ${notesCard(null)}
-  <div class="card tight"><table class="t"><tbody>${BB().filter((b) => b.nsea).map((b) => { const X = sessionSummary(M, b.sessions.map((x) => x.n)); return X.entries ? `<tr><td><a href="#/summary/${b.n}">${esc(dayShort(b.day))} · ${esc(b.name)}</a></td><td class="num small">${X.swum ? `${X.best} best · ${esc(fmt(X.drop))}` : '<span class="muted">no results yet</span>'}</td></tr>` : ''; }).join('')}</tbody></table></div>
+  <div class="card tight"><table class="t"><tbody>${[...new Set(BB().filter((b) => b.nsea).map((b) => b.day))].map((d) => `${dayBlocks(d).length > 1 ? `<tr><td colspan="2" style="background:var(--panel)"><a href="#/daywrap/${d}"><b>${esc(weekday(d))} wrap-up</b></a></td></tr>` : ''}${BB().filter((b) => b.nsea && b.day === d).map(blockLine).join('')}`).join('')}</tbody></table></div>
   <div class="btns noprint"><button class="btn solid" data-act="copy-meet">Copy as text</button><button class="btn" data-act="print">Print / PDF</button></div>`;
 }
 function meetText() {
@@ -933,6 +964,7 @@ async function loadFamilies() {
     <select id="fam-pick"><option value="">— pick a family —</option>${famList.map((f) => `<option value="${esc(f.email)}">${esc(f.family)} · ${esc(f.kids.join(', '))}${f.hasLink ? ' ✓' : ''}</option>`).join('')}</select>
     <div id="fam-fams"></div>
     ${famUnmatched(F)}
+    ${famMates(F, live)}
     <h4 style="margin:14px 0 4px">Feedback from families (${F.feedback.length})</h4>
     ${F.feedback.length ? `<ul class="small" style="padding-left:18px">${F.feedback.slice(0, 30).map((f) => `<li style="margin:4px 0">${esc(f.text)}<br><span class="muted">${esc(f.family)} · ${esc(f.page || '')} · ${esc(new Date(f.at.replace(' ', 'T') + 'Z').toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet.</p>'}`;
   const sel = $('#fam-pick');
@@ -940,6 +972,17 @@ async function loadFamilies() {
     const f = fams.get(sel.value.toLowerCase());
     $('#fam-fams').innerHTML = !f ? '' : `<div class="btns" style="margin-top:6px">${f.hasLink ? `<span class="small muted">${esc(f.family)} family already has a link ✓ (copy it from the list above)</span>` : `<button class="btn solid sm" data-act="fam-make" data-email="${esc(f.email)}" data-label="${esc(f.family)}">Make link: ${esc(f.family)} family</button>`}</div>`;
   };
+}
+
+// A swimmer here with another family: let that family see the swimmer's heats, lanes and times at this meet.
+function famMates(F, live) {
+  const sw = F.swimmers.filter((x) => x.rosterId);
+  return `<h4 style="margin:14px 0 4px">Swimmer here with another family</h4>
+    <p class="small muted" style="margin:0 0 6px">That family also sees this swimmer's heats, lanes, seed times and results, at this meet only. Check with the swimmer's parents first. Families can also share their own swimmer from their page.</p>
+    ${F.mates.length ? `<ul class="small" style="padding-left:18px">${F.mates.map((m) => `<li style="margin:6px 0"><b>${esc(m.name || m.usaId)}</b> → ${esc(m.family)} family <button class="btn sm ghost" data-act="fam-mate-off" data-id="${esc(m.usaId)}" data-email="${esc(m.email)}">Remove</button></li>`).join('')}</ul>` : ''}
+    ${live.length ? `<div class="timein"><select id="fam-mate-s" aria-label="Swimmer"><option value="">— swimmer —</option>${sw.map((x) => `<option value="${esc(x.rosterId)}">${esc(x.name)}</option>`).join('')}</select>
+      <select id="fam-mate-f" aria-label="Family"><option value="">— family with a link —</option>${live.map((l) => `<option value="${esc(l.email)}">${esc(l.label)}</option>`).join('')}</select>
+      <button class="btn sm" data-act="fam-mate">Add</button></div>` : '<p class="small muted">Make that family a link first.</p>'}`;
 }
 
 // Swimmers in this meet with no roster family: name each one, with a picker to match them to a roster swimmer
@@ -1304,6 +1347,11 @@ document.addEventListener('click', async (ev) => {
     if (a === 'fam-copy') { await navigator.clipboard.writeText(t.dataset.url); toast('Link copied'); return; }
     if (a === 'fam-share') { try { await navigator.share({ title: 'NSEA Meet Day', text: `Meet Day for the ${t.dataset.label} family (private link, please don't share):`, url: t.dataset.url }); } catch { /* cancelled */ } return; }
     if (a === 'fam-match') { const v = $('#fam-m-' + t.dataset.id).value; if (!v) { toast('Pick a roster swimmer first'); return; } const r = await api('POST', '/meetday/family-match', { meet: S.meetId, swimmerId: +t.dataset.id, usaId: v }); toast(`${t.dataset.name} matched to ${r.name}`); loadFamilies(); return; }
+    if (a === 'fam-mate' || a === 'fam-mate-off') {
+      const off = a === 'fam-mate-off', usaId = off ? t.dataset.id : $('#fam-mate-s').value, email = off ? t.dataset.email : $('#fam-mate-f').value;
+      if (!usaId || !email) { toast('Pick a swimmer and a family'); return; }
+      await api('POST', '/meetday/family-mate', { meet: S.meetId, usaId, email, off }); toast(off ? 'Removed' : 'Added for this meet'); loadFamilies(); return;
+    }
     if (a === 'fam-revoke') { if (!confirm(`Turn off the ${t.dataset.label} family link? It stops working on their phones right away.`)) return; await api('POST', '/meetday/family-link/revoke', { id: +t.dataset.id }); toast('Link turned off'); loadFamilies(); return; }
     if (a === 'mm-copy') { await navigator.clipboard.writeText($('#mm-url').value); toast('Address copied'); return; }
     if (a === 'save-times') {
@@ -1457,6 +1505,7 @@ document.addEventListener('click', async (ev) => {
       closeSheet(); toast('Open warm-up saved'); return;
     }
     if (a === 'assign-del') { ev.preventDefault(); await addOp('assign', { block: +t.dataset.b, coach: t.dataset.c, on: false }); return; }
+    if (a === 'copy-day') { await navigator.clipboard.writeText(dayText(t.dataset.d)); toast('Copied'); return; }
     if (a === 'copy-meet') { await navigator.clipboard.writeText(meetText()); toast('Copied'); return; }
     if (a === 'mic') { dictate(t); return; }
   } catch (e) { toast(e.message, 4000); }

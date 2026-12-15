@@ -10,6 +10,10 @@
 //   GET  /api/meetday/family/meet?id=&v=   one meet's family view ({ same: true } when v is still current), with the
 //                                          approved notes from family walls linked to the meet (worker/thanks.mjs)
 //   POST /api/meetday/family/feedback      { meet, page, text }
+//   GET  /api/meetday/family/mates         teammates this family may follow, and the ones it does
+//   POST /api/meetday/family/mates         { usaId, on } follow a teammate whose family shares them
+//   POST /api/meetday/family/share         { usaId, on } let other families follow this family's swimmer
+//   POST /api/meetday/family/day-wrap      { on } one alert with the day's wrap-up
 //   GET  /api/meetday/family/push-key      Web Push public key
 //   POST /api/meetday/family/push          { sub } subscribe this phone / { sub, off: true } unsubscribe
 //   GET  /api/meetday/family/alerts        recent alerts (the service worker shows them when a push arrives)
@@ -21,6 +25,7 @@ import { familyView, findSwimmers, familyViewOn, infoText, familyInfo } from './
 import { cutOrder, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { familySwimmers } from './families.mjs';
 import { meetNotes } from './thanks.mjs';
+import { dayWrap, dayOver, evShort } from '../public/meetday/daywrap.mjs';
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 const MEET = /^[a-z0-9][a-z0-9-]{2,60}$/;
@@ -59,6 +64,13 @@ function followMap(pkg, roster, rows) {
   }
   return { map: m, v: rows.map((f) => `${f.usaId}@${f.at}`).sort().join(',') };
 }
+// Teammates this family sees at a meet: shared by their own family, or set up by a coach for this meet.
+async function mateRows(env, email, meet) {
+  const r = await env.DB.prepare(`SELECT DISTINCT m.usa_id, s.name FROM meetday_family_mate m JOIN roster_swimmer s ON s.usa_id = m.usa_id
+      LEFT JOIN meetday_family_share h ON h.usa_id = m.usa_id WHERE m.email = ? AND (m.meet_id = ? OR (m.meet_id = '' AND h.usa_id IS NOT NULL))`).bind(String(email || '').toLowerCase(), meet).all();
+  return r.results;
+}
+const matesOf = async (env, email, st, id, mine) => new Set([...findSwimmers(st.pkg, await mateRows(env, email, id))].filter((x) => !mine.has(x)));
 // Standards a child can follow: the ones in a loaded meet's standards for their sex and age group (the latest meet
 // they're in), else every standard in the latest meet.
 async function followOptions(env, child) {
@@ -84,19 +96,19 @@ const lastName = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0];
 async function linkOf(env, req, url) {
   const k = String(req.headers.get('x-family-key') || url.searchParams.get('k') || '');
   if (!TOKEN.test(k)) return null;
-  const l = await env.DB.prepare(`SELECT id, email, label, revoked_at, last_seen_at FROM meetday_family_link WHERE token = ?`).bind(k).first();
+  const l = await env.DB.prepare(`SELECT id, email, label, revoked_at, last_seen_at, day_wrap FROM meetday_family_link WHERE token = ?`).bind(k).first();
   if (!l || l.revoked_at) return null;
   return l;
 }
-// Meets this family can open: family view on, not long over, with at least one of their swimmers in it.
-async function familyMeets(env, roster) {
+// Meets this family can open: family view on, not long over, with at least one of their swimmers (or a teammate they follow) in it.
+async function familyMeets(env, roster, email) {
   const r = await env.DB.prepare(`SELECT id, name, start_date, end_date FROM meetday_meet WHERE end_date >= date('now', '-14 days') ORDER BY start_date`).all();
   const out = [];
   for (const m of r.results) {
     const st = await meetState(env, m.id);
     if (!st || !st.on) continue;
     const mine = findSwimmers(st.pkg, roster);
-    if (!mine.size) continue;
+    if (!mine.size && !(await matesOf(env, email, st, m.id, mine)).size) continue;
     out.push({ id: m.id, name: st.pkg.name, short: st.pkg.short || st.pkg.name, start: m.start_date, end: m.end_date, swims: st.model.rows.filter((x) => mine.has(x.swimmerId) && !x.scratched).length, st, mine });
   }
   return out;
@@ -126,7 +138,15 @@ export async function handleMeetdayFamilyPage(req, env, url) {
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-cache', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' } });
 }
 
-const VIEW = 2;
+// Is a swimmer shared with other families, and who follows them (so their own family always knows).
+async function sharing(env, usaId) {
+  const on = await env.DB.prepare(`SELECT 1 AS x FROM meetday_family_share WHERE usa_id = ?`).bind(usaId).first();
+  const r = await env.DB.prepare(`SELECT coalesce(r.family_name, 'A family') AS family, t.name AS meet FROM meetday_family_mate m LEFT JOIN roster_family r ON r.email = m.email
+      LEFT JOIN meetday_meet t ON t.id = m.meet_id WHERE m.usa_id = ? AND (m.meet_id = '' OR t.end_date >= date('now', '-14 days')) ORDER BY family`).bind(usaId).all();
+  return { shared: !!on, followers: r.results.filter((x) => x.meet || on).map((x) => ({ family: x.family, meet: x.meet || null })) };
+}
+
+const VIEW = 3;
 export async function handleMeetdayFamily(req, env, url) {
   const path = url.pathname.replace(/^\/api\/meetday\/family/, '') || '/';
   if (path === '/push-key' && req.method === 'GET') return json({ key: (await vapidKeys(env)).pub });
@@ -148,7 +168,7 @@ export async function handleMeetdayFamily(req, env, url) {
     return manifestResponse(k);
   }
   if (req.method === 'GET' && path === '/me') {
-    const meets = await familyMeets(env, roster);
+    const meets = await familyMeets(env, roster, link.email);
     return json({ family: link.label || '', swimmers: roster.map((s) => s.name), meets: meets.map(({ st, mine, ...m }) => m) });
   }
   if (req.method === 'GET' && path === '/meet') {
@@ -157,15 +177,16 @@ export async function handleMeetdayFamily(req, env, url) {
     const st = await meetState(env, id);
     if (!st || !st.on) return fail(404, 'This meet is not open to families.');
     const mine = findSwimmers(st.pkg, roster);
-    if (!mine.size) return fail(404, 'None of your swimmers are in this meet.');
+    const mates = await matesOf(env, link.email, st, id, mine);
+    if (!mine.size && !mates.size) return fail(404, 'None of your swimmers are in this meet.');
     const fol = followMap(st.pkg, roster, await followRows(env, link.email));
     // Family wall notes for this meet (good-luck notes): team and group notes, plus notes to this family's swimmers.
     const keys = new Set(st.pkg.swimmers.filter((s) => mine.has(s.id)).map((s) => (s.usaId ? String(s.usaId) : 'm:' + s.id)));
     const wall = await meetNotes(env, id, keys).catch(() => null);
     // VIEW: raise it when familyView's output changes, so phones holding an older copy fetch again.
-    const v = `${VIEW}|${st.v}|${[...mine].sort().join('.')}|${fol.v}|${wall ? hashOf(JSON.stringify(wall)) : '-'}`;
+    const v = `${VIEW}|${st.v}|${[...mine].sort().join('.')}|${fol.v}|${[...mates].sort().join('.')}|${link.day_wrap}|${wall ? hashOf(JSON.stringify(wall)) : '-'}`;
     if (url.searchParams.get('v') === v) return json({ same: true, v });
-    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map), wall });
+    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map, mates), dayWrap: !!link.day_wrap, wall });
   }
   // What to follow for each child: time standards, team records, Top 10. Saved for the season, used at every meet.
   if (req.method === 'GET' && path === '/follow') {
@@ -174,7 +195,7 @@ export async function handleMeetdayFamily(req, env, url) {
     for (const x of roster) {
       const f = rows.find((r) => r.usaId === x.usa_id);
       const o = await followOptions(env, x);
-      children.push({ usaId: x.usa_id, name: x.name, group: o.group, options: o.options, custom: !!f, cuts: f ? f.cuts : [], records: f ? f.records : true, top10: f ? f.top10 : true });
+      children.push({ usaId: x.usa_id, name: x.name, group: o.group, options: o.options, custom: !!f, cuts: f ? f.cuts : [], records: f ? f.records : true, top10: f ? f.top10 : true, ...(await sharing(env, x.usa_id)) });
     }
     return json({ children });
   }
@@ -190,6 +211,36 @@ export async function handleMeetdayFamily(req, env, url) {
     await env.DB.prepare(`INSERT INTO meetday_family_follow (email, usa_id, cuts, records, top10, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'))
         ON CONFLICT(email, usa_id) DO UPDATE SET cuts = excluded.cuts, records = excluded.records, top10 = excluded.top10, updated_at = excluded.updated_at`)
       .bind(link.email.toLowerCase(), x.usa_id, JSON.stringify(cuts), b.records === false ? 0 : 1, b.top10 === false ? 0 : 1).run();
+    return json({ ok: true });
+  }
+  // Teammates: only swimmers whose own family shares them can be picked here.
+  if (req.method === 'GET' && path === '/mates') {
+    const own = new Set(roster.map((s) => s.usa_id));
+    const r = await env.DB.prepare(`SELECT h.usa_id, s.name, EXISTS (SELECT 1 FROM meetday_family_mate m WHERE m.usa_id = h.usa_id AND m.email = ? AND m.meet_id = '') AS following
+        FROM meetday_family_share h JOIN roster_swimmer s ON s.usa_id = h.usa_id WHERE s.status = 'active' ORDER BY s.name`).bind(link.email.toLowerCase()).all();
+    return json({ mates: r.results.filter((x) => !own.has(x.usa_id)).map((x) => ({ usaId: x.usa_id, name: x.name, following: !!x.following })) });
+  }
+  if (req.method === 'POST' && path === '/mates') {
+    let b = {}; try { b = await req.json(); } catch { /* empty */ }
+    const id = String(b.usaId || ''), email = link.email.toLowerCase();
+    if (!b.on) { await env.DB.prepare(`DELETE FROM meetday_family_mate WHERE email = ? AND usa_id = ? AND meet_id = ''`).bind(email, id).run(); return json({ ok: true }); }
+    const s = await env.DB.prepare(`SELECT h.usa_id FROM meetday_family_share h JOIN roster_swimmer s ON s.usa_id = h.usa_id WHERE h.usa_id = ? AND s.status = 'active'`).bind(id).first();
+    if (!s) return fail(404, 'That swimmer’s family isn’t sharing their swims.');
+    await env.DB.prepare(`INSERT OR IGNORE INTO meetday_family_mate (email, usa_id, meet_id, added_by) VALUES (?, ?, '', 'family')`).bind(email, id).run();
+    return json({ ok: true });
+  }
+  if (req.method === 'POST' && path === '/share') {
+    let b = {}; try { b = await req.json(); } catch { /* empty */ }
+    const x = roster.find((y) => y.usa_id === String(b.usaId || ''));
+    if (!x) return fail(404, 'That swimmer is not linked to your family.');
+    if (b.on) await env.DB.prepare(`INSERT OR IGNORE INTO meetday_family_share (usa_id, by_email) VALUES (?, ?)`).bind(x.usa_id, link.email.toLowerCase()).run();
+    // Off also ends the follows, so turning it on again later starts with nobody.
+    else await env.DB.batch([env.DB.prepare(`DELETE FROM meetday_family_share WHERE usa_id = ?`).bind(x.usa_id), env.DB.prepare(`DELETE FROM meetday_family_mate WHERE usa_id = ? AND meet_id = ''`).bind(x.usa_id)]);
+    return json({ ok: true });
+  }
+  if (req.method === 'POST' && path === '/day-wrap') {
+    let b = {}; try { b = await req.json(); } catch { /* empty */ }
+    await env.DB.prepare(`UPDATE meetday_family_link SET day_wrap = ? WHERE id = ?`).bind(b.on ? 1 : 0, link.id).run();
     return json({ ok: true });
   }
   if (req.method === 'POST' && path === '/feedback') {
@@ -235,7 +286,8 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     }
     const swimmers = st ? st.pkg.swimmers.map((s) => {
       const fams = [...new Map(roster.filter((x) => findSwimmers({ swimmers: [s] }, [x]).size).map((x) => [x.email.toLowerCase(), { email: x.email, family: x.family_name || x.email, hasLink: links.some((l) => !l.revoked_at && l.email.toLowerCase() === x.email.toLowerCase()) }])).values()];
-      return { id: s.id, name: s.name, usaId: s.usaId || null, families: fams };
+      const rid = (roster.find((x) => findSwimmers({ swimmers: [s] }, [x]).size) || {}).usa_id || null;
+      return { id: s.id, name: s.name, usaId: s.usaId || null, rosterId: rid, families: fams };
     }).sort((a, b) => a.name.localeCompare(b.name)) : [];
     // For swimmers with no roster family: roster swimmers who do have a family and aren't already matched in this meet,
     // best guesses (same last name) first, so a coach can match them by hand (POST /meetday/family-match).
@@ -256,7 +308,9 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     }
     const fb = (await env.DB.prepare(`SELECT f.id, f.meet_id AS meet, f.page, f.text, f.created_at AS at, coalesce(l.label, r.family_name, l.email) AS family
         FROM meetday_feedback f JOIN meetday_family_link l ON l.id = f.link_id LEFT JOIN roster_family r ON r.email = l.email ORDER BY f.id DESC LIMIT 100`).all()).results;
-    return json({ links: out, swimmers, rosterChoices, feedback: fb, on: st ? st.on : false, infoText: st ? infoText(familyInfo(st.pkg, st.ops, { fallback: true })) : '', infoSaved: st ? familyInfo(st.pkg, st.ops).length > 0 : false });
+    const mates = !st ? [] : (await env.DB.prepare(`SELECT m.email, m.usa_id AS usaId, s.name, m.added_by AS by, coalesce(r.family_name, m.email) AS family FROM meetday_family_mate m
+        LEFT JOIN roster_swimmer s ON s.usa_id = m.usa_id LEFT JOIN roster_family r ON r.email = m.email WHERE m.meet_id = ? ORDER BY s.name`).bind(meet).all()).results;
+    return json({ mates, links: out, swimmers, rosterChoices, feedback: fb, on: st ? st.on : false, infoText: st ? infoText(familyInfo(st.pkg, st.ops, { fallback: true })) : '', infoSaved: st ? familyInfo(st.pkg, st.ops).length > 0 : false });
   }
   if (method === 'POST' && path === '/meetday/family-link') {
     const email = String(body.email || '').toLowerCase().trim();
@@ -287,6 +341,22 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     cache.delete(meet);
     await audit('meetday', 'match swimmer', `${meet}: ${sw.name} = ${r.name}`);
     return json({ ok: true, name: r.name });
+  }
+  // A swimmer at this meet with another family: that family sees the swimmer's heats, lanes and times, this meet only.
+  if (method === 'POST' && path === '/meetday/family-mate') {
+    const meet = String(body.meet || ''), usaId = String(body.usaId || ''), email = String(body.email || '').toLowerCase().trim();
+    if (!MEET.test(meet) || !usaId || !email) return fail(400, 'Pick a swimmer and a family.');
+    const sw = await env.DB.prepare(`SELECT name FROM roster_swimmer WHERE usa_id = ?`).bind(usaId).first();
+    if (body.off) await env.DB.prepare(`DELETE FROM meetday_family_mate WHERE email = ? AND usa_id = ? AND meet_id = ?`).bind(email, usaId, meet).run();
+    else {
+      const st = await meetState(env, meet);
+      if (!st || !sw || !findSwimmers(st.pkg, [{ usa_id: usaId, name: sw.name }]).size) return fail(404, 'That swimmer is not in this meet.');
+      if (!(await env.DB.prepare(`SELECT 1 AS x FROM meetday_family_link WHERE lower(email) = ? AND revoked_at IS NULL`).bind(email).first())) return fail(404, 'That family has no Meet Day link yet. Make one first.');
+      if (await env.DB.prepare(`SELECT 1 AS x FROM family_swimmer WHERE lower(email) = ? AND usa_id = ?`).bind(email, usaId).first()) return fail(409, `${sw.name} is already that family's own swimmer.`);
+      await env.DB.prepare(`INSERT OR IGNORE INTO meetday_family_mate (email, usa_id, meet_id, added_by) VALUES (?, ?, ?, ?)`).bind(email, usaId, meet, me.email).run();
+    }
+    await audit('meetday', body.off ? 'stop teammate view' : 'teammate view', `${meet}: ${sw ? sw.name : usaId} for ${email}`);
+    return json({ ok: true });
   }
   if (method === 'POST' && path === '/meetday/family-link/revoke') {
     const id = +body.id;
@@ -331,7 +401,7 @@ function meetNow(tz, date = new Date()) {
 }
 const clockMin = (s) => { const m = String(s || '').match(/(\d{1,2}):(\d{2})\s*([AP]M)/i); if (!m) return null; let h = +m[1] % 12; if (/p/i.test(m[3])) h += 12; return h * 60 + +m[2]; };
 const fmt = (cs) => { if (cs == null) return ''; const m = Math.floor(cs / 6000), s = ((cs % 6000) / 100).toFixed(2); return m ? `${m}:${s.padStart(5, '0')}` : s; };
-const shortEv = (s) => String(s.title || '').replace(/^(Girls|Boys|Women|Men|Mixed)\s+/i, '').replace(/^(\d+ & (Under|Over)|\d+-\d+|Open)\s+/i, '');
+const shortEv = (s) => evShort(s.title);
 
 // Alerts for one family's swims right now. Returns [{ key, title, body, silent }]; `silent` ones are recorded only
 // (a baseline for heat/lane changes). Exported for tests.
@@ -359,15 +429,26 @@ export function alertsFor(view, now, recentResult) {
   return out;
 }
 
+// One alert when a family's day is over, for families who turned it on. Exported for tests.
+export function dayWrapAlert(view, now) {
+  if (!view.days.some((d) => d.day === now.day) || !dayOver(view, now.day, now.min)) return null;
+  const W = dayWrap(view, now.day);
+  if (!W.any) return null;
+  const name = new Date(now.day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  const line = (p) => [`${p.swims} swim${p.swims > 1 ? 's' : ''}`, p.best ? `${p.best} best time${p.best > 1 ? 's' : ''}` : '', p.drop ? `${fmt(p.drop)} dropped` : '', p.cuts.length ? `New: ${p.cuts.join(', ')}` : ''].filter(Boolean).join(' · ');
+  const body = W.swimmers.map((p) => (W.swimmers.length > 1 ? `${p.name.split(' ')[0]}: ` : '') + line(p)).join('\n') || `${W.relays.length} relay${W.relays.length > 1 ? 's' : ''}`;
+  return { key: `day|${now.day}`, title: `${name} wrap-up${W.swimmers.length === 1 ? ': ' + W.swimmers[0].name.split(' ')[0] : ''}`, body };
+}
+
 // Cron (every minute): for meets running today with family view on and at least one subscribed phone, send new alerts.
 export async function runFamilyAlerts(env, fetchImpl = fetch, date = new Date()) {
-  const subs = (await env.DB.prepare(`SELECT p.id, p.link_id, p.endpoint, l.email FROM meetday_push p JOIN meetday_family_link l ON l.id = p.link_id WHERE l.revoked_at IS NULL AND p.fails < 5`).all()).results;
+  const subs = (await env.DB.prepare(`SELECT p.id, p.link_id, p.endpoint, l.email, l.day_wrap FROM meetday_push p JOIN meetday_family_link l ON l.id = p.link_id WHERE l.revoked_at IS NULL AND p.fails < 5`).all()).results;
   if (!subs.length) return { sent: 0 };
   const meets = (await env.DB.prepare(`SELECT id FROM meetday_meet WHERE start_date <= date('now', '+1 day') AND end_date >= date('now', '-1 day')`).all()).results;
   if (!meets.length) return { sent: 0 };
   let keys = null, sent = 0;
   const byLink = new Map();
-  for (const s of subs) (byLink.get(s.link_id) || byLink.set(s.link_id, { email: s.email, subs: [] }).get(s.link_id)).subs.push(s);
+  for (const s of subs) (byLink.get(s.link_id) || byLink.set(s.link_id, { email: s.email, wrap: !!s.day_wrap, subs: [] }).get(s.link_id)).subs.push(s);
   for (const m of meets) {
     const st = await meetState(env, m.id);
     if (!st || !st.on) continue;
@@ -379,7 +460,8 @@ export async function runFamilyAlerts(env, fetchImpl = fetch, date = new Date())
       const mine = findSwimmers(st.pkg, roster);
       if (!mine.size) continue;
       const view = familyView(st.pkg, st.model, mine, st.ops, followMap(st.pkg, roster, await followRows(env, L.email)).map);
-      const list = alertsFor(view, now, recent);
+      const list = alertsFor(view, now, recent), day = L.wrap ? dayWrapAlert(view, now) : null;
+      if (day) list.push(day);
       if (!list.length) continue;
       const had = new Set((await env.DB.prepare(`SELECT key FROM meetday_push_sent WHERE link_id = ? AND meet_id = ?`).bind(linkId, m.id).all()).results.map((x) => x.key));
       let fresh = 0;

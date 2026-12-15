@@ -3,7 +3,10 @@
 //
 // Decisions (JP, Nov 26 2026):
 //  * Their own swimmer(s): every swim with heat, lane, seed, estimated start, results and time dropped.
-//  * Teammates: names in a team heat/lane list, never their times.
+//  * Teammates: names in a team heat/lane list, never their times, except:
+//  * A teammate the family follows (JP, Dec 15 2026): heats, lanes, seeds and results, as in Meet Mobile. Their own family
+//    allowed it, or a coach set it up for this meet. Never what that family follows, best times, new standards,
+//    records or a DQ reason.
 //  * Results show live, labeled unofficial until the session is official.
 //  * New cuts show live; team records and Top 10 only once official.
 //  * Families can choose, per child, which standards and whether team records / Top 10 to follow (JP, Dec 1 2026).
@@ -60,7 +63,7 @@ export function targetsFor(swim, refs, f) {
 }
 
 // follow: Map(meet swimmer id -> { cuts, records, top10 }) for children whose family chose what to follow.
-export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
+export function familyView(pkg, model, mine, ops = [], follow = new Map(), mates = new Set()) {
   const P = { ...pkg, sessions: model.sessions, events: model.events };
   const blocks = blocksOf(model.sessions);
   const swimmerName = (id) => first(model.swimmers.get(id));
@@ -69,8 +72,9 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
   for (const B of blocks) for (const it of blockFlow(P, B, model.rows)) for (const h of it.heatGroups) for (const r of h.rows) when.set(r.id, { start: h.start || it.start || null, est: !!h.est || !h.start, pool: it.pool || '', eventStart: it.start || null, of: h.of || it.heats || null });
 
   const isMine = (r) => (r.relay ? (r.legs || []).some((x) => mine.has(x)) : mine.has(r.swimmerId));
+  const matesIn = (r) => (r.relay ? (r.legs || []) : [r.swimmerId]).filter((x) => mates.has(x) && !mine.has(x));
   const sessionOf = new Map(model.sessions.map((s) => [s.n, s]));
-  const swims = [], team = [];
+  const swims = [], team = [], mateSwims = [];
   for (const r of model.rows) {
     const s = sessionOf.get(r.session);
     if (!s || s.nsea === false) continue;
@@ -103,6 +107,10 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
         finals: r.finals && model.finalsRules && model.finalsRules.families !== false && !r.scratched ? { heat: r.finals.heat, tie: r.finals.tie, seed: r.finals.seed, rank: r.finals.rank, of: r.finals.of, up: r.finals.up, prelim: r.finals.prelim } : null,
       });
     }
+    else if (matesIn(r).length) {
+      const res = r.result && !r.scratched ? r.result : null;
+      mateSwims.push({ ...base, mates: matesIn(r), seed: r.seed ?? null, scratched: !!r.scratched, isFinal: !!r.isFinal, result: res ? { time: res.time ?? null, status: res.status || null, official: !!r.official } : null });
+    }
     if (!r.scratched) team.push({ ...base, name: r.relay ? `${pkg.teamName || 'NSEA'} ${r.relay} relay` : swimmerName(r.swimmerId), mine: isMine(r) });
   }
   const days = [];
@@ -118,7 +126,7 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
       owu: B.owu ? {
         opens: B.owu.opens || null, groups: B.owu.groups.map((g) => ({ label: owuGroupLabel(g), time: g.time })),
         extra: B.owu.extra || null, note: B.owu.note || '',
-        arrive: (() => { const arr = owuArrivals(B, model.rows); return [...mine].filter((id) => arr.has(id)).map((id) => ({ swimmer: id, name: swimmerName(id), time: arr.get(id) ? arr.get(id).time : null, label: arr.get(id) ? arr.get(id).label : '' })); })(),
+        arrive: (() => { const arr = owuArrivals(B, model.rows); return [...new Set([...mine, ...mates])].filter((id) => arr.has(id)).map((id) => ({ swimmer: id, name: swimmerName(id), time: arr.get(id) ? arr.get(id).time : null, label: arr.get(id) ? arr.get(id).label : '' })); })(),
       } : null,
       pools: B.sessions.map((s) => ({ n: s.n, pool: B.multi ? poolName(s) : '', start: s.start || null, finish: s.finish || null, official: !!(model.official.get(s.n) || {}).on })),
     });
@@ -127,7 +135,8 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map()) {
     meet: { id: pkg.id, name: pkg.name, short: pkg.short || pkg.name, venue: pkg.venue || '', host: pkg.host || '', start: pkg.start, end: pkg.end, course: pkg.course || 'SCY', team: pkg.teamName || 'NSEA' },
     info: familyInfo(pkg, ops),
     swimmers: [...mine].map((id) => model.swimmers.get(id)).filter(Boolean).map((s) => ({ id: s.id, name: first(s), age: s.age ?? null })),
-    days, swims, team,
+    days, swims, team, mateSwims,
+    mates: [...mates].filter((id) => !mine.has(id)).map((id) => model.swimmers.get(id)).filter(Boolean).map((s) => ({ id: s.id, name: first(s) })),
     finals: model.finalsRules && model.finalsRules.families !== false && model.psych ? { printed: model.psych.printed || null, rules: model.finalsRules.heats.map((h) => ({ name: h.name, ages: h.ages || null })) } : null,
   };
 }

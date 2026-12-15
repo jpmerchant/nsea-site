@@ -589,8 +589,9 @@ export function sessionSummary(model, session) {
 
 // ---------- meet wrap-up ----------
 // Whole meet: each swimmer/event counted once (the faster of prelims and finals) for best times and drops.
-export function meetSummary(model) {
-  const rows = model.rows.filter((r) => !r.scratched);
+export function meetSummary(model, sessions = null) {
+  const only = sessions && new Set(sessions);
+  const rows = model.rows.filter((r) => !r.scratched && (!only || only.has(r.session)));
   const swum = rows.filter((r) => r.result && (r.result.time != null || r.result.status !== 'OK'));
   const timed = swum.filter((r) => r.result.time != null && !r.relay);
   const byEv = new Map();
@@ -620,6 +621,16 @@ export function meetSummary(model) {
     starred: rows.filter((r) => r.starred), tags, untagged: byTag.get('') || [], swimNotes,
     official: rows.length > 0 && rows.every((r) => r.official),
   };
+}
+
+// ---------- day wrap-up ----------
+// Every session of one day: the session wrap-up's sections, with each swimmer/event counted once, as in the meet wrap-up.
+export function daySummary(model, sessions) {
+  const X = sessionSummary(model, sessions), W = meetSummary(model, sessions);
+  const k = ({ r, f }) => `${r.swimmerId}|${r.event}|${f.label}`;
+  const got = new Set([...W.records, ...W.top10, ...W.cuts].map(k)), close = new Map();
+  for (const c of X.close) if (!got.has(k(c)) && !(close.has(k(c)) && close.get(k(c)).miss <= c.miss)) close.set(k(c), c);
+  return { ...X, events: W.events, best: W.best, drop: W.drop, pctBest: W.pctBest, records: W.records, top10: W.top10, cuts: W.cuts, close: [...close.values()] };
 }
 
 // Time typed on a phone keypad: "5912" -> 59.12, "21533" -> 2:15.33, "1:02.4" -> 1:02.40

@@ -1,6 +1,7 @@
 // NSEA Meet Day for families. Opened from a private link (/meetday/f/<key>/) that a coach made in Meet Day › Tools ›
-// Families. Read-only: the server sends only this family's swimmers in full plus teammates' names (worker/meetday-family.mjs).
+// Families. Read-only: the server sends only this family's swimmers in full, teammates' names, and the swims of a teammate they follow (worker/meetday-family.mjs).
 // Keeps the last copy on the phone so it opens with no signal, and checks for changes every 25 seconds.
+import { dayWrap, dayOver, evShort } from './daywrap.mjs';
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -211,19 +212,21 @@ function renderToday(V, dayArg) {
   const isToday = day === todayIso(), now = nowMin();
   const left = list.filter((s) => !s.result && !s.scratched);
   const next = isToday ? left.find((s) => (clockMin(s.start) ?? 9999) >= now - 3) : null;
-  const D = V.days.find((d) => d.day === day);
+  const D = V.days.find((d) => d.day === day), wrapped = dayDone(V, day);
   const nextHtml = next ? (() => { const m = clockMin(next.start) - now; return `<div class="card next"><p class="kicker">Next up${many(V) ? ' · ' + esc(next.name) : ''}</p><h2>${esc(evName(next.title))}</h2>
       <div class="big">${next.heat ? `Heat ${next.heat}` : 'Heat TBD'}${next.lane ? ` · Lane ${next.lane}` : ''}</div>
       <div class="sub">${next.pool ? esc(next.pool) + ' · ' : ''}${next.start ? `about ${hm(next.start)}${m > 0 ? ` (in ~${m < 90 ? m + ' min' : Math.round(m / 60) + ' h'})` : ' (any minute)'}` : 'time TBD'}${next.est ? ' · estimated' : ''}</div></div>`; })() : '';
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>${isToday ? 'Today' : esc(dayName(day))}</h1>
-    <p class="small muted" style="margin:2px 0 0">${esc(V.swimmers.map((s) => s.name).join(' · '))} · ${followLine(V)}</p></div>
+    <p class="small muted" style="margin:2px 0 0">${esc((V.swimmers.length ? V.swimmers : V.mates || []).map((s) => s.name).join(' · '))} · ${followLine(V)}</p></div>
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
+    ${wrapped ? recap(V, day) : ''}
     ${wallCard(V)}
-    ${D ? D.blocks.filter((b) => list.some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.owu ? owuCard(b, V) : b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
+    ${D ? D.blocks.filter((b) => [...list, ...(V.mateSwims || [])].some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.owu ? owuCard(b, V) : b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
     ${finalsCard(list, V)}
-    ${list.length ? list.map((s) => swimCard(s, V, { soon: s === next })).join('') : '<div class="card"><p class="muted">No swims this day.</p></div>'}
-    ${recap(V, day)}
+    ${list.length ? list.map((s) => swimCard(s, V, { soon: s === next })).join('') : V.swimmers.length ? '<div class="card"><p class="muted">No swims this day.</p></div>' : ''}
+    ${mateCard(V, day)}
+    ${wrapped ? '' : recap(V, day)}
     <p class="small muted">Times are unofficial until the meet makes them official. Heat start times marked “estimated” are our best guess from the meet timeline; listen for the call to the blocks.</p>`;
 }
 
@@ -244,22 +247,35 @@ function wallCard(V) {
     ${list.length > 3 ? `<details><summary class="small">Show all ${list.length}</summary><ul>${list.slice(3).map(one).join('')}</ul></details>` : ''}${send}</div>`;
 }
 
+// Done: every swim is in and, today, no later session they could still make (finals after prelims).
+const dayDone = (V, day) => (day < todayIso() ? dayWrap(V, day).allIn : day === todayIso() && dayOver(V, day, nowMin()));
+// The day's wrap-up: each swimmer's swims, time dropped and new standards. Moves to the top once every swim is in.
 function recap(V, day) {
-  const sw = V.swims.filter((s) => s.day === day && !s.relay && s.result && s.result.time != null);
-  if (!sw.length) return '';
-  const rows = V.swimmers.map((p) => {
-    const mine = sw.filter((s) => s.swimmer === p.id);
-    if (!mine.length) return '';
-    const best = mine.filter((s) => s.best).length, drop = mine.reduce((n, s) => n + (s.dEntry != null && s.dEntry < 0 ? -s.dEntry : 0), 0);
-    const cuts = [...new Set(mine.flatMap((s) => s.cuts.map((c) => `${c.text || c.label} (${evName(s.title).replace(/^\d+ & (Under|Over) |^\d+-\d+ |^Open /, '')})`)))];
-    const hon = mine.flatMap((s) => s.honors.map((h) => `${h.label} · ${evName(s.title).replace(/^\d+ & (Under|Over) |^\d+-\d+ |^Open /, '')}`));
-    return `<tr><td><b>${esc(p.name)}</b><div class="small muted">${mine.length} swim${mine.length > 1 ? 's' : ''} · ${best} best time${best === 1 ? '' : 's'}</div>
-      ${cuts.length ? `<div class="small">New standards: ${esc(cuts.join(', '))}</div>` : ''}${hon.length ? `<div class="small"><b>${esc(hon.join(' · '))}</b></div>` : ''}</td><td class="num">${drop ? '−' + fmt(drop) : ''}<div class="small muted">${drop ? 'dropped' : ''}</div></td></tr>`;
-  }).join('');
-  const allDone = V.swims.filter((s) => s.day === day && !s.scratched).every((s) => s.result);
-  return `<div class="card recap"><h3>${allDone ? 'End of day' : 'So far today'}</h3><table>${rows}</table>
-    <p class="small muted" style="margin:6px 0 0">Records and Top 10 show once results are official.${navigator.share ? '' : ' Screenshot to share.'}</p>
+  const W = dayWrap(V, day);
+  if (!W.any) return '';
+  const tag = (s) => `${s.isFinal ? ' <span class="small muted">final</span>' : s.round === 'Prelims' ? ' <span class="small muted">prelims</span>' : ''}`;
+  const resTxt = (s) => (s.result.time != null ? fmt(s.result.time) : esc(s.result.status || ''));
+  const row = (s) => `<tr><td>${esc(evShort(s.title))}${tag(s)}${s.best ? ' <span class="pill best">Best time</span>' : ''}</td><td class="num">${resTxt(s)}</td><td class="num ${s.dEntry < 0 ? 'drop' : 'add'}">${s.result.time != null ? esc(sgn(s.dEntry)) : ''}</td></tr>`;
+  const person = (p) => `<div class="daywho"><b>${esc(p.name)}</b> <span class="small muted">${p.swims} swim${p.swims > 1 ? 's' : ''}${p.best ? ` · ${p.best} best time${p.best > 1 ? 's' : ''}` : ''}${p.drop ? ` · ${fmt(p.drop)} dropped` : ''}</span></div>
+    <table>${p.rows.map(row).join('')}</table>
+    ${p.cuts.length ? `<div class="small">New standards: ${esc(p.cuts.join(', '))}</div>` : ''}${p.honors.length ? `<div class="small"><b>${esc(p.honors.join(' · '))}</b></div>` : ''}`;
+  const name = new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+  const off = [...W.swimmers.flatMap((p) => p.rows), ...W.relays].every((s) => s.result.official);
+  return `<div class="card recap"><h3>${dayDone(V, day) ? `${name} wrap-up` : day === todayIso() ? 'So far today' : `${name} so far`}${off ? '' : ' <span class="pill unoff">Unofficial</span>'}</h3>
+    ${W.swimmers.map(person).join('')}
+    ${W.relays.length ? `<div class="daywho"><b>Relays</b></div><table>${W.relays.map((s) => `<tr><td>${esc(s.relay)} · ${esc(evShort(s.title))}</td><td class="num">${resTxt(s)}</td></tr>`).join('')}</table>` : ''}
+    <p class="small muted" style="margin:6px 0 0">Change is against the entry time.${off ? '' : ' Records and Top 10 show once results are official.'}${navigator.share ? '' : ' Screenshot to share.'}</p>
     ${navigator.share ? `<div class="btns" style="margin-top:6px"><button class="btn sm" data-act="share-recap" data-d="${day}">Share</button></div>` : ''}</div>`;
+}
+// Teammates this family follows: heats, lanes, seeds and results only.
+function mateCard(V, day) {
+  if (!V.mates || !V.mates.length) return '';
+  const one = (s) => { const r = s.result;
+    return `<tr><td>${esc(s.relay ? `${s.relay} relay · ` : '')}${esc(evShort(s.title))}${s.isFinal ? ' <span class="small muted">final</span>' : s.round === 'Prelims' ? ' <span class="small muted">prelims</span>' : ''}
+      <div class="small muted">${s.scratched ? 'Scratched' : [s.heat ? `Heat ${s.heat}` : 'Heat TBD', s.lane ? `Lane ${s.lane}` : '', s.pool, s.start ? `about ${hm(s.start)}` : '', s.seed != null ? `seed ${fmt(s.seed)}` : ''].filter(Boolean).map(esc).join(' · ')}</div></td>
+      <td class="num">${r ? `<b>${r.time != null ? fmt(r.time) : esc(r.status || '')}</b>${r.official ? '' : '<div class="small muted">unofficial</div>'}` : ''}</td></tr>`; };
+  return V.mates.map((m) => { const list = ordered(V.mateSwims.filter((s) => s.day === day && s.mates.includes(m.id)));
+    return list.length ? `<div class="card recap matecard"><p class="kicker">Teammate</p><h3>${esc(m.name)}</h3><table>${list.map(one).join('')}</table></div>` : ''; }).join('');
 }
 function recapText(V, day) {
   const L = [`${V.meet.short} · ${dayName(day)}`];
@@ -274,7 +290,7 @@ function renderMeet(V) {
   ${V.days.map((d) => { const list = ordered(V.swims.filter((s) => s.day === d.day));
     return `<h2 style="margin-top:16px">${esc(dayName(d.day))}</h2>
     ${d.blocks.map((b) => `<p class="wu"><b>${esc(b.name)}</b>${b.owu ? ` · open warm-up${b.owu.opens ? ', pool opens ' + esc(hm(b.owu.opens)) : ''}${b.owu.arrive.filter((a) => a.time).map((a) => ` · ${many(V) ? esc(a.name.split(' ')[0]) + ' ' : ''}arrive by ${esc(hm(a.time))}`).join('')}` : b.warmup ? ` · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}` : ''}${b.start ? ` · events ${esc(hm(b.start))}${b.finish ? '–' + esc(hm(b.finish)) : ''}` : ''}${b.pools.length > 1 ? ' · ' + b.pools.map((p) => esc(p.pool)).join(' / ') : ''}${b.pools.every((p) => p.official) ? ' · <span class="ok-msg">official</span>' : ''}</p>`).join('')}
-    ${list.length ? list.map((s) => swimCard(s, V)).join('') : '<p class="small muted">No swims this day.</p>'}`; }).join('')}`;
+    ${list.length ? list.map((s) => swimCard(s, V)).join('') : V.swimmers.length ? '<p class="small muted">No swims this day.</p>' : ''}${mateCard(V, d.day)}`; }).join('')}`;
 }
 
 function renderTeam(V, sessArg) {
@@ -289,7 +305,7 @@ function renderTeam(V, sessArg) {
     <div class="chips" style="margin-bottom:10px">${blocks.map((b) => `<button class="chip" data-act="sess" data-s="${b.n}" aria-pressed="${cur && b.n === cur.n}">${esc(dayShort(b.day))} · ${esc(b.name.replace(/^(Friday|Saturday|Sunday|Thursday|Monday|Tuesday|Wednesday)\s+/i, ''))}</button>`).join('')}</div>
     <div class="card">${byEv.length ? byEv.map((g) => `<div class="evhead">#${g.t.event > 9000 ? 'TT' : g.t.event} ${esc(evName(g.t.title))} <small>${g.t.pool ? esc(g.t.pool) + ' · ' : ''}${g.t.start ? 'about ' + esc(hm(g.t.start)) : ''}</small></div>
       <table class="team">${g.rows.map((t) => `<tr class="${t.mine ? 'me' : ''}"><td class="hl">${t.heat ? `H${t.heat} L${t.lane ?? '–'}` : 'TBD'}</td><td>${esc(t.name)}${t.relay && t.legs && t.legs.length ? `<div class="small muted">${t.legs.map(esc).join(', ')}</div>` : ''}</td></tr>`).join('')}</table>`).join('') : '<p class="muted">No NSEA swims in this session yet.</p>'}</div>
-    <p class="small muted">Names only; each family sees their own swimmer's times.</p>`;
+    <p class="small muted">Names only. Times show for your own swimmers, and for a teammate you follow.</p>`;
 }
 
 function renderInfo(V) {
@@ -300,10 +316,13 @@ function renderInfo(V) {
     ${V.info.map((g) => `<details class="info"><summary>${esc(g.title)}</summary><ul>${g.items.map((x) => `<li>${linkify(x)}</li>`).join('')}</ul></details>`).join('')}
     <div class="card"><h3>What we follow</h3><p class="small muted">Pick the time standards, team records and Top 10 you want to follow for each swimmer. Before each swim you'll see the targets; after it, any new ones reached. Saved for the whole season.</p>
       <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>
+    <div class="card"><h3>Follow a teammate</h3><p class="small muted">See the heats, lanes and times of a teammate whose family shares them, or share your own swimmer.</p>
+      <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>
     <div class="card"><h3>Phone alerts</h3><p class="small muted">A notification when your swimmer is about 15 minutes from swimming, when a time comes in, and when they make finals. This is new; tell us how it goes.</p>
       ${!pushOk ? `<p class="small">${ios && !standalone ? 'On iPhone, first add Meet Day to your Home Screen (Share › Add to Home Screen), open it from there, then turn alerts on.' : 'This browser can’t show alerts.'}</p>`
       : Notification.permission === 'denied' ? '<p class="small">Alerts are blocked for this site in your phone’s settings.</p>'
-      : `<div class="btns"><button class="btn ${S.pushOn ? '' : 'solid'}" data-act="push" data-on="${S.pushOn ? 0 : 1}">${S.pushOn ? 'Turn alerts off on this phone' : 'Turn on alerts'}</button></div>`}</div>
+      : `<div class="btns"><button class="btn ${S.pushOn ? '' : 'solid'}" data-act="push" data-on="${S.pushOn ? 0 : 1}">${S.pushOn ? 'Turn alerts off on this phone' : 'Turn on alerts'}</button></div>`}
+      ${S.pushOn || V.dayWrap ? `<label class="tick"><input type="checkbox" data-act="day-wrap" ${V.dayWrap ? 'checked' : ''}> Also send one wrap-up alert when our swimmers are done for the day</label>` : ''}</div>
     <div class="card"><h3>Keep it on your phone</h3><p class="small muted">${ios ? 'In Safari: Share › Add to Home Screen.' : 'In Chrome: ⋮ › Add to Home screen (or Install app).'} It opens without signal once it has loaded here. This link is private to your family; please don’t pass it on.</p></div>
     ${feedbackCard()}`;
   checkPush();
@@ -311,7 +330,7 @@ function renderInfo(V) {
 // ---------- what to follow, per child ----------
 async function renderFollow() {
   app.innerHTML = `<div class="hello"><p class="kicker">Each swimmer</p><h1>What we follow</h1></div><p class="empty">Loading…</p>`;
-  try { S.follow = await api('GET', '/follow'); } catch (e) { app.innerHTML = `<div class="card"><p>${esc(e.message)}</p><p class="small muted">This needs a signal.</p></div>`; return; }
+  try { [S.follow, S.mates] = await Promise.all([api('GET', '/follow'), api('GET', '/mates')]); } catch (e) { app.innerHTML = `<div class="card"><p>${esc(e.message)}</p><p class="small muted">This needs a signal.</p></div>`; return; }
   if (route().v !== 'follow') return;
   const kids = S.follow.children;
   app.innerHTML = `<div class="hello"><p class="kicker">${S.view ? `<a href="#/today">‹ ${esc(S.view.meet.short)}</a>` : 'Each swimmer'}</p><h1>What we follow</h1></div>
@@ -323,9 +342,20 @@ async function renderFollow() {
       <p class="kicker" style="margin-top:12px">Team boards</p>
       <label class="tick"><input type="checkbox" data-k="records" ${k.records ? 'checked' : ''}> Team records</label>
       <label class="tick"><input type="checkbox" data-k="top10" ${k.top10 ? 'checked' : ''}> Top 10</label>
-      <div class="btns" style="margin-top:10px"><button class="btn solid" data-act="fol-save" data-i="${i}">Save</button>${k.custom ? `<button class="btn ghost" data-act="fol-reset" data-i="${i}">Use the coaches' picks</button>` : ''}</div></div>`).join('')
+      <div class="btns" style="margin-top:10px"><button class="btn solid" data-act="fol-save" data-i="${i}">Save</button>${k.custom ? `<button class="btn ghost" data-act="fol-reset" data-i="${i}">Use the coaches' picks</button>` : ''}</div>
+      ${shareHtml(k)}</div>`).join('')
       : '<div class="card"><p class="muted">No swimmers are linked to your family yet.</p></div>'}
-    <p class="small muted">Records and Top 10 you reach show once results are official.</p>`;
+    <p class="small muted">Records and Top 10 you reach show once results are official.</p>
+    <div class="card"><h3>Follow a teammate</h3><p class="small muted">You'll see their heats, lanes, seed times and results at every meet, below your own swimmers. Only swimmers whose family shares them are listed.</p>
+      ${S.mates.mates.length ? S.mates.mates.map((m) => `<label class="tick"><input type="checkbox" data-act="mate" data-id="${esc(m.usaId)}" data-n="${esc(m.name)}" ${m.following ? 'checked' : ''}> ${esc(m.name)}</label>`).join('') : '<p class="small">No one is sharing yet. Another family can turn it on here, or ask a coach to set it up for a meet.</p>'}</div>`;
+}
+// This family's choice to let other families follow their swimmer, and who does.
+function shareHtml(k) {
+  const first = esc(k.name.split(' ')[0]);
+  return `<p class="kicker" style="margin-top:16px">Other families</p>
+    <label class="tick"><input type="checkbox" data-act="share" data-id="${esc(k.usaId)}" data-n="${first}" ${k.shared ? 'checked' : ''}> Let other NSEA families follow ${first}</label>
+    <p class="small muted" style="margin:0">They see heats, lanes, seed times and results. They never see what you follow, best times, new standards or why a swim was disqualified.</p>
+    ${k.followers.length ? `<p class="small" style="margin:6px 0 0">Can see ${first}'s swims: ${k.followers.map((f) => `${esc(f.family)}${f.meet ? ` (set up by a coach for ${esc(f.meet)})` : ''}`).join(', ')}</p>` : ''}`;
 }
 
 const linkify = (x) => esc(x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -379,6 +409,13 @@ document.addEventListener('click', async (ev) => {
       toast(a === 'fol-reset' ? `${k.name.split(' ')[0]}: back to the coaches' picks` : `Saved for ${k.name.split(' ')[0]}`);
       await refresh(); if (route().v === 'follow') renderFollow(); return;
     }
+    if (a === 'mate' || a === 'share') {
+      const on = t.checked; t.disabled = true;
+      try { await api('POST', a === 'mate' ? '/mates' : '/share', { usaId: t.dataset.id, on }); } catch (e) { t.checked = !on; throw e; }
+      t.disabled = false; toast(a === 'mate' ? `${on ? 'Following' : 'Not following'} ${t.dataset.n}` : on ? `Other families can follow ${t.dataset.n}` : `${t.dataset.n} is private again`);
+      refresh(); return;
+    }
+    if (a === 'day-wrap') { const on = t.checked; t.disabled = true; try { await api('POST', '/day-wrap', { on }); } catch (e) { t.checked = !on; throw e; } toast(on ? 'Day wrap-up alert on' : 'Day wrap-up alert off'); await refresh(); return; }
     if (a === 'share-recap') { try { await navigator.share({ title: 'Meet Day', text: recapText(S.view, t.dataset.d) }); } catch { /* cancelled */ } return; }
   } catch (e) { toast(e.message || 'That didn’t work'); t.disabled = false; }
 });

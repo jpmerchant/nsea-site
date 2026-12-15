@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildRefs } from '../public/admin/meet/lib/refs.mjs';
-import { derive } from '../public/admin/meet/lib/model.mjs';
+import { derive, daySummary, sessionSummary } from '../public/admin/meet/lib/model.mjs';
+import { dayWrap, dayOver } from '../public/meetday/daywrap.mjs';
 import { familyView, findSwimmers, parseInfoText, infoText, targetsFor } from '../worker/meetday-family-view.mjs';
-import { handleMeetdayFamily, handleFamilyAdmin, alertsFor, runFamilyAlerts, _clearFamilyCache } from '../worker/meetday-family.mjs';
+import { handleMeetdayFamily, handleFamilyAdmin, alertsFor, dayWrapAlert, runFamilyAlerts, _clearFamilyCache } from '../worker/meetday-family.mjs';
 import { handleMeetdayAdmin } from '../worker/meetday.mjs';
 import { handleThanksAdmin, handleThanksPublic } from '../worker/thanks.mjs';
 import { stdLabel } from '../public/admin/meet/lib/flags.mjs';
@@ -101,6 +102,45 @@ test('DQ reason for families: official first, else the coach’s slip call, neve
   assert.equal(why([op('result', { entry: '12-P-3', time: null, status: 'DQ', dqWhy: 'Not on back off wall' }), call([{ code: '2A', desc: 'No touch at turn' }])]), 'Not on back off wall');
   assert.equal(why([call([{ code: '2A', desc: 'No touch at turn' }])]), null, 'no DQ result, no reason');
   assert.deepEqual(['B', 'BB', 'A', 'AAAA', 'NC AG', 'Sectionals (max)'].map(stdLabel), ['B time', 'BB time', 'A time', 'AAAA time', 'NC AG cut', 'Sectionals (max) cut']);
+});
+
+test('a followed teammate: heats, lanes, seed and result, nothing else', () => {
+  const P = pkg(), ops = [op('result', { entry: '11-P-2', time: 5990 }), op('note', { entry: '11-P-2', text: 'SECRET note', tags: [] }), op('dq', { entry: '12-P-3', calls: [{ code: '2A', desc: 'No touch at turn' }], text: 'SECRET' }), op('result', { entry: '12-P-3', time: null, status: 'DQ' })];
+  const V = familyView(P, derive(P, ops), new Set([1]), ops, new Map([[2, { cuts: ['NC Senior'], records: true, top10: true }]]), new Set([2, 3, 1]));
+  assert.deepEqual(V.mates, [{ id: 2, name: 'Penny Lane' }, { id: 3, name: 'Rocco Reef' }], 'their own swimmer is never a teammate');
+  assert.deepEqual(V.mateSwims.map((s) => [s.event, s.heat, s.lane, s.seed, s.result]), [[11, 5, 4, 6010, { time: 5990, status: null, official: false }], [12, 1, 2, null, { time: null, status: 'DQ', official: false }]].map((x, i) => [x[0], x[1], x[2], x[3], { ...x[4], status: V.mateSwims[i].result.status }]));
+  assert.equal(V.mateSwims[1].result.status, 'DQ');
+  assert.ok(!/SECRET|No touch|targets|dEntry|"best"|"cuts"|honors|following|dqWhy/.test(JSON.stringify(V.mateSwims)));
+  assert.deepEqual(V.swims.map((s) => s.name), ['Coral Fishman'], 'kept apart from their own swims');
+  assert.deepEqual(familyView(P, derive(P, ops), new Set([1]), ops).mateSwims, []);
+});
+
+// Coral swims the 100 Back in prelims and again in finals.
+const twice = () => { const P = pkg(); P.entries.push({ id: '11-F-1', swimmerId: 1, event: 11, session: 4, round: 'Finals', heat: 1, lane: 5, seed: 6570, entrySeed: 6620, start: '06:20 PM' }); return P; };
+test('day wrap-up: an event swum twice counts once, for families and coaches', () => {
+  const P = twice(), ops = [op('result', { entry: '11-P-1', time: 6570 }), op('result', { entry: '11-F-1', time: 6540 }), op('result', { entry: '11-P-2', time: 5990 })];
+  const M = derive(P, ops), V = familyView(P, M, new Set([1]), ops), day = '2026-12-12';
+  const W = dayWrap(V, day), c = W.swimmers[0];
+  assert.deepEqual([c.swims, c.best, c.drop, c.cuts, W.allIn], [2, 1, 80, ['NC Senior cut (100 Backstroke)'], true]);
+  const D = daySummary(M, [2, 4]);
+  assert.deepEqual([D.swum, D.entries, D.events, D.best, D.drop, D.cuts.length], [3, 4, 2, 2, 100, 1]);
+  assert.deepEqual([D.cuts[0].r.id, D.pending], ['11-P-1', 1]);
+  assert.ok(sessionSummary(M, [2, 4]).drop > D.drop, 'adding up sessions would count the event twice');
+  // Missed the cut in prelims, made it in finals: not "just missed"
+  const P2 = twice(); P2.entries.at(-1).seed = 6590; // finals are seeded by the prelim time
+  const M2 = derive(P2, [op('result', { entry: '11-P-1', time: 6590 }), op('result', { entry: '11-F-1', time: 6540 })]);
+  assert.deepEqual(daySummary(M2, [2, 4]).close.filter((x) => x.f.label === 'NC Senior'), []);
+});
+
+test('day wrap-up alert: once every swim is in and no session is left that they could still make', () => {
+  const day = '2026-12-12', view = (P, ops) => familyView(P, derive(P, ops), new Set([1]), ops);
+  const one = view(pkg(), [op('result', { entry: '11-P-1', time: 6540 })]);
+  assert.equal(dayOver(one, day, 12 * 60), false, 'finals are still to come');
+  assert.equal(dayWrapAlert(one, { day, min: 12 * 60 }), null);
+  const a = dayWrapAlert(one, { day, min: 18 * 60 + 30 });
+  assert.deepEqual([a.key, a.title, a.body], ['day|2026-12-12', 'Saturday wrap-up: Coral', '1 swim · 1 best time · 0.80 dropped · New: NC Senior cut (100 Backstroke)']);
+  assert.equal(dayWrapAlert(view(twice(), [op('result', { entry: '11-P-1', time: 6540 })]), { day, min: 23 * 60 }), null, 'the final has no result yet');
+  assert.equal(dayWrapAlert(one, { day: '2026-12-13', min: 600 }), null);
 });
 
 test('family info text: coach text -> sections and back', () => {
@@ -225,6 +265,38 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   assert.equal((await admin('POST', '/meetday/meet', { pkg: P, replace: true })).status, 200);
   assert.deepEqual((await admin('GET', '/meetday/families', {}, '?meet=fam-meet')).json.swimmers.find((s) => s.name === 'Reef, Rocco').families.map((f) => f.family), ['Reef']);
 
+  // Teammates: nobody to follow until a family shares; turning it off ends the follow
+  const lane = (await admin('POST', '/meetday/family-link', { email: 'lane@x.org' })).json.url.match(/\/f\/([^/]+)\//)[1], asLane = { key: lane };
+  const penny = 'AAAAAAAAAAAAA2', sees = async (o = {}) => { const r = await fam('GET', '/meet', { qs: '?id=fam-meet', ...o }); return [r.json.mates.map((m) => m.name), r.json.mateSwims.map((s) => s.result && s.result.time)]; };
+  assert.deepEqual((await fam('GET', '/mates')).json.mates, []);
+  assert.equal((await fam('POST', '/mates', { body: { usaId: penny, on: true } })).status, 404, 'not shared');
+  assert.equal((await fam('POST', '/share', { body: { usaId: penny, on: true } })).status, 404, 'only their own family can share a swimmer');
+  assert.equal((await fam('POST', '/share', { ...asLane, body: { usaId: penny, on: true } })).status, 200);
+  assert.deepEqual((await fam('GET', '/mates')).json.mates, [{ usaId: penny, name: 'Penny Lane', following: false }]);
+  assert.deepEqual((await fam('GET', '/mates', asLane)).json.mates, [], 'not offered to their own family');
+  assert.deepEqual(await sees(), [[], []], 'sharing alone shows nothing');
+  const before = (await fam('GET', '/meet', { qs: '?id=fam-meet' })).json.v;
+  await fam('POST', '/mates', { body: { usaId: penny, on: true } });
+  assert.ok(!(await fam('GET', '/meet', { qs: `?id=fam-meet&v=${encodeURIComponent(before)}` })).json.same);
+  assert.deepEqual(await sees(), [['Penny Lane'], [5990]]);
+  assert.deepEqual((await fam('GET', '/follow', asLane)).json.children.map((c) => [c.shared, c.followers]), [[true, [{ family: 'Fishman', meet: null }]]]);
+  await fam('POST', '/share', { ...asLane, body: { usaId: penny, on: false } });
+  assert.deepEqual(await sees(), [[], []]);
+  await fam('POST', '/share', { ...asLane, body: { usaId: penny, on: true } });
+  assert.deepEqual(await sees(), [[], []], 'sharing again starts with nobody');
+  await fam('POST', '/share', { ...asLane, body: { usaId: penny, on: false } });
+  // A coach sets it up for one meet, without the switch; the swimmer's family can see that
+  const pair = { meet: 'fam-meet', usaId: penny, email: 'fish@x.org' };
+  assert.equal((await admin('POST', '/meetday/family-mate', { ...pair, usaId: 'BBBBBBBBBBBBB4' })).status, 404, 'not in the meet');
+  assert.equal((await admin('POST', '/meetday/family-mate', { ...pair, email: 'reef@x.org' })).status, 404, 'no link');
+  assert.equal((await admin('POST', '/meetday/family-mate', { ...pair, email: 'lane@x.org' })).status, 409, 'their own swimmer');
+  assert.equal((await admin('POST', '/meetday/family-mate', pair)).status, 200);
+  assert.deepEqual(await sees(), [['Penny Lane'], [5990]]);
+  assert.deepEqual((await fam('GET', '/follow', asLane)).json.children[0].followers, [{ family: 'Fishman', meet: 'Test Invite' }]);
+  assert.deepEqual((await admin('GET', '/meetday/families', {}, '?meet=fam-meet')).json.mates.map((m) => [m.name, m.family]), [['Penny Lane', 'Fishman']]);
+  await admin('POST', '/meetday/family-mate', { ...pair, off: true });
+  assert.deepEqual(await sees(), [[], []]);
+
   // Feedback
   assert.equal((await fam('POST', '/feedback', { body: { meet: 'fam-meet', page: 'today', text: 'Loved the heat times' } })).status, 200);
   assert.deepEqual((await admin('GET', '/meetday/families', {}, '?meet=fam-meet')).json.feedback.map((f) => [f.family, f.text]), [['Fishman', 'Loved the heat times']]);
@@ -238,6 +310,16 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   const al = await fam('GET', '/alerts');
   assert.ok(al.json.alerts.some((a) => /^Coral: 100 Backstroke 1:05.40/.test(a.title)));
   assert.deepEqual(await runFamilyAlerts(env, fakeFetch), { sent: 0 });
+
+  // The day wrap-up alert is off until the family turns it on, then goes out once
+  const late = new Date(P.start + 'T23:59:00Z'), tzDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(late);
+  assert.equal(tzDay, P.start);
+  assert.deepEqual(await runFamilyAlerts(env, fakeFetch, late), { sent: 0 });
+  await fam('POST', '/day-wrap', { body: { on: true } });
+  assert.equal((await fam('GET', '/meet', { qs: '?id=fam-meet' })).json.dayWrap, true);
+  assert.deepEqual(await runFamilyAlerts(env, fakeFetch, late), { sent: 1 });
+  assert.deepEqual(await runFamilyAlerts(env, fakeFetch, late), { sent: 0 });
+  assert.ok((await fam('GET', '/alerts')).json.alerts.some((a) => /wrap-up: Coral$/.test(a.title)));
 
   // Revoke
   const id = list.json.links[0].id;
