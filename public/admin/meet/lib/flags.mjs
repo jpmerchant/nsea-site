@@ -1,4 +1,4 @@
-// Meet Day flag engine: which swims could set a team record, make a Top 10 board, or earn a championship cut.
+// Meet Day flag engine: which swims could set a team record, make a Top 10 board, or reach a time standard (B–AAAA, or a championship cut).
 // Tiers (before the race, from the seed): 'under' = seed already faster than the target, '1' = within 1%, '3' = within 3%.
 // After a result: 'hit' = the swim got there (shown as UNOFFICIAL until official results are loaded).
 import { sameSwimmer, fmt } from './parse.mjs';
@@ -8,6 +8,9 @@ export const ev = (dist, stroke) => `${dist} ${stroke}`;
 // Display order for championship standards (B–AAAA first, then state, zone, sectional, national).
 const CUT_ORDER = [/^B$/, /^BB$/, /^A$/, /^AA$/, /^AAA$/, /^AAAA$/, /NC AG/, /ESSZ AG/, /NC Senior/, /ESSZ Sr/, /Sectionals/, /Futures 18/, /Winter Jrs 18/, /Winter Jrs Bonus/, /Jr Nat/, /Futures 19/, /US Open/, /Nationals/];
 export const cutOrder = (names) => [...names].sort((a, b) => { const i = (c) => { const k = CUT_ORDER.findIndex((re) => re.test(c)); return k < 0 ? 99 : k; }; return i(a) - i(b) || a.localeCompare(b); });
+
+// How a standard is named to people: B–AAAA are motivational times, the rest are cuts for a championship meet.
+export const stdLabel = (name) => (/^(B|BB|A{1,4})$/.test(name) ? `${name} time` : `${name} cut`);
 
 export function recordGroup(age) { return age <= 10 ? '10 & U' : age <= 12 ? '11-12' : age <= 14 ? '13-14' : age <= 16 ? '15-16' : age <= 18 ? '17-18' : null; }
 export function top10Group(age) { return age <= 10 ? '10 & Under' : age <= 12 ? '11-12' : age <= 14 ? '13-14' : age <= 16 ? '15-16' : age <= 18 ? '17-18' : null; }

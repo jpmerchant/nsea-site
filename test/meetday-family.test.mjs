@@ -8,6 +8,7 @@ import { familyView, findSwimmers, parseInfoText, infoText, targetsFor } from '.
 import { handleMeetdayFamily, handleFamilyAdmin, alertsFor, runFamilyAlerts, _clearFamilyCache } from '../worker/meetday-family.mjs';
 import { handleMeetdayAdmin } from '../worker/meetday.mjs';
 import { handleThanksAdmin, handleThanksPublic } from '../worker/thanks.mjs';
+import { stdLabel } from '../public/admin/meet/lib/flags.mjs';
 
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node */ }
@@ -89,6 +90,19 @@ test('family follow: targets before the swim, chosen cuts and boards after', () 
   assert.deepEqual([picky.cuts, picky.honors, picky.targets], [[], [], []]);
 });
 
+test('DQ reason for families: official first, else the coach’s slip call, never typed words; B–AAAA are times, not cuts', () => {
+  const P = pkg(), why = (ops) => { const V = familyView(P, derive(P, ops), new Set([3]), ops); assert.ok(!/SECRET/.test(JSON.stringify(V))); return V.swims[0].dqWhy; };
+  const dq = op('result', { entry: '12-P-3', time: null, status: 'DQ' });
+  const call = (calls) => op('dq', { entry: '12-P-3', calls, text: 'SECRET details' });
+  assert.equal(why([dq]), null);
+  assert.equal(why([dq, call([{ code: '2A', desc: 'No touch at turn' }, { code: '', desc: 'SECRET own words' }])]), 'No touch at turn');
+  assert.equal(why([dq, call([{ code: '2A', desc: 'No touch at turn' }, { code: '2G', desc: 'Re-submerged' }])]), 'No touch at turn; Re-submerged');
+  assert.equal(why([dq, call([])]), null);
+  assert.equal(why([op('result', { entry: '12-P-3', time: null, status: 'DQ', dqWhy: 'Not on back off wall' }), call([{ code: '2A', desc: 'No touch at turn' }])]), 'Not on back off wall');
+  assert.equal(why([call([{ code: '2A', desc: 'No touch at turn' }])]), null, 'no DQ result, no reason');
+  assert.deepEqual(['B', 'BB', 'A', 'AAAA', 'NC AG', 'Sectionals (max)'].map(stdLabel), ['B time', 'BB time', 'A time', 'AAAA time', 'NC AG cut', 'Sectionals (max) cut']);
+});
+
 test('family info text: coach text -> sections and back', () => {
   const s = parseInfoText('Warm-ups:\n- Arrive 15 minutes early\n- Caps on\n\n# Parking\nLot B behind the pool');
   assert.deepEqual(s, [{ title: 'Warm-ups', items: ['Arrive 15 minutes early', 'Caps on'] }, { title: 'Parking', items: ['Lot B behind the pool'] }]);
@@ -102,7 +116,7 @@ test('alerts: swim soon, result in, made finals, heat/lane baseline', () => {
   ] };
   const a = alertsFor(view, { day: '2026-12-12', min: 10 * 60 + 10 }, (id) => id === 'b');
   assert.deepEqual(a.filter((x) => !x.silent).map((x) => x.title), ['Coral swims soon: 100 Backstroke', 'Coral: 100 Backstroke 1:05.40 (−0.80 vs entry)', 'Coral made finals: 100 Backstroke']);
-  assert.match(a.filter((x) => !x.silent)[1].body, /Unofficial · New cut: NC Senior/);
+  assert.match(a.filter((x) => !x.silent)[1].body, /Unofficial · New: NC Senior/);
 });
 
 function d1() {
