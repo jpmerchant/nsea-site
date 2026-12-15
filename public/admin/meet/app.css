@@ -212,3 +212,13 @@ details.dqg summary{cursor:pointer;margin:6px 0 4px}
 .pill.fcut small{font-weight:400}
 .pill.fin{background:var(--teal);color:#fff}
 .ev > .none-line{padding:0 12px 8px;font-size:12px;color:var(--gray)}
+
+/* Two pools side by side */
+body.wide main{max-width:1280px}
+.poolcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.poolcol{position:relative;height:var(--colh,70vh);overflow-y:auto;border-radius:12px}
+.poolcol h2{position:sticky;top:0;z-index:2;margin:0 0 8px;padding:8px 12px;background:var(--teal-dark);color:#fff;font-size:16px;border-radius:12px 12px 0 0}
+.poolcol h2 small{font:700 11px var(--f-mono);margin-left:6px;background:#fff;color:var(--teal-dark);border-radius:999px;padding:2px 8px}
+.poolcol.mine{box-shadow:inset 0 0 0 2px var(--teal)}
+.poolcol .ev{scroll-margin-top:46px}
+@media print{.poolcol{height:auto;overflow:visible}}
