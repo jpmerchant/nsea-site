@@ -169,6 +169,7 @@ addEventListener('hashchange', () => { if (!$('#sheet').hidden) closeSheet(); re
 function route() { const p = location.hash.replace(/^#\/?/, '').split('/'); return { v: p[0] || 'meet', a: p[1], b: p[2] }; }
 
 function render() {
+  document.body.classList.remove('wide');
   syncBadge();
   const r = route();
   tabs(r);
@@ -283,7 +284,18 @@ function renderMeet() {
 }
 
 // ---------- day / session event flow ----------
+// Two pools at once, one column each (tablet or laptop). On a narrower screen the usual one-list view shows.
+const WIDE = matchMedia('(min-width:700px)');
+WIDE.addEventListener('change', () => { if (route().v === 'day') render(); });
+addEventListener('resize', () => fitCols());
+// Each column scrolls by itself, so each pool can sit at its own event. It fills the space under the sticky bar.
+function fitCols() {
+  const c = $('.poolcols'); if (!c) return;
+  const used = $('.top').offsetHeight + $('.sticky').offsetHeight + $('#tabs').offsetHeight + 16;
+  c.style.setProperty('--colh', Math.max(260, innerHeight - used) + 'px');
+}
 function renderDay(day, sessN) {
+  const cols = new Map([...document.querySelectorAll('.poolcol')].map((c) => [c.dataset.s, c.scrollTop]));
   const bs = BB().filter((b) => b.day === day && b.nsea);
   if (!bs.length) { app.innerHTML = '<p class="empty">No sessions for us that day.</p>'; return; }
   const B = bs.find((x) => x.sessions.some((y) => String(y.n) === String(sessN))) || (day === todayIso() ? bs.find((x) => clockMin(x.finish) > nowMin()) : null) || bs[0];
@@ -305,7 +317,9 @@ function renderDay(day, sessN) {
   const all = blockFlow(PK(), B, rows);
   const now = day === todayIso() ? nowInPools(all, nowMin()) : [];
   const nowSet = new Set(now.map((x) => `${x.item.num}-${x.item.round}`));
-  const flow = all.filter((it) => (it.rows.length || !narrowed) && (!S.pool || it.pool === S.pool) && (!mine || !mine.pools.length || mine.pools.includes(it.session)));
+  const two = B.sessions.length === 2 && WIDE.matches, side = two && !!S.settings.side;
+  document.body.classList.toggle('wide', side);
+  const flow = all.filter((it) => (it.rows.length || !narrowed) && (side || !S.pool || it.pool === S.pool) && (side || !mine || !mine.pools.length || mine.pools.includes(it.session)));
   const out = M.rows.filter((r) => ns.has(r.session) && r.sessOut && !r.meetOut);
   const w = B.warmup;
   app.innerHTML = `
@@ -325,13 +339,23 @@ function renderDay(day, sessN) {
   <div class="sticky noprint">
     <input type="search" id="q" placeholder="Find a swimmer" value="${esc(S.q)}" autocomplete="off">
     ${asg.length ? `<div class="chips coaches" style="margin-top:8px">${[['', 'Everyone'], ...asg.map((a) => [a.coach, `${a.coach}${a.group !== 'all' ? ' · ' + GROUPS[a.group] : ''}${B.multi && a.pools.length && a.pools.length < B.sessions.length ? ' · ' + a.pools.map((n) => poolName(B.sessions.find((x) => x.n === n) || {})).join(', ') : ''}`])].map(([k, t]) => `<button class="chip" data-act="coach" data-c="${esc(k)}" aria-pressed="${S.coach === k}">${esc(t)}</button>`).join('')}</div>` : ''}
-    ${B.multi && !(mine && mine.pools.length) ? `<div class="chips pools" style="margin-top:8px">${[['', 'Both pools'], ...B.sessions.map((x) => [poolName(x), poolName(x)])].map(([k, t]) => `<button class="chip" data-act="pool" data-p="${esc(k)}" aria-pressed="${S.pool === k}">${esc(t)}</button>`).join('')}</div>` : ''}
+    ${B.multi && (two || !(mine && mine.pools.length)) ? `<div class="chips pools" style="margin-top:8px">${(mine && mine.pools.length ? [['', 'My pool']] : [['', 'Both pools'], ...B.sessions.map((x) => [poolName(x), poolName(x)])]).map(([k, t]) => `<button class="chip" data-act="pool" data-p="${esc(k)}" aria-pressed="${!side && S.pool === k}">${esc(t)}</button>`).join('')}${two ? `<button class="chip" data-act="side" aria-pressed="${side}">Side by side</button>` : ''}</div>` : ''}
     <div class="chips" style="margin-top:8px">
       ${[['all', 'All'], ['flag', 'Flagged'], ['todo', 'No result yet'], ['star', '★ Starred'], ['notes', 'Notes']].map(([k, t]) => `<button class="chip" data-act="filter" data-f="${k}" aria-pressed="${S.filter === k}">${t}</button>`).join('')}
       <a class="chip" href="#/tools/${B.n}" style="text-decoration:none;color:inherit">Upload / live</a>
     </div>
   </div>
-  ${flow.map((it) => eventBlock(it, nowSet)).join('') || '<p class="empty">No swims match.</p>'}`;
+  ${side ? `<div class="poolcols">${B.sessions.map((x) => { const list = flow.filter((it) => it.session === x.n), my = mine && mine.pools.includes(x.n);
+    return `<section class="poolcol ${my ? 'mine' : ''}" data-s="${x.n}" tabindex="0" aria-label="${esc(poolName(x))}"><h2>${esc(poolName(x))}${my ? ` <small>${esc(mine.coach)}</small>` : ''}</h2>${list.map((it) => eventBlock({ ...it, pool: '' }, nowSet)).join('') || '<p class="empty">No swims match.</p>'}</section>`; }).join('')}</div>`
+    : flow.map((it) => eventBlock(it, nowSet)).join('') || '<p class="empty">No swims match.</p>'}`;
+  if (side) {
+    fitCols();
+    // Keep each column where it was; when first shown, start at what's on now in that pool.
+    for (const c of document.querySelectorAll('.poolcol')) {
+      const n = c.querySelector('.ev.now');
+      c.scrollTop = cols.has(c.dataset.s) ? cols.get(c.dataset.s) : n ? n.offsetTop - c.querySelector('h2').offsetHeight - 6 : 0;
+    }
+  }
   const tf = $('#f-ttphoto');
   if (tf) tf.onchange = async () => { const o = $('#o-ttphoto'); if (!tf.files.length) return; const f = tf.files[0]; tf.value = '';
     busy(o, 'Reading the photo (this takes a few seconds)…');
@@ -1349,7 +1373,8 @@ document.addEventListener('click', async (ev) => {
     if (a === 'meet') { await loadMeet(t.dataset.id); render(); sync(); return; } // sync: this meet's coaches and setup times
     if (a === 'filter') { S.filter = t.dataset.f; render(); return; }
     if (a === 'now') { const el = document.getElementById(`ev-${t.dataset.ev}`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    if (a === 'pool') { S.pool = t.dataset.p; render(); return; }
+    if (a === 'side') { S.settings.side = true; await store.set('settings', S.settings); render(); return; }
+    if (a === 'pool') { S.pool = t.dataset.p; if (WIDE.matches && S.settings.side) { S.settings.side = false; await store.set('settings', S.settings); } render(); return; }
     if (a === 'tag') { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); return; }
     if (a === 'mm-key') {
       if (S.model.notifyKey && !confirm('Make a new key? The old address stops working until MacroDroid gets the new one.')) return;
