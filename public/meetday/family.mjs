@@ -221,6 +221,7 @@ function renderToday(V, dayArg) {
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
     ${wrapped ? recap(V, day) : ''}
+    ${todayIso() <= V.meet.end ? beforeCard(V, day) : ''}
     ${wallCard(V)}
     ${D ? D.blocks.filter((b) => [...list, ...(V.mateSwims || [])].some((x) => b.pools.some((p) => p.n === x.session))).map((b) => b.owu ? owuCard(b, V) : b.warmup ? `<p class="wu"><b>${esc(b.name)}</b> · warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' (' + esc(b.warmup.group) + ')' : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''} · events start ${esc(hm(b.start || ''))}</p>` : '').join('') : ''}
     ${finalsCard(list, V)}
@@ -228,6 +229,20 @@ function renderToday(V, dayArg) {
     ${mateCard(V, day)}
     ${wrapped ? '' : recap(V, day)}
     <p class="small muted">Times are unofficial until the meet makes them official. Heat start times marked “estimated” are our best guess from the meet timeline; listen for the call to the blocks.</p>`;
+}
+
+// "Before you go": the coaches' lines for this meet, the uniform (with the day's cap) and key points from the guides.
+// Open until the meet starts, then folded with the day's cap showing; gone once the meet is over.
+function beforeCard(V, day, { open = todayIso() < V.meet.start } = {}) {
+  const B = V.before;
+  if (!B) return '';
+  const u = B.uniform, cap = u && (u.caps.find((c) => c.day === day) || {}).cap, oneCap = u && (u.rows.find(([k]) => k === 'Cap') || [])[1];
+  const capLine = cap ? `${dayShort(day)} cap: ${cap}` : oneCap ? `Cap: ${oneCap}` : '';
+  return `<details class="info before" ${open ? 'open' : ''}><summary>Before you go${capLine ? `<small>${esc(capLine)}</small>` : ''}</summary>
+    ${B.lines.length ? `<ul class="own">${B.lines.map((x) => `<li>${linkify(x)}</li>`).join('')}</ul>` : ''}
+    ${u ? `<p class="kicker">What to wear</p><ul>${u.caps.length ? `<li><b>Cap:</b> ${u.caps.map((c) => `${esc(dayShort(c.day))} ${esc(c.cap.toLowerCase())}`).join(' · ')}</li>` : ''}${u.rows.map(([k, v]) => `<li><b>${esc(k)}:</b> ${esc(v)}</li>`).join('')}</ul>` : ''}
+    ${B.points.length ? `<p class="kicker">Key points</p><ul>${B.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <p class="small muted">Full guides (family sign-in): ${B.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>`).join(' · ')}</p></details>`;
 }
 
 // Notes from family walls linked to this meet (good-luck notes), approved by the staff. Notes to this family's own
@@ -312,6 +327,7 @@ function renderInfo(V) {
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>Meet info</h1></div>
+    ${beforeCard(V, curDay(V), { open: false })}
     ${V.days.map((d) => `<details class="info" ${d.day === curDay(V) ? 'open' : ''}><summary>${esc(dayName(d.day))}: warm-ups &amp; sessions</summary><ul>${d.blocks.map((b) => `<li><b>${esc(b.name)}</b>${b.label ? ' · ' + esc(b.label) : ''}${b.owu ? owuInfo(b) : ''}${b.warmup ? `<br>Warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' · ' + esc(b.warmup.group) : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''}${b.warmup.lanes ? ' · lanes ' + esc(b.warmup.lanes) : ''}` : ''}${b.start ? `<br>Events ${esc(hm(b.start))}${b.finish ? ' to about ' + esc(hm(b.finish)) : ''}` : ''}</li>`).join('')}</ul></details>`).join('')}
     ${V.info.map((g) => `<details class="info"><summary>${esc(g.title)}</summary><ul>${g.items.map((x) => `<li>${linkify(x)}</li>`).join('')}</ul></details>`).join('')}
     <div class="card"><h3>What we follow</h3><p class="small muted">Pick the time standards, team records and Top 10 you want to follow for each swimmer. Before each swim you'll see the targets; after it, any new ones reached. Saved for the whole season.</p>

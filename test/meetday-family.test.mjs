@@ -297,6 +297,16 @@ test('worker: family links, filtered feed, revoke, feedback, push alerts', { ski
   await admin('POST', '/meetday/family-mate', { ...pair, off: true });
   assert.deepEqual(await sees(), [[], []]);
 
+  // Before you go: a coach's picks reach families, and a phone holding an older copy fetches again
+  const b0 = (await fam('GET', '/meet', { qs: '?id=fam-meet' })).json;
+  assert.equal(b0.before.uniform, null);
+  assert.equal((await admin('POST', '/meetday/family-point', { id: 'nope', on: true })).status, 404);
+  for (const p of (await admin('GET', '/meetday/families', {}, '?meet=fam-meet')).json.before.points) if (p.on) assert.equal((await admin('POST', '/meetday/family-point', { id: p.id, on: false })).status, 200);
+  assert.equal((await fam('GET', '/meet', { qs: `?id=fam-meet&v=${encodeURIComponent(b0.v)}` })).json.before, null);
+  await admin('POST', '/meetday/ops', { meet: 'fam-meet', ops: [{ id: 'b4go0001', type: 'b4go', data: { uniform: 'intersquad', lines: ['Side door'] } }] });
+  const b1 = (await fam('GET', '/meet', { qs: '?id=fam-meet' })).json.before;
+  assert.deepEqual([b1.lines, b1.uniform.title, b1.uniform.rows[0]], [['Side door'], 'Intersquad', ['Cap', 'Your choice']]);
+
   // Feedback
   assert.equal((await fam('POST', '/feedback', { body: { meet: 'fam-meet', page: 'today', text: 'Loved the heat times' } })).status, 200);
   assert.deepEqual((await admin('GET', '/meetday/families', {}, '?meet=fam-meet')).json.feedback.map((f) => [f.family, f.text]), [['Fishman', 'Loved the heat times']]);
@@ -338,6 +348,22 @@ test('family view: open warm-up shows the pool opening, the arrival times and th
   assert.equal(b.owu.opens, '08:00 AM'); assert.equal(b.owu.extra.name, 'Dive well');
   assert.deepEqual(b.owu.arrive, [{ swimmer: 1, name: 'Coral Fishman', time: '08:30 AM', label: '100 BK' }], 'only their own swimmer');
   assert.equal(V.days[0].blocks.find((x) => x.n === 4).owu, null);
+});
+
+test('before you go: points come from the two guides, and the made file is up to date', async () => {
+  const { readPoints, render } = await import('../scripts/meet-points.mjs');
+  assert.equal(readFileSync(new URL('../worker/meet-points.mjs', import.meta.url), 'utf8'), render(readPoints()), 'run: npm run points');
+  const D = readPoints();
+  assert.ok(D.points.length >= 10 && D.points.every((p) => p.text.length > 10 && p.text.length < 200));
+  assert.deepEqual(D.uniforms.map((u) => [u.title, u.caps.map((c) => c.cap).join()]), [['Intersquad', ''], ['1-Day Meet', ''], ['2-Day Meet', 'White,Black'], ['3-Day Meet', 'Orange,White,Black'], ['Championship Meets', '']]);
+  const { beforeView } = await import('../worker/meetday-before.mjs');
+  const days = ['2026-12-11', '2026-12-12', '2026-12-13'], none = Object.fromEntries(D.points.map((p) => [p.id, false]));
+  assert.equal(beforeView(none, [], days), null, 'nothing picked, no card');
+  assert.equal(beforeView({}, [], days).uniform, null, 'no uniform until a coach picks one');
+  const V = beforeView({ ...none, relays: true }, [op('b4go', { uniform: '3-day-meet', lines: ['- Park in Lot B', ''] })], days);
+  assert.deepEqual([V.points.length, V.lines, V.uniform.caps], [1, ['Park in Lot B'], [{ day: days[0], cap: 'Orange' }, { day: days[1], cap: 'White' }, { day: days[2], cap: 'Black' }]]);
+  assert.deepEqual(V.uniform.rows, [['Suit', 'Team suit'], ['Apparel', 'Team gear only']]);
+  assert.deepEqual(beforeView({}, [op('b4go', { uniform: '3-day-meet', lines: [] })], days.slice(0, 2)).uniform.caps.length, 2, 'no cap for a day the meet does not have');
 });
 
 test('family page: key in the path, its own manifest, old links still move', async () => {

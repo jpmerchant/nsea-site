@@ -26,3 +26,10 @@ export function parseInfoText(text) {
 }
 export const infoText = (sections) => (sections || []).map((s) => `${s.title}:\n${(s.items || []).map((x) => '- ' + x).join('\n')}`).join('\n\n');
 
+
+// "Before you go" for one meet: which uniform applies (an id from the uniform guide) and the coaches' lines for this meet.
+export function beforeOp(ops) {
+  const d = (live(ops, 'b4go').sort((a, b) => (a.at < b.at ? -1 : 1)).pop() || {}).data || {};
+  return { uniform: String(d.uniform || ''), lines: cleanLines(d.lines) };
+}
+export const cleanLines = (x) => (Array.isArray(x) ? x : String(x || '').split(/\r?\n/)).map((l) => String(l).trim().replace(/^[-•*]\s*/, '').slice(0, 300)).filter(Boolean).slice(0, 10);

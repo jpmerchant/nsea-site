@@ -25,6 +25,7 @@ import { familyView, findSwimmers, familyViewOn, infoText, familyInfo } from './
 import { cutOrder, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { familySwimmers } from './families.mjs';
 import { meetNotes } from './thanks.mjs';
+import { beforeView, beforeChoices, pointPicks, pickPoint, isPoint } from './meetday-before.mjs';
 import { dayWrap, dayOver, evShort } from '../public/meetday/daywrap.mjs';
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
@@ -183,10 +184,11 @@ export async function handleMeetdayFamily(req, env, url) {
     // Family wall notes for this meet (good-luck notes): team and group notes, plus notes to this family's swimmers.
     const keys = new Set(st.pkg.swimmers.filter((s) => mine.has(s.id)).map((s) => (s.usaId ? String(s.usaId) : 'm:' + s.id)));
     const wall = await meetNotes(env, id, keys).catch(() => null);
+    const before = beforeView(await pointPicks(env), st.ops, [...new Set(st.model.sessions.map((s) => s.day))].sort());
     // VIEW: raise it when familyView's output changes, so phones holding an older copy fetch again.
-    const v = `${VIEW}|${st.v}|${[...mine].sort().join('.')}|${fol.v}|${[...mates].sort().join('.')}|${link.day_wrap}|${wall ? hashOf(JSON.stringify(wall)) : '-'}`;
+    const v = `${VIEW}|${st.v}|${[...mine].sort().join('.')}|${fol.v}|${[...mates].sort().join('.')}|${link.day_wrap}|${hashOf(JSON.stringify(before))}|${wall ? hashOf(JSON.stringify(wall)) : '-'}`;
     if (url.searchParams.get('v') === v) return json({ same: true, v });
-    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map, mates), dayWrap: !!link.day_wrap, wall });
+    return json({ v, at: new Date().toISOString(), ...familyView(st.pkg, st.model, mine, st.ops, fol.map, mates), dayWrap: !!link.day_wrap, before, wall });
   }
   // What to follow for each child: time standards, team records, Top 10. Saved for the season, used at every meet.
   if (req.method === 'GET' && path === '/follow') {
@@ -310,7 +312,7 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
         FROM meetday_feedback f JOIN meetday_family_link l ON l.id = f.link_id LEFT JOIN roster_family r ON r.email = l.email ORDER BY f.id DESC LIMIT 100`).all()).results;
     const mates = !st ? [] : (await env.DB.prepare(`SELECT m.email, m.usa_id AS usaId, s.name, m.added_by AS by, coalesce(r.family_name, m.email) AS family FROM meetday_family_mate m
         LEFT JOIN roster_swimmer s ON s.usa_id = m.usa_id LEFT JOIN roster_family r ON r.email = m.email WHERE m.meet_id = ? ORDER BY s.name`).bind(meet).all()).results;
-    return json({ mates, links: out, swimmers, rosterChoices, feedback: fb, on: st ? st.on : false, infoText: st ? infoText(familyInfo(st.pkg, st.ops, { fallback: true })) : '', infoSaved: st ? familyInfo(st.pkg, st.ops).length > 0 : false });
+    return json({ before: beforeChoices(await pointPicks(env), st ? st.ops : []), mates, links: out, swimmers, rosterChoices, feedback: fb, on: st ? st.on : false, infoText: st ? infoText(familyInfo(st.pkg, st.ops, { fallback: true })) : '', infoSaved: st ? familyInfo(st.pkg, st.ops).length > 0 : false });
   }
   if (method === 'POST' && path === '/meetday/family-link') {
     const email = String(body.email || '').toLowerCase().trim();
@@ -341,6 +343,14 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     cache.delete(meet);
     await audit('meetday', 'match swimmer', `${meet}: ${sw.name} = ${r.name}`);
     return json({ ok: true, name: r.name });
+  }
+  // "Before you go": which guide points families see, at every meet.
+  if (method === 'POST' && path === '/meetday/family-point') {
+    const id = String(body.id || '');
+    if (!isPoint(id)) return fail(404, 'That point is not in the guides any more. Reload and try again.');
+    await pickPoint(env, id, body.on, me.email);
+    await audit('meetday', 'before you go', `${id}: ${body.on ? 'on' : 'off'}`);
+    return json({ ok: true });
   }
   // A swimmer at this meet with another family: that family sees the swimmer's heats, lanes and times, this meet only.
   if (method === 'POST' && path === '/meetday/family-mate') {

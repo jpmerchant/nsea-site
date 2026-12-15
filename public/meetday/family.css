@@ -131,3 +131,12 @@ table.team tr.me td{background:var(--teal-tint);font-weight:600}
 .recap td.num + td.num{width:1%}
 .matecard{border-left:4px solid var(--gray-light)}
 .matecard h3{margin:0 0 4px}
+
+/* Before you go */
+details.before{border-left:4px solid var(--teal)}
+details.before summary small{display:block;font:400 13px var(--f-body);color:var(--gray)}
+details.before .kicker{padding:0 14px;margin-top:4px}
+details.before p.small{padding:0 14px 12px;margin:0}
+details.before ul.own{font-weight:600}
+details.before summary{position:relative;padding-right:34px}
+details.before summary::after{float:none;position:absolute;right:14px;top:11px}
