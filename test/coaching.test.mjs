@@ -186,3 +186,56 @@ test('meet setup: home meets ask only availability; away meets ask travel, hotel
   assert.equal((await call(e, JP, 'GET', `/coaching/${home}`)).json.meetday.id, '2027-polar-plunge');
   assert.equal((await call(e, RACHEL, 'GET', `/coaching/${home}`)).json.meetday, null);
 });
+
+test('asking coaches: answer-by date, group Chat and bells, one reminder to those who haven’t answered, a note when all have', { skip: !DatabaseSync }, async () => {
+  const { runMeetReminders } = await import('../worker/coaching.mjs');
+  const e = env(), posts = [], f = async (u, o) => { posts.push({ u, text: JSON.parse(o.body).text }); return new Response('{}'); };
+  const at = (s) => new Date(s), DEC15 = at('2026-12-15T15:00:00Z');
+  const go = async (me, method, path, body = {}, now = DEC15) => { const r = await handleCoachingAdmin(e, me, method, path, body, async () => {}, f, now); return { status: r.status, json: await r.json() }; };
+  const hook = 'https://chat.googleapis.com/v1/spaces/AAAA1234/messages?key=abc&token=def';
+  e.db.prepare(`INSERT OR REPLACE INTO site_data (key, json, updated_by) VALUES ('coaching-schedule', ?, 'jp')`).run(JSON.stringify({ settings: { chat_webhook: hook } }));
+  const bells = (key) => e.db.prepare('SELECT * FROM co_notes WHERE to_key = ? ORDER BY id').all(key);
+  const coaches = e.db.prepare('SELECT id, name FROM coach_authors WHERE active = 1').all();
+
+  assert.equal((await go(JP, 'POST', '/coaching', { name: 'Bad', start_on: '2027-01-09', answer_by: '2027-01-10' })).status, 400);
+  const id = (await go(JP, 'POST', '/coaching', { name: 'Polar Plunge', start_on: '2027-01-09', travel: false })).json.id;
+  assert.equal((await go(JP, 'POST', `/coaching/${id}/ask`)).status, 400); // no sessions
+  await go(JP, 'POST', `/coaching/${id}/sessions`, { sessions: [{ day: '2027-01-09', label: 'Timed finals' }] });
+  assert.equal((await go(JP, 'POST', `/coaching/${id}/ask`)).status, 400); // no date
+  await go(JP, 'POST', `/coaching/${id}`, { answer_by: '2026-12-14' });
+  assert.equal((await go(JP, 'POST', `/coaching/${id}/ask`)).status, 400); // date passed
+  await go(JP, 'POST', `/coaching/${id}`, { answer_by: '2026-12-22' });
+  assert.equal((await go(RACHEL, 'POST', `/coaching/${id}/ask`)).status, 403);
+  assert.match((await go(JP, 'GET', `/coaching/${id}/ask`)).json.text, /answer by Tue, Dec 22/);
+  assert.equal(posts.length, 0); assert.equal(await runMeetReminders(e, f, at('2026-12-21T15:00:00Z')).then((r) => r.meets), 0); // nothing until JP asks
+  const sent = await go(JP, 'POST', `/coaching/${id}/ask`);
+  assert.equal(sent.json.chat, true); assert.equal(sent.json.coaches, coaches.length);
+  assert.equal(posts.length, 1); assert.match(posts[0].text, new RegExp(`#meet-${id}\\|Answer here`)); assert.ok(!/getting there|hotel/.test(posts[0].text));
+  for (const c of coaches) assert.equal(bells('coach:' + c.id).length, 1);
+
+  const sid = (await go(JP, 'GET', `/coaching/${id}`)).json.sessions[0].id, rid = idOf(e, 'rachel@nseaswim.com');
+  await go(RACHEL, 'POST', `/coaching/${id}/answers`, { answers: { [sid]: 'yes' } });
+  assert.equal((await runMeetReminders(e, f, at('2026-12-19T15:00:00Z'))).meets, 0); // three days before
+  assert.equal((await runMeetReminders(e, f, at('2026-12-20T13:00:00Z'))).meets, 0); // 8 AM
+  assert.deepEqual(await runMeetReminders(e, f, at('2026-12-20T14:07:00Z')), { meets: 1, coaches: coaches.length - 1 });
+  assert.equal((await runMeetReminders(e, f, at('2026-12-20T14:22:00Z'))).meets, 0); // once
+  assert.equal(posts.length, 2); assert.ok(!posts[1].text.includes('Rachel')); assert.match(posts[1].text, /Devin/);
+  assert.equal(bells('coach:' + rid).length, 1); assert.equal(bells('coach:' + idOf(e, 'jp@nseaswim.com')).length, 2);
+
+  const before = bells('managers').length, rest = coaches.filter((c) => c.id !== rid);
+  for (const c of rest) { assert.equal(bells('managers').length, before); await go(JP, 'POST', `/coaching/${id}/answers`, { coach_id: c.id, answers: { [sid]: 'no' } }); }
+  assert.match(bells('managers').at(-1).title, /every coach has answered/);
+  await go(RACHEL, 'POST', `/coaching/${id}/answers`, { answers: { [sid]: 'maybe' } });
+  assert.equal(bells('managers').length, before + 1); // only once
+  // asked again with a later date: no reminder the same day, and none once everyone has answered
+  await go(JP, 'POST', `/coaching/${id}`, { answer_by: '2026-12-29' });
+  assert.equal((await runMeetReminders(e, f, at('2026-12-28T15:00:00Z'))).meets, 0);
+
+  // Chat down: bells still go out, and JP is told
+  const bad = await handleCoachingAdmin(e, JP, 'POST', `/coaching/${id}/ask`, {}, async () => {}, async () => new Response('', { status: 500 }), at('2026-12-28T13:00:00Z')).then((r) => r.json());
+  assert.equal(bad.chat, false); assert.equal(bells('coach:' + rid).length, 2);
+  await go(JP, 'POST', `/coaching/${id}/sessions`, { sessions: [{ id: sid, day: '2027-01-09', label: 'Timed finals' }, { day: '2027-01-09', label: 'Extra' }] });
+  assert.equal((await runMeetReminders(e, f, at('2026-12-28T15:00:00Z'))).meets, 0); // asked today
+  assert.equal((await runMeetReminders(e, f, at('2026-12-29T15:00:00Z'))).coaches, coaches.length);
+  assert.match(posts.at(-1).text, /by \*today\*/);
+});

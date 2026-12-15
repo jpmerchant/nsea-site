@@ -8,6 +8,10 @@
 import { json, fail, clean } from './util.mjs';
 import { isManager, linkedCoach } from './staff.mjs';
 import { readCalendar } from './season.mjs';
+import { addDays, etToday } from './schedule.mjs';
+import { loadCfg } from './coachsched.mjs';
+import { postChat, etNow } from './coachchat.mjs';
+import { notify, SITE } from './coachnotify.mjs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ANSWERS = ['yes', 'maybe', 'no'];
@@ -67,7 +71,7 @@ async function loadMeet(env, id) {
   const meet = await env.DB.prepare(`SELECT * FROM mc_meets WHERE id = ?`).bind(id).first();
   if (!meet) return null;
   const sessions = (await env.DB.prepare(`SELECT id, day, label, sort, warmup, start FROM mc_sessions WHERE meet_id = ? AND removed = 0 ORDER BY day, sort, id`).bind(id).all()).results;
-  const coaches = (await env.DB.prepare(`SELECT id, name FROM coach_authors WHERE active = 1 OR id IN (SELECT coach_id FROM mc_coach WHERE meet_id = ?) ORDER BY sort, name`).bind(id).all()).results;
+  const coaches = (await env.DB.prepare(`SELECT id, name, active FROM coach_authors WHERE active = 1 OR id IN (SELECT coach_id FROM mc_coach WHERE meet_id = ?) ORDER BY sort, name`).bind(id).all()).results;
   const avail = (await env.DB.prepare(`SELECT a.session_id, a.coach_id, a.answer FROM mc_avail a JOIN mc_sessions s ON s.id = a.session_id WHERE s.meet_id = ? AND s.removed = 0`).bind(id).all()).results;
   const assign = (await env.DB.prepare(`SELECT a.session_id, a.coach_id FROM mc_assign a JOIN mc_sessions s ON s.id = a.session_id WHERE s.meet_id = ? AND s.removed = 0`).bind(id).all()).results;
   const info = (await env.DB.prepare(`SELECT coach_id, hotel, nights, note, travel, answers FROM mc_coach WHERE meet_id = ?`).bind(id).all()).results
@@ -129,6 +133,41 @@ export function isAnswered(meet, sessionIds, answers, info) {
   return !((q.travel && !(info && info.travel)) || (q.hotel && !(info && info.hotel)));
 }
 
+// ---------- asking coaches: the group Chat (coaching schedule's webhook) and each coach's bell ----------
+const dayText = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const meetLink = (m) => `#meet-${m.id}`;
+const listNames = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+export const coachDone = (d, coachId) => isAnswered(d.meet, d.sessions.map((s) => s.id),
+  Object.fromEntries(d.avail.filter((a) => a.coach_id === coachId).map((a) => [a.session_id, a.answer])), d.info.find((i) => i.coach_id === coachId));
+const missing = (d) => d.coaches.filter((c) => c.active && !coachDone(d, c.id));
+function askText(d) {
+  const m = d.meet, q = d.questions, more = [q.travel && 'how you’re getting there', q.hotel && 'whether you need a hotel room', q.custom.length && 'a few other questions'].filter(Boolean);
+  const when = dayText(m.start_on) + (m.end_on !== m.start_on ? ' – ' + dayText(m.end_on) : '');
+  return { title: `${m.name}: which sessions can you coach?`,
+    body: `${when}. ${more.length ? `Please also say ${listNames(more)}. ` : ''}Please answer by ${dayText(m.answer_by)}.`,
+    chat: `*${m.name}* · ${when}\nWhich sessions can you coach?${more.length ? ` Please also say ${listNames(more)}.` : ''}\nPlease answer by *${dayText(m.answer_by)}*. <${SITE}/admin/${meetLink(m)}|Answer here>` };
+}
+// Cron, every 15 minutes: one reminder from 9 AM two days before the answer-by date, to the coaches who haven't answered.
+// Never on the day coaches were asked.
+export async function runMeetReminders(env, fetchImpl = fetch, now = new Date()) {
+  const t = etNow(now), out = { meets: 0, coaches: 0 };
+  if (t.hour < 9 || t.hour >= 21) return out;
+  const due = (await env.DB.prepare(`SELECT id, asked_at FROM mc_meets WHERE open = 1 AND asked_at IS NOT NULL AND reminded_at IS NULL AND answer_by >= ? AND answer_by <= ?`).bind(t.date, addDays(t.date, 2)).all()).results;
+  for (const row of due) {
+    if (etToday(new Date(row.asked_at.replace(' ', 'T') + 'Z')) >= t.date) continue;
+    const d = await loadMeet(env, row.id), who = missing(d);
+    if (!d.sessions.length || !who.length) continue;
+    // Marked first, so a slow send can't go out twice
+    const r = await env.DB.prepare(`UPDATE mc_meets SET reminded_at = datetime('now') WHERE id = ? AND reminded_at IS NULL`).bind(row.id).run();
+    if (!r.meta.changes) continue;
+    const by = d.meet.answer_by === t.date ? 'today' : dayText(d.meet.answer_by);
+    for (const c of who) await notify(env, c.id, { kind: 'reminder', link: meetLink(d.meet), title: `Reminder: ${d.meet.name}`, body: `Please say which sessions you can coach by ${by}.` }, fetchImpl);
+    await postChat((await loadCfg(env)).settings, `*${d.meet.name}*: still waiting on ${listNames(who.map((c) => firstName(c.name)))}. Please answer by *${by}*. <${SITE}/admin/${meetLink(d.meet)}|Answer here>`, null, fetchImpl);
+    out.meets++; out.coaches += who.length;
+  }
+  return out;
+}
+
 // The calendar's meets with set dates, for the setup picker. Meets at Wilmington pools (EJP, UNCW) start as home meets.
 export function calendarMeets(cal) {
   const venue = Object.fromEntries(cal.venues.map((v) => [v.key, v]));
@@ -147,7 +186,7 @@ async function meetdayFor(env, meet) {
 // One calendar meet, one setup.
 const takenBy = async (env, eventId, notId = 0) => (eventId ? env.DB.prepare(`SELECT name FROM mc_meets WHERE event_id = ? AND id <> ?`).bind(eventId, notId).first() : null);
 
-export async function handleCoachingAdmin(env, me, method, path, body, audit, fetchImpl = fetch) {
+export async function handleCoachingAdmin(env, me, method, path, body, audit, fetchImpl = fetch, now = new Date()) {
   const manager = isManager(me);
   const mine = await linkedCoach(env, me);
   const myId = mine ? mine.id : null;
@@ -184,12 +223,14 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
     if (daysBetween(start, end).length > 10) return fail(400, 'A meet can be at most 10 days long.');
     const p = parseSessions(body.sessions, start, end);
     if (p.error) return fail(400, p.error);
+    const by = clean(body.answer_by, 10);
+    if (by && (!DATE.test(by) || by > start)) return fail(400, 'The coaches’ answer-by date should be on or before the first day of the meet.');
     const eventId = clean(body.event_id, 80), taken = await takenBy(env, eventId);
     if (taken) return fail(400, `That calendar meet is already set up as “${taken.name}”.`);
     const q = parseQuestions(body.questions || { travel: true, hotel: true });
     if (q.error) return fail(400, q.error);
-    const r = await env.DB.prepare(`INSERT INTO mc_meets (name, start_on, end_on, event_id, travel, venue, questions, note, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(name, start, end, eventId, body.travel === false ? 0 : 1, clean(body.venue, 120), JSON.stringify(q.questions), clean(body.note, 500), me.email, me.email).run();
+    const r = await env.DB.prepare(`INSERT INTO mc_meets (name, start_on, end_on, event_id, travel, venue, questions, answer_by, note, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(name, start, end, eventId, body.travel === false ? 0 : 1, clean(body.venue, 120), JSON.stringify(q.questions), by, clean(body.note, 500), me.email, me.email).run();
     const id = r.meta.last_row_id;
     let i = 0;
     for (const s of p.sessions) await env.DB.prepare(`INSERT INTO mc_sessions (meet_id, day, label, sort, warmup, start) VALUES (?, ?, ?, ?, ?, ?)`).bind(id, s.day, s.label, i++, s.warmup, s.start).run();
@@ -197,16 +238,31 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
     return json({ ok: true, id });
   }
 
-  const m = path.match(/^\/coaching\/(\d+)(?:\/(answers|sessions|assign|export))?$/);
+  const m = path.match(/^\/coaching\/(\d+)(?:\/(answers|sessions|assign|export|ask))?$/);
   if (!m) return null;
   const id = +m[1], what = m[2] || '';
   const d = await loadMeet(env, id);
   if (!d) return fail(404, 'That meet is not in Meet Coaching.');
 
-  if (method === 'GET' && !what) return json({ manager, mineId: myId, ...d, meetday: manager ? await meetdayFor(env, d.meet) : null });
+  if (method === 'GET' && !what) return json({ manager, mineId: myId, ...d, done: d.coaches.filter((c) => coachDone(d, c.id)).map((c) => c.id), meetday: manager ? await meetdayFor(env, d.meet) : null });
   if (method === 'GET' && what === 'export') {
     if (!manager) return fail(403, 'Only an owner or the Staff records role can export.');
     return json(exportCoaching(d));
+  }
+  if (what === 'ask' && (method === 'GET' || method === 'POST')) { // GET: what it will say. POST: send it.
+    if (!manager) return fail(403, 'Only an owner or the Staff records role can ask coaches.');
+    if (!d.sessions.length) return fail(400, 'Add the meet’s sessions first.');
+    if (!d.meet.answer_by) return fail(400, 'Set the date coaches should answer by first.');
+    if (d.meet.answer_by < etToday(now)) return fail(400, 'The answer-by date has passed. Set a new one first.');
+    if (!d.meet.open) return fail(400, 'This meet is closed for answers. Open it first.');
+    const t = askText(d), settings = (await loadCfg(env)).settings;
+    if (method === 'GET') return json({ text: `${t.title}\n${t.body}`, chat: !!settings.chat_webhook });
+    const chat = await postChat(settings, t.chat, null, fetchImpl);
+    const to = d.coaches.filter((c) => c.active);
+    for (const c of to) await notify(env, c.id, { kind: 'asked', link: meetLink(d.meet), title: t.title, body: t.body }, fetchImpl);
+    await env.DB.prepare(`UPDATE mc_meets SET asked_at = ?, reminded_at = NULL WHERE id = ?`).bind(now.toISOString().replace('T', ' ').slice(0, 19), id).run();
+    await log('ask coaches', `${d.meet.name}${chat ? '' : ' (Chat not sent)'}`);
+    return json({ ok: true, chat, coaches: to.length });
   }
   if (method !== 'POST') return null;
 
@@ -214,7 +270,7 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
     if (!manager) return fail(403, 'Only an owner or the Staff records role can change a meet.');
     const v = { name: clean(body.name ?? d.meet.name, 100), note: clean(body.note ?? d.meet.note, 500), event_id: clean(body.event_id ?? d.meet.event_id, 80),
       travel: body.travel == null ? d.meet.travel : body.travel ? 1 : 0, open: body.open == null ? d.meet.open : body.open ? 1 : 0,
-      status: body.status == null ? d.meet.status : String(body.status), questions: d.meet.questions };
+      status: body.status == null ? d.meet.status : String(body.status), questions: d.meet.questions, answer_by: clean(body.answer_by ?? d.meet.answer_by, 10) };
     if (body.questions) {
       const q = parseQuestions(body.questions, d.questions.custom);
       if (q.error) return fail(400, q.error);
@@ -225,10 +281,12 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
     v.start_on = clean(body.start_on ?? d.meet.start_on, 10); v.end_on = clean(body.end_on ?? d.meet.end_on, 10);
     if (!DATE.test(v.start_on) || !DATE.test(v.end_on) || v.end_on < v.start_on || daysBetween(v.start_on, v.end_on).length > 10) return fail(400, 'Please check the meet’s dates.');
     if (d.sessions.some((s) => s.day < v.start_on || s.day > v.end_on)) return fail(400, 'Some sessions are on days outside the new dates. Remove those sessions first.');
+    if (v.answer_by && (!DATE.test(v.answer_by) || v.answer_by > v.start_on)) return fail(400, 'The coaches’ answer-by date should be on or before the first day of the meet.');
     const taken = v.event_id !== d.meet.event_id && await takenBy(env, v.event_id, id);
     if (taken) return fail(400, `That calendar meet is already set up as “${taken.name}”.`);
-    await env.DB.prepare(`UPDATE mc_meets SET name = ?, start_on = ?, end_on = ?, note = ?, event_id = ?, travel = ?, open = ?, status = ?, questions = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
-      .bind(v.name, v.start_on, v.end_on, v.note, v.event_id, v.travel, v.open, v.status, v.questions, me.email, id).run();
+    await env.DB.prepare(`UPDATE mc_meets SET name = ?, start_on = ?, end_on = ?, note = ?, event_id = ?, travel = ?, open = ?, status = ?, questions = ?, answer_by = ?,
+        reminded_at = CASE WHEN answer_by = ? THEN reminded_at END, all_in_at = CASE WHEN questions = ? AND travel = ? THEN all_in_at END, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
+      .bind(v.name, v.start_on, v.end_on, v.note, v.event_id, v.travel, v.open, v.status, v.questions, v.answer_by, v.answer_by, v.questions, v.travel, me.email, id).run();
     await log(v.status !== d.meet.status ? `coaching ${v.status}` : 'edit meet', d.meet.name);
     return json({ ok: true });
   }
@@ -244,6 +302,7 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
       if (s.id && d.sessions.some((x) => x.id === s.id)) await env.DB.prepare(`UPDATE mc_sessions SET day = ?, label = ?, sort = ?, warmup = ?, start = ? WHERE id = ?`).bind(s.day, s.label, i++, s.warmup, s.start, s.id).run();
       else await env.DB.prepare(`INSERT INTO mc_sessions (meet_id, day, label, sort, warmup, start) VALUES (?, ?, ?, ?, ?, ?)`).bind(id, s.day, s.label, i++, s.warmup, s.start).run();
     }
+    if (p.sessions.some((s) => !s.id)) await env.DB.prepare(`UPDATE mc_meets SET all_in_at = NULL WHERE id = ?`).bind(id).run();
     await log('edit sessions', d.meet.name);
     return json({ ok: true });
   }
@@ -269,6 +328,11 @@ export async function handleCoachingAdmin(env, me, method, path, body, audit, fe
       await env.DB.prepare(`INSERT INTO mc_coach (meet_id, coach_id, hotel, nights, note, travel, answers, by_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(meet_id, coach_id) DO UPDATE SET hotel = excluded.hotel, nights = excluded.nights, note = excluded.note, travel = excluded.travel, answers = excluded.answers, by_email = excluded.by_email, at = datetime('now')`)
         .bind(id, coachId, hotel, nights.join(','), clean(body.note ?? cur.note, 300), travel, JSON.stringify(custom), me.email).run();
+    }
+    if (d.meet.asked_at && !d.meet.all_in_at) { // tell JP once, when the last answer comes in
+      const after = await loadMeet(env, id);
+      if (!missing(after).length && (await env.DB.prepare(`UPDATE mc_meets SET all_in_at = datetime('now') WHERE id = ? AND all_in_at IS NULL`).bind(id).run()).meta.changes)
+        await notify(env, 'managers', { kind: 'answered', link: meetLink(d.meet), title: `${d.meet.name}: every coach has answered`, body: 'You can assign coaches now.' }, fetchImpl);
     }
     await log('availability', `${d.meet.name}: ${(d.coaches.find((c) => c.id === coachId) || {}).name}`);
     return json({ ok: true });

@@ -14,6 +14,7 @@ import { handleHub } from './hub.mjs';
 import { runCheck } from './schedule.mjs';
 import { handleThanksPublic } from './thanks.mjs';
 import { handleRoads } from './roads.mjs';
+import { runMeetReminders } from './coaching.mjs';
 import { runDaily as coachDaily, runChatTick, runReminders, coachFeed } from './coachsched.mjs';
 
 export default {
@@ -47,7 +48,10 @@ export default {
       ctx.waitUntil(runFamilyAlerts(env).catch((e) => console.error('family alerts', e && e.message)));
       ctx.waitUntil(runChatTick(env).catch((e) => console.error('coach chat', e && e.message)));
       // Coaching reminders (unanswered cover asks, tomorrow's covers and swaps): every 15 minutes is plenty
-      if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 15 === 7) ctx.waitUntil(runReminders(env).catch((e) => console.error('coach reminders', e && e.message)));
+      if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 15 === 7) {
+        ctx.waitUntil(runReminders(env).catch((e) => console.error('coach reminders', e && e.message)));
+        ctx.waitUntil(runMeetReminders(env).catch((e) => console.error('meet reminders', e && e.message)));
+      }
     }
     else if (event.cron === '0 2 * * 4') ctx.waitUntil(runCheck(env, 'cron').catch((e) => console.error('schedule check', e && e.message)));
     else {
