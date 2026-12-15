@@ -1,6 +1,7 @@
 // NSEA Meet Day for families. Opened from a private link (/meetday/f/<key>/) that a coach made in Meet Day › Tools ›
 // Families. Read-only: the server sends only this family's swimmers in full, teammates' names, and the swims of a teammate they follow (worker/meetday-family.mjs).
 // Keeps the last copy on the phone so it opens with no signal, and checks for changes every 25 seconds.
+import { ladder } from './standards.mjs';
 import { dayWrap, dayOver, evShort } from './daywrap.mjs';
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -93,6 +94,7 @@ function render() {
   if (r.v === 'meet') return renderMeet(V);
   if (r.v === 'team') return renderTeam(V, r.a);
   if (r.v === 'info') return renderInfo(V);
+  if (r.v === 'standards' && V.standards) return renderStandards(V);
   return renderToday(V, r.a);
 }
 function tabs(r) {
@@ -217,7 +219,7 @@ function renderToday(V, dayArg) {
       <div class="big">${next.heat ? `Heat ${next.heat}` : 'Heat TBD'}${next.lane ? ` · Lane ${next.lane}` : ''}</div>
       <div class="sub">${next.pool ? esc(next.pool) + ' · ' : ''}${next.start ? `about ${hm(next.start)}${m > 0 ? ` (in ~${m < 90 ? m + ' min' : Math.round(m / 60) + ' h'})` : ' (any minute)'}` : 'time TBD'}${next.est ? ' · estimated' : ''}</div></div>`; })() : '';
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>${isToday ? 'Today' : esc(dayName(day))}</h1>
-    <p class="small muted" style="margin:2px 0 0">${esc((V.swimmers.length ? V.swimmers : V.mates || []).map((s) => s.name).join(' · '))} · ${followLine(V)}</p></div>
+    <p class="small muted" style="margin:2px 0 0">${esc((V.swimmers.length ? V.swimmers : V.mates || []).map((s) => s.name).join(' · '))} · ${followLine(V)}${V.standards ? ' · <a class="small" href="#/standards">Time standards ›</a>' : ''}</p></div>
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
     ${wrapped ? recap(V, day) : ''}
@@ -323,6 +325,21 @@ function renderTeam(V, sessArg) {
     <p class="small muted">Names only. Times show for your own swimmers, and for a teammate you follow.</p>`;
 }
 
+// Time standards: each of the family's swimmers, every event for their age group, with the next standard and the drop.
+function renderStandards(V) {
+  const T = V.standards, label = (g) => { const [sx, ag] = g.split(' '); return `${ag.replace('10&U', '10 & Under').replace('Open', '19 & Over').replace('-', '–')} ${sx === 'F' ? 'girls' : 'boys'}`; };
+  const from = (b) => (b.from === 'entry' ? 'entry time' : b.official ? 'from this meet' : 'from this meet, unofficial');
+  app.innerHTML = `<div class="hello"><p class="kicker"><a href="#/today">‹ ${esc(V.meet.short)}</a></p><h1>Time standards</h1>
+    <p class="small muted">Tap an event to see every standard. Times are entry times for this meet, or a faster swim here. A “time” (B to AAAA) is a goal time; a “cut” is the qualifying time for a championship meet.</p></div>
+    ${V.swimmers.filter((s) => T.swimmers[s.id]).map((s) => {
+      const { group, best } = T.swimmers[s.id], all = Object.entries(T.groups[group]).map(([e, list]) => ({ e, b: best[e] || null, L: ladder(list.map(([name, cs]) => ({ name, cs })), best[e] ? best[e].cs : null) }));
+      const one = ({ e, b, L }) => `<details class="info std"><summary>${esc(e)}${b ? ` <b>${fmt(b.cs)}</b><small>${L.met ? `Has ${esc(T.text[L.met.name])}` : 'No standard yet'}${L.next ? ` · next ${esc(T.text[L.next.name])}, drop ${fmt(L.next.need)}` : ''} · ${from(b)}</small>` : ''}</summary>
+        <table><tbody>${[...L.steps].reverse().map((x) => `<tr class="${x.met ? 'met' : ''}"><td>${x.met ? '✓ ' : ''}${esc(T.text[x.name])}</td><td>${fmt(x.cs)}</td><td>${x.need != null ? `drop ${fmt(x.need)}` : ''}</td></tr>`).join('')}</tbody></table></details>`;
+      const timed = all.filter((x) => x.b), rest = all.filter((x) => !x.b);
+      return `<h2>${esc(s.name)} <span class="small muted">${esc(label(group))}</span></h2>${timed.map(one).join('')}${rest.length ? `<p class="kicker" style="margin:12px 0 6px">Other events</p>${rest.map(one).join('')}` : ''}`;
+    }).join('')}`;
+}
+
 function renderInfo(V) {
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -332,6 +349,8 @@ function renderInfo(V) {
     ${V.info.map((g) => `<details class="info"><summary>${esc(g.title)}</summary><ul>${g.items.map((x) => `<li>${linkify(x)}</li>`).join('')}</ul></details>`).join('')}
     <div class="card"><h3>What we follow</h3><p class="small muted">Pick the time standards, team records and Top 10 you want to follow for each swimmer. Before each swim you'll see the targets; after it, any new ones reached. Saved for the whole season.</p>
       <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>
+    ${V.standards ? `<div class="card"><h3>Time standards</h3><p class="small muted">See how close your swimmers are to the next time standard in each event.</p>
+      <div class="btns"><a class="btn" href="#/standards">Open</a></div></div>` : ''}
     <div class="card"><h3>Follow a teammate</h3><p class="small muted">See the heats, lanes and times of a teammate whose family shares them, or share your own swimmer.</p>
       <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>
     <div class="card"><h3>Phone alerts</h3><p class="small muted">A notification when your swimmer is about 15 minutes from swimming, when a time comes in, and when they make finals. This is new; tell us how it goes.</p>

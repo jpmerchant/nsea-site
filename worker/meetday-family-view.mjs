@@ -22,6 +22,7 @@ import { blocksOf, blockFlow, poolName, owuArrivals, owuGroupLabel } from '../pu
 import { sameSwimmer } from '../public/admin/meet/lib/parse.mjs';
 import { flagsFor, stdLabel, ev as evKey, recordGroup, top10Group, cutGroup } from '../public/admin/meet/lib/flags.mjs';
 import { DQ_BY_CODE } from '../public/admin/meet/lib/dqcodes.mjs';
+import { bestTimes } from '../public/meetday/standards.mjs';
 import { familyInfo } from '../public/admin/meet/lib/familyinfo.mjs';
 export { familyInfo, familyViewOn, parseInfoText, infoText } from '../public/admin/meet/lib/familyinfo.mjs';
 
@@ -60,6 +61,20 @@ export function targetsFor(swim, refs, f) {
     else if (open(b.list[9].cs)) out.push({ kind: 'top10', label: `Top 10 ${g}`, cs: b.list[9].cs });
   }
   return out.sort((a, b) => (b.cs ?? Infinity) - (a.cs ?? Infinity));
+}
+
+// The time standards explorer (JP, Dec 2026), own swimmers only: each one's best times, and every standard for their
+// group (sent once per group, as [name, time]).
+function standardsFor(pkg, model, mine) {
+  const best = bestTimes(model.rows.filter((r) => mine.has(r.swimmerId))), groups = {}, text = {}, swimmers = {};
+  for (const id of mine) {
+    const s = model.swimmers.get(id), byEvent = s && pkg.refs?.cuts?.[s.sex]?.[cutGroup(s.age)];
+    if (!byEvent) continue;
+    const g = `${s.sex} ${cutGroup(s.age)}`;
+    swimmers[id] = { group: g, best: best.get(id) || {} };
+    groups[g] ||= Object.fromEntries(Object.entries(byEvent).map(([e, list]) => [e, list.map((c) => { text[c.name] = stdLabel(c.name); return [c.name, c.cs]; })]));
+  }
+  return Object.keys(swimmers).length ? { swimmers, groups, text } : null;
 }
 
 // follow: Map(meet swimmer id -> { cuts, records, top10 }) for children whose family chose what to follow.
@@ -135,7 +150,7 @@ export function familyView(pkg, model, mine, ops = [], follow = new Map(), mates
     meet: { id: pkg.id, name: pkg.name, short: pkg.short || pkg.name, venue: pkg.venue || '', host: pkg.host || '', start: pkg.start, end: pkg.end, course: pkg.course || 'SCY', team: pkg.teamName || 'NSEA' },
     info: familyInfo(pkg, ops),
     swimmers: [...mine].map((id) => model.swimmers.get(id)).filter(Boolean).map((s) => ({ id: s.id, name: first(s), age: s.age ?? null })),
-    days, swims, team, mateSwims,
+    days, swims, team, mateSwims, standards: standardsFor(pkg, model, mine),
     mates: [...mates].filter((id) => !mine.has(id)).map((id) => model.swimmers.get(id)).filter(Boolean).map((s) => ({ id: s.id, name: first(s) })),
     finals: model.finalsRules && model.finalsRules.families !== false && model.psych ? { printed: model.psych.printed || null, rules: model.finalsRules.heats.map((h) => ({ name: h.name, ages: h.ages || null })) } : null,
   };

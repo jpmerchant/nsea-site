@@ -350,6 +350,26 @@ test('family view: open warm-up shows the pool opening, the arrival times and th
   assert.equal(V.days[0].blocks.find((x) => x.n === 4).owu, null);
 });
 
+test('time standards: best time, ladder, who is close, and only own swimmers reach a family', async () => {
+  const { bestTimes, ladder, closeTo } = await import('../public/meetday/standards.mjs');
+  const P = pkg();
+  const at = (r) => bestTimes(derive(P, r).rows);
+  assert.deepEqual(at([]).get(1), { '100 Back': { cs: 6620, from: 'entry' } });
+  assert.equal(at([]).has(3), false, 'no time entered');
+  assert.deepEqual(at([op('result', { entry: '11-P-1', time: 6590 })]).get(1)['100 Back'], { cs: 6590, from: 'meet', official: false });
+  assert.equal(at([op('result', { entry: '11-P-1', time: 6700 })]).get(1)['100 Back'].cs, 6620, 'a slower swim does not replace the entry time');
+  const L = ladder([{ name: 'AA', cs: 6400 }, { name: 'B', cs: 7000 }, { name: 'A', cs: 6600 }], 6600);
+  assert.deepEqual([L.met.name, L.next.name, L.next.need, L.steps.map((s) => s.name).join()], ['A', 'AA', 200, 'B,A,AA'], 'equal to the standard counts');
+  assert.deepEqual([ladder([{ name: 'A', cs: 1 }]).met, ladder([{ name: 'A', cs: 1 }]).next], [null, null], 'no time, nothing reached');
+  const who = [{ id: 1, sex: 'F', group: '15-16' }];
+  assert.deepEqual(closeTo(who, at([]), P.refs.cuts, 1).map((x) => [x.id, x.event, x.near[0].name, x.near[0].need]), [[1, '100 Back', 'NC Senior', 41]]);
+  assert.equal(closeTo(who, at([]), P.refs.cuts, 0.5).length, 0);
+  assert.equal(closeTo(who, at([]), P.refs.cuts, 1, (n) => n === 'AAAA').length, 0);
+  const V = familyView(P, derive(P, []), new Set([1]), [], new Map(), new Set([2]));
+  assert.deepEqual(V.standards, { swimmers: { 1: { group: 'F 15-16', best: { '100 Back': { cs: 6620, from: 'entry' } } } }, groups: { 'F 15-16': { '100 Back': [['NC Senior', 6579]] } }, text: { 'NC Senior': 'NC Senior cut' } });
+  assert.equal(familyView(P, derive(P, []), new Set(), [], new Map(), new Set([2])).standards, null, 'following a teammate shows no standards');
+});
+
 test('before you go: points come from the two guides, and the made file is up to date', async () => {
   const { readPoints, render } = await import('../scripts/meet-points.mjs');
   assert.equal(readFileSync(new URL('../worker/meet-points.mjs', import.meta.url), 'utf8'), render(readPoints()), 'run: npm run points');

@@ -1,7 +1,8 @@
 // NSEA Meet Day: coaches' meet app. Offline-first: everything renders from IndexedDB; the server is only
 // for syncing between coaches and for fetching live results pages.
 import { fmt, readPdf, pdfLines, sameSwimmer, parseHeatSheet, parseSessionReport, parseResults, clockMin, minClock, ocrColumns, ocrColumnBoxes, cleanPhoto } from './lib/parse.mjs';
-import { DEFAULT_CUTS, cutOrder, stdLabel } from './lib/flags.mjs';
+import { DEFAULT_CUTS, cutOrder, stdLabel, cutGroup } from './lib/flags.mjs';
+import { bestTimes, ladder, closeTo } from '/meetday/standards.mjs';
 import { derive, sessionSummary, meetSummary, daySummary, parseTyped, notesFor, blocksOf, blockOf, blockFlow, withSchedule, withSetup, setupStart, nowInPools, poolName, ttEvent, MOTIVATIONAL, GROUPS, inGroup, owuKey, owuLabel, owuGroupLabel, blockOwuKeys, owuArrivals } from './lib/model.mjs';
 import { guessSession, heatSheetRows, photoRows, ttPhotoRows, resultOps, resultsFromText, screenshotResults, htmlToText, resultLinks } from './lib/ingest.mjs';
 import * as store from './lib/store.mjs';
@@ -179,6 +180,7 @@ function render() {
   if (r.v === 'setup') return renderSetup(+r.a);
   if (r.v === 'daywrap') return renderDayWrap(r.a);
   if (r.v === 'wrapup') return renderWrapup();
+  if (r.v === 'standards') return renderStandards(r.a, r.b);
   if (r.v === 'swimmer') return renderSwimmer(+r.a);
   if (r.v === 'tools') return renderTools();
   if (r.v === 'finals') return renderFinals(r.a);
@@ -280,7 +282,7 @@ function renderMeet() {
     return `<tr data-act="go" data-href="#/swimmer/${s.id}" style="cursor:pointer"><td><b>${esc(s.name)}</b> <span class="muted small">${s.age}</span><div>${pills(c)}</div></td><td class="num">${n} swims</td></tr>`;
   }).join('')}</tbody></table></div>
   <p class="small muted">Records and Top 10 from the live boards (${esc(P.refs.asOf?.records || '')}) are tracked in every session. Standards (meet default): ${esc(cutLabel(M.meetCuts || S.settings.cuts))}; each session or pool can change its own on its Setup page. Package built ${esc(new Date(P.builtAt).toLocaleString())}.</p>
-  <div class="btns"><a class="btn" href="#/wrapup">Meet wrap-up</a>${prelimEvents(SS()).size ? '<a class="btn ghost" href="#/finals">Finals outlook</a>' : ''}</div>`;
+  <div class="btns"><a class="btn" href="#/wrapup">Meet wrap-up</a>${prelimEvents(SS()).size ? '<a class="btn ghost" href="#/finals">Finals outlook</a>' : ''}<a class="btn ghost" href="#/standards">Time standards</a></div>`;
 }
 
 // ---------- day / session event flow ----------
@@ -764,10 +766,53 @@ function renderSwimmer(id) {
   const out = S.model.meetOut.get(id);
   app.innerHTML = `<p class="kicker">${esc(S.pkg.short || S.pkg.name)}</p><h1>${esc(sw.name)} <span class="muted small">${sw.age ?? ''}</span></h1>
   ${out ? `<div class="banner warn">Scratched from the whole meet${out.why ? ` (${esc(out.why)})` : ''} · ${esc(out.by || '')} ${esc(tm(out.at))}. Their swims are hidden from the event flow and left out of summaries.</div>` : ''}
-  <div class="btns" style="margin-bottom:10px"><button class="btn sm ${out ? 'solid' : 'ghost'}" data-act="mscratch" data-id="${id}" data-on="${out ? '0' : '1'}">${out ? 'Back in the meet' : 'Scratch from whole meet'}</button></div>
+  <div class="btns" style="margin-bottom:10px"><button class="btn sm ${out ? 'solid' : 'ghost'}" data-act="mscratch" data-id="${id}" data-on="${out ? '0' : '1'}">${out ? 'Back in the meet' : 'Scratch from whole meet'}</button><a class="btn sm ghost" href="#/standards/swimmer/${id}">Time standards</a></div>
   ${SS().filter((s) => rows.some((r) => r.session === s.n)).map((s) => `<h3>${esc(dayShort(s.day))} · ${esc(s.name)}</h3><div class="ev">${rows.filter((r) => r.session === s.n).map((r) => rowHtml(r).replace('<div class="who">', `<div class="who"><span class="small muted">${evNo(r.event)} ${esc(r.ev.title || '')}</span><br>`)).join('')}</div>`).join('')}
   ${rows.filter((r) => r.session == null).length ? `<h3>Not placed in a session</h3><div class="ev">${rows.filter((r) => r.session == null).map((r) => rowHtml(r)).join('')}</div>` : ''}`;
 }
+
+// ---------- time standards explorer ----------
+// Close: who is near a standard they haven't reached. Swimmer: one swimmer's events. Event: every standard for a group,
+// with our swimmers' times among them. Standards and times come from the meet file, so it works with no signal.
+const STD = { within: 2, which: 'all', swimmer: null, sex: 'F', group: '13-14', event: '100 Free' };
+const STD_GROUPS = [['10&U', '10 & Under'], ['11-12', '11–12'], ['13-14', '13–14'], ['15-16', '15–16'], ['17-18', '17–18'], ['Open', '19 & Over']];
+const keepStd = (w) => (w === 'all' ? () => true : w === 'times' ? (n) => MOTIVATIONAL.includes(n) : w === 'cuts' ? (n) => !MOTIVATIONAL.includes(n) : (n) => n === w);
+const bestTag = (b) => (b.from === 'entry' ? 'entry time' : b.official ? 'this meet' : 'this meet, unofficial');
+function renderStandards(mode = 'close', arg) {
+  const M = S.model, cuts = S.pkg.refs.cuts || {}, best = bestTimes(M.rows);
+  const people = [...M.swimmers.values()].filter((s) => best.has(s.id)).map((s) => ({ ...s, group: cutGroup(s.age) })).sort((a, b) => a.name.localeCompare(b.name));
+  const opt = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  let body = '';
+  if (mode === 'swimmer') {
+    if (arg) STD.swimmer = +arg;
+    const s = people.find((x) => x.id === STD.swimmer) || people[0];
+    const evs = s ? Object.entries(best.get(s.id)) : [];
+    body = !s ? '<p class="empty">No swimmers with times in this meet.</p>' : `<label class="f" for="std-swimmer">Swimmer</label><select id="std-swimmer">${opt(people.map((x) => [x.id, x.name]), s.id)}</select>
+      <p class="small muted" style="margin:8px 0">${esc(s.sex === 'F' ? 'Girls' : 'Boys')} ${esc((STD_GROUPS.find(([g]) => g === s.group) || [])[1] || s.group)}. Tap an event for every standard.</p>
+      ${evs.map(([e, b]) => { const L = ladder(cuts[s.sex]?.[s.group]?.[e], b.cs);
+        return `<details class="info std"><summary>${esc(e)} <b class="mono">${fmt(b.cs)}</b><small>${!L.steps.length ? 'No standards for this event' : `${L.met ? `Has ${esc(stdLabel(L.met.name))}` : 'No standard yet'}${L.next ? ` · next ${esc(stdLabel(L.next.name))}, drop ${fmt(L.next.need)}` : ' · has them all'}`} · ${bestTag(b)}</small></summary>${stdTable(L.steps)}</details>`; }).join('')}`;
+  } else if (mode === 'event') {
+    const evs = Object.keys(cuts[STD.sex]?.[STD.group] || {});
+    if (!evs.includes(STD.event)) STD.event = evs[0] || '';
+    const ours = people.filter((p) => p.sex === STD.sex && p.group === STD.group && best.get(p.id)[STD.event]).map((p) => ({ who: p, b: best.get(p.id)[STD.event] }));
+    const lines = [...ladder(cuts[STD.sex]?.[STD.group]?.[STD.event]).steps.map((s) => ({ cs: s.cs, name: s.name })), ...ours.map((o) => ({ cs: o.b.cs, ...o }))].sort((a, b) => a.cs - b.cs || (a.who ? 1 : -1));
+    body = `<div class="timein"><select id="std-sex" aria-label="Girls or boys">${opt([['F', 'Girls'], ['M', 'Boys']], STD.sex)}</select><select id="std-group" aria-label="Age group">${opt(STD_GROUPS, STD.group)}</select><select id="std-event" aria-label="Event">${opt(evs.map((e) => [e, e]), STD.event)}</select></div>
+      <div class="card tight" style="margin-top:10px"><table class="t"><tbody>${lines.map((x) => `<tr class="${x.who ? 'ours' : ''}"><td>${x.who ? `<a href="#/standards/swimmer/${x.who.id}">${esc(x.who.name)}</a> <span class="small muted">${bestTag(x.b)}</span>` : esc(stdLabel(x.name))}</td><td class="num">${fmt(x.cs)}</td></tr>`).join('') || '<tr><td>No standards for this group in the meet file.</td></tr>'}</tbody></table></div>
+      <p class="small muted">Fastest first. A swimmer has every standard listed below them.${ours.length ? '' : ' None of our swimmers in this meet have a time here.'}</p>`;
+  } else {
+    const list = closeTo(people, best, cuts, STD.within, keepStd(STD.which)), name = new Map(people.map((p) => [p.id, p.name]));
+    body = `<div class="timein"><select id="std-within" aria-label="How close">${opt([[1, 'Within 1%'], [2, 'Within 2%'], [3, 'Within 3%']], STD.within)}</select><select id="std-which" aria-label="Which standards">${opt([['all', 'All standards'], ['times', 'B to AAAA times'], ['cuts', 'Championship cuts'], ...cutOrder(S.pkg.refs.cutNames || []).map((n) => [n, stdLabel(n)])], STD.which)}</select></div>
+      <p class="small muted" style="margin:8px 0">${list.length} swim${list.length === 1 ? '' : 's'} close to a standard not reached yet, nearest first.</p>
+      <div class="card tight"><table class="t"><tbody>${list.map((x) => `<tr data-act="go" data-href="#/standards/swimmer/${x.id}" style="cursor:pointer"><td><b>${esc(name.get(x.id))}</b> · ${esc(x.event)}<div class="small muted">${fmt(x.best.cs)} ${bestTag(x.best)}</div>${x.near.map((n) => `<div class="small">${esc(stdLabel(n.name))} ${fmt(n.cs)} · drop <b>${fmt(n.need)}</b></div>`).join('')}</td><td class="num">${x.off.toFixed(1)}%</td></tr>`).join('') || '<tr><td>No one is that close.</td></tr>'}</tbody></table></div>`;
+  }
+  app.innerHTML = `<p class="kicker">${esc(S.pkg.short || S.pkg.name)} · ${esc(S.pkg.course || 'SCY')}</p><h1>Time standards</h1>
+    <div class="chips" style="margin-bottom:10px">${[['close', 'Who is close'], ['swimmer', 'By swimmer'], ['event', 'By event']].map(([k, t]) => `<a class="chip" href="#/standards/${k}" aria-pressed="${k === (['swimmer', 'event'].includes(mode) ? mode : 'close')}">${t}</a>`).join('')}</div>
+    ${body}
+    <p class="small muted">Times are entry times for this meet, or a faster swim here. Events a swimmer isn't entered in have no time.</p>`;
+  for (const k of ['within', 'which', 'sex', 'group', 'event']) { const el = $('#std-' + k); if (el) el.onchange = () => { STD[k] = k === 'within' ? +el.value : el.value; renderStandards(mode); $('#std-' + k)?.focus(); }; }
+  const sw = $('#std-swimmer'); if (sw) sw.onchange = () => { location.hash = '#/standards/swimmer/' + sw.value; };
+}
+const stdTable = (steps) => `<table class="t"><tbody>${[...steps].reverse().map((s) => `<tr class="${s.met ? 'met' : ''}"><td>${s.met ? '✓ ' : ''}${esc(stdLabel(s.name))}</td><td class="num">${fmt(s.cs)}</td><td class="num">${s.need != null ? `drop ${fmt(s.need)}` : ''}</td></tr>`).join('')}</tbody></table>`;
 
 // ---------- tools: uploads, photos, live results, settings ----------
 // ---------- finals outlook (psych sheet) ----------

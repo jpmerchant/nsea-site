@@ -140,3 +140,13 @@ details.before p.small{padding:0 14px 12px;margin:0}
 details.before ul.own{font-weight:600}
 details.before summary{position:relative;padding-right:34px}
 details.before summary::after{float:none;position:absolute;right:14px;top:11px}
+
+/* Time standards */
+details.std summary{position:relative;padding-right:34px}
+details.std summary::after{float:none;position:absolute;right:14px;top:11px}
+details.std summary b{font-family:var(--f-mono);margin-left:6px}
+details.std summary small{display:block;font:400 13px/1.4 var(--f-body);color:var(--gray);margin-top:2px}
+details.std table{width:calc(100% - 28px);margin:0 14px 12px;border-collapse:collapse;font-size:14px}
+details.std td{padding:6px 0;border-top:1px solid var(--line)}
+details.std td+td{text-align:right;font-family:var(--f-mono);font-size:13px}
+details.std tr.met td{color:var(--gray)}

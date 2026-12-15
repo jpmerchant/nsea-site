@@ -147,7 +147,7 @@ async function sharing(env, usaId) {
   return { shared: !!on, followers: r.results.filter((x) => x.meet || on).map((x) => ({ family: x.family, meet: x.meet || null })) };
 }
 
-const VIEW = 3;
+const VIEW = 4;
 export async function handleMeetdayFamily(req, env, url) {
   const path = url.pathname.replace(/^\/api\/meetday\/family/, '') || '/';
   if (path === '/push-key' && req.method === 'GET') return json({ key: (await vapidKeys(env)).pub });
