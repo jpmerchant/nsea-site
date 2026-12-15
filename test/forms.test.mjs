@@ -180,3 +180,10 @@ test('the old Forms address forwards to My Family › Forms', async () => {
   assert.equal(moved.find((m) => m.path === '/families/forms/').to, '/account/#forms');
   assert.equal(isGated('/account/'), false);
 });
+
+test('demo swimmers (DEMO-…) never show up in who-still-needs-to-answer or reminders', { skip: !DatabaseSync }, async () => {
+  const env = d1(); windows(env);
+  env.db.exec(`INSERT INTO roster_swimmer VALUES ('DEMO-1','Sam Demo','active','SU'); INSERT INTO family_swimmer (email, usa_id, source) VALUES ('mom@x.com','DEMO-1','manual')`);
+  const need = (await adm(env, 'GET', '/forms/2')).json.need.map((n) => n.usa_id);
+  assert.ok(!need.includes('DEMO-1')); assert.ok(need.includes('EEE5'));
+});

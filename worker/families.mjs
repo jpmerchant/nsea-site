@@ -41,7 +41,7 @@ export async function handleFamiliesAdmin(env, me, method, path, body, audit, or
   if (method === 'GET' && path === '/families') {
     const [imp, counts, members, links] = await Promise.all([
       env.DB.prepare(`SELECT exported_at, swimmers, families, links, loaded_at FROM roster_import ORDER BY id DESC LIMIT 1`).first(),
-      env.DB.prepare(`SELECT status, COUNT(*) n FROM roster_swimmer GROUP BY status`).all(),
+      env.DB.prepare(`SELECT status, COUNT(*) n FROM roster_swimmer WHERE usa_id NOT LIKE 'DEMO-%' GROUP BY status`).all(),
       env.DB.prepare(`SELECT m.id, m.email, m.family_name, m.phone, m.swimmers, m.note, m.status, m.relation, m.grad_year, m.created_at, m.household_id, m.role, m.person_name, m.usa_id, m.last_signin_at, h.name AS household
         FROM members m LEFT JOIN households h ON h.id = m.household_id WHERE m.status != 'disabled' ORDER BY m.status = 'pending' DESC, coalesce(h.name, m.family_name), m.role = 'guardian' DESC, m.id`).all(),
       env.DB.prepare(`SELECT f.email, f.usa_id, f.source, s.name, s.status FROM family_swimmer f LEFT JOIN roster_swimmer s ON s.usa_id = f.usa_id`).all(),
