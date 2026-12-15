@@ -209,11 +209,13 @@ Cloudflare's own Git builds deploy every push to `main`. `.github/workflows/depl
 
 ## Meet setup and coaching
 
-Admin console > Meet Setup (coaches see it as Meet Coaching). Code: `worker/coaching.mjs`, `vCoaching` in `AdminConsole.astro`, `migrations/0018_meet_coaching.sql` and `0033_meet_setup.sql`.
+Admin console > Meet Setup (coaches see it as Meet Coaching). Code: `worker/coaching.mjs`, `vCoaching` in `AdminConsole.astro`, `migrations/0018_meet_coaching.sql` and `0033`–`0035`.
 
 - A meet is picked from the events calendar and keeps that calendar id, which is also how Meet Day finds its coaches. Pools in Wilmington start as home meets.
 - **Home / UNCW** meets ask coaches only which sessions they can coach. **Away** meets can also ask how they travel, hotel nights (from the night before the meet) and JP's own questions, each on or off per meet.
 - **Ask coaches** posts the meet and its answer-by date (the coaches' date, not the family sign-up deadline) to the coaches' group Chat (the Coaching Schedule webhook) and every active coach's bell. From 9 AM two days before that date, coaches who haven't answered get one reminder in both places. Managers get a bell note when every coach has answered.
+- **Meet Day reads the setup live** (matched by the calendar id, the package's `eventId`, else by dates): assigned coaches, the pool each one has, and session times. The setup only fills times the meet file leaves blank; the meet file, the host's timeline and changes made in Meet Day win. A pool named in the setup ("Girls end") is matched to the host's ("Girls Scoreboard") by words in common; if none fits, the coach shows on every pool with a note. Families see the same times, never the coaches' answers.
+- **Meet file from the setup:** put the setup's `coaching.json` in the meet folder. A one-session meet then needs no `sessions` in `meetday.config.json`. A meet with more sessions still needs the host's session report or its sessions listed, to know which events go where.
 - In `coaching.json`, only coaches driving themselves are marked for mileage. Meets that don't ask about travel mark every assigned coach. Miles themselves go on the coaches' hours sheets.
 
 ## Data hub

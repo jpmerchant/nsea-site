@@ -30,6 +30,20 @@ const byId = new Map(swimmers.map((s) => [s.id, s]));
 // Sessions: from the config, then the host's session report (timeline) if given. Multi-pool meets: the
 // report's sub-sessions (2G / 2B ...) become one session per pool; a config entry with just { block: "2", ... }
 // is a template whose warm-up, label, note and nsea flag go to every pool of that block.
+// Meet Setup (admin console): its coaching.json in the meet folder has the calendar id and the sessions. With no sessions
+// in the config and no session report, a one-session meet is built from it. Its times stay out of the package: Meet Day
+// reads them live from the setup, so a change there shows up without a rebuild.
+const setupPath = cfg.setup ? inMeet(cfg.setup) : path.join(meetDir, 'coaching.json');
+const setup = fs.existsSync(setupPath) ? JSON.parse(fs.readFileSync(setupPath, 'utf8')) : {};
+let setupSession = null;
+if (!cfg.sessions && !cfg.sessionReport) {
+  const list = setup.sessions || [];
+  if (list.length !== 1) { console.error(list.length ? `The setup has ${list.length} sessions. Add the host's sessionReport, or list each session's events in the config, so every event lands in the right one.` : 'No sessions: add them to the config, or save the Meet Setup coaching.json into the meet folder.'); process.exit(1); }
+  const nums = [...new Set([...hy.entries, ...(hy.relays || [])].map((e) => e.event))].sort((a, b) => a - b);
+  const weekday = new Date(list[0].day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  setupSession = { n: 1, day: list[0].day, name: `${weekday} ${list[0].label}`, label: '', fromSetup: true, events: nums.map((n) => [n, 'Finals']) };
+}
+cfg.sessions = cfg.sessions || (setupSession ? [setupSession] : []);
 const templates = cfg.sessions.filter((s) => s.block && !s.events);
 let pkgSessions = cfg.sessions.filter((s) => s.events).map((s) => ({ ...s, events: s.events.map(([num, round, start]) => ({ num, round, start: start || null })) }));
 const events = {};
@@ -61,6 +75,10 @@ for (const f of cfg.heatSheets) {
   for (const e of p.events) {
     const { heats, ...meta } = e;
     events[e.num] = { ...events[e.num], ...meta, heatCount: heats.length, heatStarts: heats.map((h) => h.start), lanesTotal: heats.reduce((n, h) => n + h.lanes.length, 0) };
+  }
+  if (setupSession) for (const e of p.events) if (!sessOf[e.num]) { // on the sheet, nobody of ours entered
+    const s = pkgSessions[0]; s.events.push({ num: e.num, round: 'Finals', start: null }); s.events.sort((a, b) => a.num - b.num);
+    sessOf[e.num] = [{ session: s.n, round: 'Finals', start: null }];
   }
   const sn = guessSession({ sessions: pkgSessions }, p);
   if (sn != null) applyHeatInfo(pkgSessions, { session: sn, heatInfo: heatInfoOf(p) });
@@ -117,7 +135,7 @@ const refs = buildRefs({
 });
 
 const pkg = {
-  format: 'nsea-meetday/1', id: cfg.id, name: cfg.name, short: cfg.short, host: cfg.host, venue: cfg.venue,
+  format: 'nsea-meetday/1', id: cfg.id, ...(cfg.eventId || setup.event_id ? { eventId: cfg.eventId || setup.event_id } : {}), name: cfg.name, short: cfg.short, host: cfg.host, venue: cfg.venue,
   start: cfg.start, end: cfg.end, course: cfg.course || 'SCY', teamName: cfg.teamName || 'NSEA', teamMatch: cfg.teamMatch || 'nsea',
   general: cfg.general || [], sessions: pkgSessions,
   // Finals heats for prelim/final events, from the meet information (e.g. STAR: A, B, C open; D for 13 & 14 only).

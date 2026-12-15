@@ -350,13 +350,21 @@ const blockName = (name) => String(name || '').replace(/\s-\s.+$/, '').trim();
 const isoPlus = (iso, days) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+// A session that came from Meet Setup goes by JP's name for it, not the host's: match it when it is the only one that day.
+function onlyOne(sessions, pkg, parsed, p) {
+  if (!p.day || !pkg.start || parsed.filter((x) => x.day === p.day).length !== 1) return null;
+  const same = sessions.filter((x) => x.day === isoPlus(pkg.start, p.day - 1) && !x.tt);
+  return same.length === 1 && same[0].fromSetup && !same[0].code ? same[0] : null;
+}
+
 // parsed: parseSessionReport() output. Updates matching sessions (by code, then name) with start, finish, heat
 // counts and event start times; sessions not in the meet yet are added. Coach-entered warm-ups/notes are kept.
 export function applyTimeline(sessions, pkg, parsed, o = {}) {
   if (!Array.isArray(parsed)) return;
   for (const p of parsed) {
     let s = sessions.find((x) => x.code && p.code && String(x.code).toUpperCase() === String(p.code).toUpperCase())
-      || sessions.find((x) => norm(x.name) === norm(p.name));
+      || sessions.find((x) => norm(x.name) === norm(p.name))
+      || onlyOne(sessions, pkg, parsed, p);
     if (!s) {
       const day = p.day && pkg.start ? isoPlus(pkg.start, p.day - 1) : (sessions[sessions.length - 1] || {}).day;
       const blk = String(p.code || '').match(/^(\d+)[A-Z]$/i);
@@ -417,34 +425,70 @@ export function blocksOf(sessions) {
 // distance / morning / evening), then, when a day has as many of each, their order. Returns Map(block n -> names).
 const SCHED_KEYS = { prelim: /prelim/i, final: /final/i, timed: /timed/i, '12u': /12\s*(&|and)?\s*under|\b1[02]u\b|10\s*(&|and)?\s*under/i, distance: /distance|mile/i, am: /morning|\bam\b/i, pm: /evening|night|\bpm\b/i };
 const keysOf = (t) => new Set(Object.keys(SCHED_KEYS).filter((k) => SCHED_KEYS[k].test(t || '')));
-export function schedFor(blocks, sched) {
-  const out = new Map();
-  const add = (b, names) => out.set(b.n, [...new Set([...(out.get(b.n) || []), ...names])]);
+// Pairs of [block, Meet Setup session].
+export function matchSched(blocks, sched) {
+  const out = [];
   for (const day of [...new Set((sched || []).map((s) => s.day))]) {
     const bs = blocks.filter((b) => b.day === day && b.nsea !== false).sort((a, b) => (clockMin(a.start || '') ?? 0) - (clockMin(b.start || '') ?? 0));
     const ss = sched.filter((s) => s.day === day).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
     if (!bs.length) continue;
-    if (bs.length === 1) { add(bs[0], ss.flatMap((s) => s.coaches || [])); continue; }
+    if (bs.length === 1) { for (const s of ss) out.push([bs[0], s]); continue; }
     const bk = bs.map((b) => keysOf([b.name, b.label, ...b.sessions.flatMap((x) => (x.events || []).map((e) => e.round || ''))].join(' ')));
     ss.forEach((s, i) => {
       const sk = keysOf(s.label);
       const scores = bk.map((k) => [...sk].filter((x) => k.has(x)).length), best = Math.max(0, ...scores);
       const hits = scores.map((v, j) => (v === best ? j : -1)).filter((j) => j >= 0);
-      if (best > 0 && hits.length === 1) add(bs[hits[0]], s.coaches || []);
-      else if (ss.length === bs.length) add(bs[i], s.coaches || []);
+      if (best > 0 && hits.length === 1) out.push([bs[hits[0]], s]);
+      else if (ss.length === bs.length) out.push([bs[i], s]);
     });
   }
   return out;
 }
+export function schedFor(blocks, sched) {
+  const out = new Map();
+  for (const [b, s] of matchSched(blocks, sched)) out.set(b.n, [...new Set([...(out.get(b.n) || []), ...(s.coaches || [])])]);
+  return out;
+}
+const clock24 = (t) => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? minClock(+m[1] * 60 + +m[2]) : null; };
+// The meet with its blank session times filled from Meet Setup. Times in the meet file, and changes made in Meet Day
+// (ops, applied after this), win. Returns a copy; `sched` is meetdayCoaches().sessions.
+export function withSetup(pkg, sched) {
+  if (!pkg || !Array.isArray(pkg.sessions) || !sched || !sched.some((s) => s.start || s.warmup)) return pkg;
+  const fill = new Map();
+  for (const [b, s] of matchSched(blocksOf(pkg.sessions), sched)) for (const x of b.sessions) {
+    const f = fill.get(x.n) || fill.set(x.n, {}).get(x.n);
+    f.start ||= clock24(s.start); f.warmup ||= clock24(s.warmup);
+  }
+  return { ...pkg, sessions: pkg.sessions.map((x) => { const f = fill.get(x.n) || {};
+    return { ...x, start: x.start || f.start || null, ...(!x.warmup && f.warmup ? { warmup: { group: '', time: f.warmup.replace(/^0/, ''), pool: '', lanes: '' } } : {}) }; }) };
+}
+// The setup's start time for a block when it isn't the one Meet Day shows (more than a few minutes apart), else null.
+export function setupStart(blocks, sched, block) {
+  const s = matchSched(blocks, sched || []).filter(([b, x]) => b.n === block.n && x.start).map(([, x]) => clock24(x.start))[0];
+  return s && block.start && Math.abs(clockMin(s) - clockMin(block.start)) >= 5 ? s : null;
+}
+// A pool named in Meet Setup ("Girls end") -> the block's pool session with the most words in common ("Girls Scoreboard").
+// Null when none, or more than one, fits.
+const poolWords = (t) => new Set(norm(t).split(' ').filter((w) => w && !['pool', 'end', 'the', 'side', 'course'].includes(w)));
+function poolSession(block, name) {
+  const want = poolWords(name), score = block.sessions.map((x) => { const have = poolWords(poolName(x)); return [...want].filter((w) => have.has(w)).length; });
+  const best = Math.max(...score);
+  return best > 0 && score.filter((v) => v === best).length === 1 ? block.sessions[score.indexOf(best)].n : null;
+}
 // Meet Day's own assignments plus the coaches JP scheduled in Meet Coaching. A coach set (or removed) in Meet Day wins.
 export function withSchedule(assigns, assignOff, blocks, sched) {
   const out = [...assigns];
-  for (const [n, names] of schedFor(blocks, sched)) for (const coach of names) {
-    const k = `${n}|${coach}`;
-    if (!coach || assignOff.has(k) || out.some((a) => a.block === n && a.coach === coach)) continue;
-    out.push({ block: n, coach, pools: [], group: 'all', from: 'schedule' });
+  const mine = new Map();
+  for (const [b, s] of matchSched(blocks, sched)) for (const coach of s.coaches || []) {
+    const k = `${b.n}|${coach}`;
+    if (!coach || assignOff.has(k) || assigns.some((a) => a.block === b.n && a.coach === coach)) continue;
+    const want = b.multi && (s.coachPools || {})[coach], n = want ? poolSession(b, want) : null;
+    const a = mine.get(k);
+    if (!a) mine.set(k, { block: b.n, coach, pools: n ? [n] : [], group: 'all', from: 'schedule', ...(want && !n ? { poolNote: want } : {}) });
+    else if (!n || !a.pools.length) a.pools = []; // on the whole session in one of them
+    else if (!a.pools.includes(n)) a.pools.push(n);
   }
-  return out;
+  return [...out, ...mine.values()];
 }
 export const blockOf = (sessions, n) => blocksOf(sessions).find((b) => b.sessions.some((s) => s.n === n)) || null;
 export const poolName = (s) => s.pool ? (poolOf(s.name) || s.pool) : '';

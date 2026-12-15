@@ -380,6 +380,7 @@ main{padding:28px 0 64px;min-height:50vh}
 .mc-steps li{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:8px 10px;margin:0;font-size:14px}
 .mc-steps li span{display:block;font-size:13px;color:var(--gray)}
 .mc-steps li.done{border-left-color:var(--teal)}.mc-steps li.next{border-left-color:#CA8A04;background:#FFF8E6}
+.mc-grid td .mc-pool{display:block;margin:6px auto 0;font-size:13px;padding:4px 6px;width:auto;max-width:150px}.mc-grid td .mc-pool[hidden]{display:none}
 .mc-askrow{margin-top:12px}.mc-askmsg{margin-top:12px}
 .mc-json{width:100%;font-family:var(--f-mono);font-size:12px}
 .mc-day{margin:0 0 14px}.mc-day .cp-inline{margin:0 0 6px}.mc-days h4{margin:14px 0 2px}

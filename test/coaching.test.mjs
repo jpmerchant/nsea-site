@@ -239,3 +239,49 @@ test('asking coaches: answer-by date, group Chat and bells, one reminder to thos
   assert.equal((await runMeetReminders(e, f, at('2026-12-29T15:00:00Z'))).coaches, coaches.length);
   assert.match(posts.at(-1).text, /by \*today\*/);
 });
+
+test('meet setup carries into Meet Day: session times, pools, renamed pools, the families’ view and coaching.json', { skip: !DatabaseSync }, async () => {
+  const { meetdayCoaches, setupSessions } = await import('../worker/coaching.mjs');
+  const { withSetup, withSchedule, setupStart, derive, blocksOf, applyTimeline } = await import('../public/admin/meet/lib/model.mjs');
+  const e = env(), rid = idOf(e, 'rachel@nseaswim.com'), jid = idOf(e, 'jp@nseaswim.com'), devin = e.db.prepare(`SELECT id, name FROM coach_authors WHERE name LIKE 'Devin%'`).get();
+  const day = '2027-02-06', S1 = { day, label: '13 & Over prelims', warmup: '07:40', start: '08:30', pools: 'Girls end, Boys end' }, S2 = { day, label: 'Finals', warmup: '16:30', start: '17:30', pools: 'Only one' };
+  assert.equal((await call(e, JP, 'POST', '/coaching', { name: 'X', start_on: day, sessions: [{ ...S1, pools: 'a,b,c,d,e' }] })).status, 400);
+  const id = (await call(e, JP, 'POST', '/coaching', { name: 'Cupid', start_on: day, event_id: 'bac-cupid', sessions: [S1, S2] })).json.id;
+  let d = (await call(e, JP, 'GET', `/coaching/${id}`)).json; const [a, b] = d.sessions;
+  assert.equal(a.pools, 'Girls end, Boys end'); assert.equal(b.pools, ''); // one name is a single pool
+  await call(e, JP, 'POST', `/coaching/${id}/assign`, { assign: { [a.id]: [rid, jid, devin.id], [b.id]: [rid] }, pools: { [a.id]: { [rid]: 'Girls end', [jid]: 'Boys end', [devin.id]: 'Nowhere' }, [b.id]: { [rid]: 'Girls end' } } });
+  // rename one pool: its coach follows; saving assignments without pools keeps them
+  await call(e, JP, 'POST', `/coaching/${id}/sessions`, { sessions: [{ ...S1, id: a.id, pools: 'Boys end, Scoreboard girls' }, { ...S2, id: b.id }] });
+  await call(e, JP, 'POST', `/coaching/${id}/assign`, { assign: { [a.id]: [rid, jid, devin.id], [b.id]: [rid] } });
+  const pkg = { id: 'cupid-27', eventId: 'bac-cupid', start: day, end: day, events: {}, swimmers: [], entries: [], refs: {}, sessions: [
+    { n: 1, day, name: 'Saturday Prelim - Boys Divewell', block: '1', pool: 'Boys Divewell', start: null, events: [{ num: 1, round: 'Prelims' }] },
+    { n: 2, day, name: 'Saturday Prelim - Girls Scoreboard', block: '1', pool: 'Girls Scoreboard', start: '08:31 AM', events: [{ num: 2, round: 'Prelims' }] },
+    { n: 3, day, name: 'Saturday Finals', start: null, warmup: { group: 'Open', time: '4:45 PM', pool: 'Main', lanes: '1' }, events: [{ num: 1, round: 'Finals' }] }] };
+  e.db.prepare(`INSERT INTO meetday_meet (id, name, start_date, end_date, pkg, updated_by) VALUES (?, ?, ?, ?, ?, ?)`).run(pkg.id, 'Cupid', day, day, JSON.stringify(pkg), 'jp');
+  const x = await meetdayCoaches(e, pkg.id), nameOf = (cid) => e.db.prepare('SELECT COALESCE(NULLIF(u.name, \'\'), c.name) n FROM coach_authors c LEFT JOIN admin_users u ON lower(u.email) = lower(c.email) WHERE c.id = ?').get(cid).n;
+  assert.deepEqual(x.sessions[0].coachPools, { [nameOf(rid)]: 'Scoreboard girls', [nameOf(jid)]: 'Boys end' });
+  // times: blanks are filled, the meet file's own stay, and changes made in Meet Day win
+  const m = derive(withSetup(pkg, x.sessions), []);
+  assert.deepEqual(m.sessions.map((s) => s.start), ['08:30 AM', '08:31 AM', '05:30 PM']);
+  assert.deepEqual(m.sessions.map((s) => s.warmup.time), ['7:40 AM', '7:40 AM', '4:45 PM']);
+  assert.equal(pkg.sessions[0].start, null); // the stored meet is not touched
+  const moved = derive(withSetup(pkg, x.sessions), [{ id: 'op1', type: 'times', at: '2027-02-06T12:00:00Z', by: 'JP', data: { session: 3, start: '06:00 PM', shift: 30 } }]);
+  assert.equal(moved.sessions[2].start, '06:00 PM'); assert.equal(moved.sessions[2].warmup.time, '5:15 PM');
+  const blocks = blocksOf(moved.sessions);
+  assert.equal(setupStart(blocks, x.sessions, blocks[1]), '05:30 PM'); assert.equal(setupStart(blocks, x.sessions, blocks[0]), null);
+  // pools
+  const asg = withSchedule([], new Set(), blocks, x.sessions), of = (cid, n) => asg.find((k) => k.coach === nameOf(cid) && k.block === n);
+  assert.deepEqual([of(rid, 1).pools, of(jid, 1).pools, of(devin.id, 1).pools, of(rid, 3).pools], [[2], [1], [], []]);
+  const odd = withSchedule([], new Set(), blocks, [{ ...x.sessions[0], coaches: ['Z'], coachPools: { Z: 'North' } }]);
+  assert.deepEqual(odd[0].pools, []); assert.equal(odd[0].poolNote, 'North');
+  // families get times, never coach names
+  const fam = await setupSessions(e, pkg.id);
+  assert.deepEqual(Object.keys(fam[0]).sort(), ['day', 'label', 'sort', 'start', 'warmup']);
+  // coaching.json carries what the meet file needs
+  const out = (await call(e, JP, 'GET', `/coaching/${id}/export`)).json;
+  assert.equal(out.event_id, 'bac-cupid'); assert.deepEqual(out.sessions[0], { day, label: '13 & Over prelims', warmup: '07:40', start: '08:30', pools: ['Boys end', 'Scoreboard girls'] });
+  // the host's timeline updates a session made from the setup instead of adding a second one
+  const one = [{ n: 1, day, name: 'Saturday Timed finals', fromSetup: true, events: [{ num: 1, round: 'Finals' }] }];
+  applyTimeline(one, { start: day }, [{ code: '1', name: 'Session 1', day: 1, start: '04:15 PM', events: [{ num: 1, start: '04:15 PM', heats: 2 }] }]);
+  assert.equal(one.length, 1); assert.equal(one[0].start, '04:15 PM');
+});
