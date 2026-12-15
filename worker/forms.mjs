@@ -1,4 +1,4 @@
-// Opt-out and intent forms (/api/forms/*, and the Admin Console's /api/admin/forms/*). Replaces the Jotform Session Opt-Out,
+// Opt-out and intent forms (/api/forms/*; shown in My Family › Forms, and the Admin Console's /api/admin/forms/*). Replaces the Jotform Session Opt-Out,
 // Swimmer Intent to Return and Season Opt-Out forms (JP, Dec 15 2026).
 //  - Signed-in guardians of an Active swimmer sign; helpers and swimmers see what was sent. One submission covers several
 //    swimmers (one row each). A typed full name + the acknowledgement box are the signature; we keep the signer's email and time.
@@ -13,7 +13,7 @@ import { sendMail, mailReady } from './mail.mjs';
 
 export const EVENTS_JSON = 'https://events.nseaswimteam.com/events.json';
 const SITE = 'https://beta.nseaswimteam.com';
-const FORMS_PATH = '/families/forms/';
+const FORMS_PATH = '/account/#forms';   // My Family › Forms (JP, Dec 15 2026)
 export const KINDS = ['session', 'intent', 'season'];
 export const TITLE = { session: 'Session Opt-Out', intent: 'Intent to Return', season: 'Season Opt-Out' };
 export const ANSWERS = {
@@ -225,7 +225,7 @@ async function confirm(env, w, me, signed, rows) {
   const paras = [
     `${signed} (${me.email}) signed the ${info.title} on ${at}.`,
     ...lines,
-    `You can change or withdraw this until ${longDate(w.closes_on)} on the Forms page.`,
+    `You can change or withdraw this until ${longDate(w.closes_on)} in the Forms section of My Family.`,
   ];
   const ack = rows.filter((r) => r.answer !== WITHDRAWN && w.kind !== 'intent').flatMap((r) => ackLines(w, r.s.name, r.answer));
   const after = ack.length ? ['What was acknowledged:', ...ack] : [];
@@ -258,7 +258,7 @@ export async function runFormReminders(env, fetchImpl = fetch, now = new Date())
         await sendMail(env, { from: 'notifications', to: email, subject: `Reminder: ${info.title} is due ${longDate(w.closes_on)}`,
           heading: `${info.title} is due ${longDate(w.closes_on)}`,
           paras: w.kind === 'intent'
-            ? [`We still need to hear whether ${names.join(', ')} ${names.length > 1 ? 'plan' : 'plans'} to return for the ${seasonLabel(w.season)} Season.`, 'A parent or guardian can answer in a minute: sign in with the email you use with Captyn and open Forms.']
+            ? [`We still need to hear whether ${names.join(', ')} ${names.length > 1 ? 'plan' : 'plans'} to return for the ${seasonLabel(w.season)} Season.`, 'A parent or guardian can answer in a minute: sign in with the email you use with Captyn; the forms are on your My Family page.']
             : [`Our records show ${names.join(', ')} may not be returning for the ${seasonLabel(w.season)} Season, but there is no Season Opt-Out yet.`, `If they are not returning, a parent or guardian needs to sign the Season Opt-Out by the deadline. If plans have changed and they are returning, there’s nothing to do.`],
           button: { label: 'Open Forms', url: SITE + FORMS_PATH } });
         sent++;

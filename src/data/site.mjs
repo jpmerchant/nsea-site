@@ -129,7 +129,6 @@ export const pages = [
   { path: '/families/team-store/group-equipment/', gated: true, type: 'page', title: 'Equipment by Group', desc: 'What each group needs.', status: 'done', from: ['/practice-equipment'], legacy: ['NSEA_Required_Practice_Equipment.pdf'] },
   { path: '/families/team-store/tech-suit-order/', type: 'link', title: 'Tech Suit Order Form', desc: '', status: 'ready', url: 'https://form.jotform.com/jpmerchant/tech-suit-orders' },
   { path: '/families/team-store/tech-suit-guide/', gated: true, type: 'page', title: 'Tech Suit Guide', desc: 'Sizing, care and when to buy.', status: 'done', from: ['/tech-suit-info'], legacy: ['FINIS Suit Guide.pdf'] },
-  { path: '/families/forms/', type: 'page', title: 'Opt-Out & Intent Forms', desc: 'Session Opt-Out, Intent to Return and Season Opt-Out, signed online by a parent or guardian.', status: 'done', gated: true, familyForms: true },
   { path: '/families/carpool/', type: 'page', title: 'Carpool Board', desc: 'Find or offer rides to practice. NSEA families only.', status: 'done', gated: true, carpool: true },
 
   // ---------------------------------------------------------------- MEETS ----
@@ -218,6 +217,7 @@ export const held = [
 // Pages folded into other pages. Each old address still works: it forwards to its new home and keeps any query string
 // (the events calendar links to Check My Time with ?std=...&course=LCM). Built by src/pages/[...slug].astro.
 export const moved = [
+  { path: '/families/forms/', to: '/account/#forms', title: 'Opt-Out & Intent Forms', note: 'Opt-out and intent forms are now in the Forms section of My Family.', when: '2026-12-15' },
   { path: '/times/standards/check-my-time/', to: '/times/data-hub/?tab=compare&series=', title: 'Check My Time', note: 'Check My Time is now part of the Data Hub (Compare tab).', when: '2026-11-18' },
   { path: '/times/standards/nc-age-group/', to: '/times/data-hub/?tab=compare&series=NC_SC_AG&age=12', title: 'NC Age Group Championships', note: 'NC Age Group Championships placings and standards are now in the Data Hub (Compare tab).', when: '2026-11-18' },
   { path: '/times/standards/nc-senior/', to: '/times/data-hub/?tab=compare&series=NC_SC_SR&age=16', title: 'NC Senior Championships', note: 'NC Senior Championships placings and standards are now in the Data Hub (Compare tab).', when: '2026-11-18' },

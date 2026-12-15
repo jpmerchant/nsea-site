@@ -1,7 +1,10 @@
 ---
 // Family account page (/account/): sign in by emailed link, then My Family (people, roles, swimmers).
 // Talks to the Worker at /api/account/* (worker/account.mjs). All user text is inserted with textContent.
+// The Forms section (opt-out and intent forms) comes from FamilyForms.astro.
+import FamilyForms from './FamilyForms.astro';
 ---
+<FamilyForms />
 <div id="acct" class="cp acct">
   <p class="cp-loading">Loading…</p>
 </div>
@@ -137,7 +140,6 @@
 
     var links = panel(el('h3', null, 'Members area'),
       el('div', { class: 'acct-links' },
-        me.swimmers.length && me.role !== 'swimmer' ? el('a', { class: 'btn', href: '/families/forms/' }, 'Opt-Out & Intent Forms') : null,
         el('a', { class: 'btn', href: '/families/newsletter/current/' }, 'Newsletter'),
         el('a', { class: 'btn', href: '/times/data-hub/' }, 'Data Hub'),
         el('a', { class: 'btn', href: '/training/' }, 'Training'),
@@ -210,10 +212,16 @@
           me.swimmers.length ? el('option', { value: 'swimmer' }, 'Swimmer (13 and up)') : null)),
         help, swBox, out, el('button', { class: 'btn', type: 'submit' }, 'Add to family'));
       add = panel(el('h3', null, 'Add someone'), form,
-        el('p', { class: 'cp-small' }, 'Guardians sign opt-out and intent forms on the Opt-Out & Intent Forms page. Helpers and swimmers can see what was sent.'));
+        el('p', { class: 'cp-small' }, 'Guardians sign opt-out and intent forms in the Forms section above. Helpers and swimmers can see what was sent.'));
     }
 
-    mount(top, msg('ok', flash), notice, links, swimmers, people, add, panel(el('h3', null, 'Your details'), details));
+    // Forms: for families with an Active swimmer (guardians sign; helpers and swimmers see what was sent)
+    var forms = null;
+    if (me.swimmers.some(function (s) { return s.status === 'active'; }) && window.nseaForms) {
+      forms = el('section', { id: 'forms', class: 'acct-forms' }, el('h2', null, 'Forms'), el('div'));
+      window.nseaForms(forms.lastChild);
+    }
+    mount(top, msg('ok', flash), notice, links, swimmers, forms, people, add, panel(el('h3', null, 'Your details'), details));
     flash = '';
   }
   function render() { viewFamily(); }

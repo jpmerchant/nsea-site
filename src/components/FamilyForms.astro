@@ -1,15 +1,10 @@
 ---
-// Opt-Out & Intent Forms (/families/forms/): guardians sign for their Active swimmers; helpers and swimmers see what was sent.
+// Opt-Out & Intent Forms, shown as the Forms section of My Family (/account/#forms; JP, Dec 15 2026). Guardians sign for
+// their Active swimmers; helpers and swimmers see what was sent. Account.astro calls window.nseaForms(box) once signed in.
 // Talks to the Worker at /api/forms (worker/forms.mjs). Deadlines come from the events calendar. All user text goes in with textContent.
 ---
-<div id="ff" class="cp ff">
-  <p class="cp-loading">Loading…</p>
-</div>
-<noscript><p>These forms need JavaScript.</p></noscript>
-
 <script is:inline>
-(function () {
-  var root = document.getElementById('ff');
+window.nseaForms = function (root) {
   var CONTACT = 'jp@nseaswim.com';
   function el(tag, attrs) {
     var n = document.createElement(tag);
@@ -39,7 +34,7 @@
 
   function load() {
     api('GET', '/').then(function (d) { data = d; draw(); }).catch(function (e) {
-      if (e.status === 401) root.replaceChildren(el('div', { class: 'cp-panel' }, el('p', null, 'Please sign in to see your family’s forms.'), el('p', null, el('a', { class: 'btn', href: '/account/?next=%2Ffamilies%2Fforms%2F' }, 'Sign in'))));
+      if (e.status === 401) root.replaceChildren(msg('err', 'Please sign in again to see your family’s forms.'));
       else root.replaceChildren(msg('err', e.message));
     });
   }
@@ -53,6 +48,8 @@
     data.forms.slice().sort(function (a, b) { return order[a.state] - order[b.state] || (a.closes_on < b.closes_on ? -1 : 1); }).forEach(function (f) { out.push(formPanel(f)); });
     out.push(el('p', { class: 'cp-small' }, 'See ', el('a', { href: '/families/how-to/session-opt-out/' }, 'Session & Season Opt-Out'), ' for how opting out works. Deadlines follow the ', el('a', { href: '/meets/calendar/' }, 'Calendar of Events'), '. Questions: ', el('a', { href: 'mailto:' + CONTACT }, CONTACT), '.'));
     root.replaceChildren.apply(root, out);
+    var h = location.hash && /^#(forms|form-\w+)$/.test(location.hash) ? document.getElementById(location.hash.slice(1)) : null;
+    if (h && !root.dataset.scrolled) { root.dataset.scrolled = '1'; h.scrollIntoView(); }
   }
 
   function dueLine(f) {
@@ -78,7 +75,7 @@
 
   function formPanel(f) {
     var sent = {}; f.sent.forEach(function (s) { sent[s.usa_id] = s; });
-    var kids = [el('h2', null, f.title), el('p', null, el('span', { class: 'chip ' + (f.state === 'open' ? 'done' : f.state === 'upcoming' ? '' : 'new') }, f.state === 'open' ? 'Open' : f.state === 'upcoming' ? 'Not open yet' : 'Closed'), ' ', el('strong', null, dueLine(f)))];
+    var kids = [el('h3', null, f.title), el('p', null, el('span', { class: 'chip ' + (f.state === 'open' ? 'done' : f.state === 'upcoming' ? '' : 'new') }, f.state === 'open' ? 'Open' : f.state === 'upcoming' ? 'Not open yet' : 'Closed'), ' ', el('strong', null, dueLine(f)))];
     f.intro.forEach(function (t) { kids.push(el('p', { class: 'cp-small' }, t)); });
     kids.push(el('ul', { class: 'ff-sent' }, data.swimmers.map(function (s) {
       var x = sent[s.usa_id];
@@ -130,8 +127,9 @@
     return form;
   }
 
+  root.replaceChildren(el('p', { class: 'cp-loading' }, 'Loading forms…'));
   load();
-})();
+};
 </script>
 
 <style is:global>
