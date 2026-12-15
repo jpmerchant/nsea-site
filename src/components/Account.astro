@@ -12,7 +12,7 @@
   var root = document.getElementById('acct');
   var ROLE = { guardian: 'Guardian', helper: 'Helper', swimmer: 'Swimmer' };
   var ROLE_HELP = {
-    guardian: 'Parent or guardian: everything, including adding people and (from January) signing opt-out and intent forms.',
+    guardian: 'Parent or guardian: everything, including adding people and signing opt-out and intent forms.',
     helper: 'Grandparents, babysitters and other helpers: the members area and Meet Day. No forms, no adding people.',
     swimmer: 'A swimmer 13 or older with their own email: the members area and their own information. No forms.',
   };
@@ -137,6 +137,7 @@
 
     var links = panel(el('h3', null, 'Members area'),
       el('div', { class: 'acct-links' },
+        me.swimmers.length && me.role !== 'swimmer' ? el('a', { class: 'btn', href: '/families/forms/' }, 'Opt-Out & Intent Forms') : null,
         el('a', { class: 'btn', href: '/families/newsletter/current/' }, 'Newsletter'),
         el('a', { class: 'btn', href: '/times/data-hub/' }, 'Data Hub'),
         el('a', { class: 'btn', href: '/training/' }, 'Training'),
@@ -209,7 +210,7 @@
           me.swimmers.length ? el('option', { value: 'swimmer' }, 'Swimmer (13 and up)') : null)),
         help, swBox, out, el('button', { class: 'btn', type: 'submit' }, 'Add to family'));
       add = panel(el('h3', null, 'Add someone'), form,
-        el('p', { class: 'cp-small' }, 'Opt-out and intent forms will be signed here by guardians starting in January.'));
+        el('p', { class: 'cp-small' }, 'Guardians sign opt-out and intent forms on the Opt-Out & Intent Forms page. Helpers and swimmers can see what was sent.'));
     }
 
     mount(top, msg('ok', flash), notice, links, swimmers, people, add, panel(el('h3', null, 'Your details'), details));

@@ -2,7 +2,7 @@
 
 ## Spring & Summer Sessions
 
-It is a simple process for Spring and/or Summer, you fill out a form for each swimmer that tells us which session(s) they are opting out of, and you're done.
+It is a simple process for Spring and/or Summer, you fill out the form for your swimmers that tells us which session(s) they are opting out of, and you're done.
 
 If you are continuing on with the next session you do not need to do anything, you will be automatically enrolled.
 
@@ -15,7 +15,9 @@ This will be a two-step process:
 
 At this stage, you will only need to fill out a form if you intend **not** to return, otherwise you will automatically be registered for the 2027 - 28 Season.  
 
-<p class="btn-row"><a class="btn" href="https://form.jotform.com/260056676043052">Session Opt-Out (Spring / Summer)</a><a class="btn" href="https://form.jotform.com/260124376798062">Swimmer Intent to Return</a><a class="btn" href="https://form.jotform.com/261245526831153">Season Opt-Out</a></p>
+All three forms are signed online by a parent or guardian, after signing in with the email you use with Captyn. One form covers all your swimmers, and you can change or withdraw it until the deadline.
+
+<p class="btn-row"><a class="btn" href="/families/forms/#form-session">Session Opt-Out (Spring / Summer)</a><a class="btn" href="/families/forms/#form-intent">Swimmer Intent to Return</a><a class="btn" href="/families/forms/#form-season">Season Opt-Out</a></p>
 
 ## Important Dates
 

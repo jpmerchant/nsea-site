@@ -21,11 +21,13 @@
 /families/team-store/*
 /families/team-store/group-equipment/*
 /families/team-store/tech-suit-guide/*
+/families/forms/*
 /families/carpool/*
 /meets/guide/*
 /meets/uniform/*
 /meets/pools/*
 /meets/recaps/*
+/meets/recaps/star-triad-tropic-2026/*
 /meets/recaps/game-thanksgiving-2026/*
 /meets/recaps/halloween-bash-2026/*
 /meets/recaps/october-suprise-2026/*
