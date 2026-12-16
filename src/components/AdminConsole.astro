@@ -873,8 +873,21 @@
       box.replaceChildren(
         el('p', { class: 'cp-small' }, 'Publishing saves your changes to the calendar. The public calendar, widget and Google Calendar feeds update in about a minute or two. Every save is kept in the calendar’s history, so a change can be undone. ',
           el('a', { href: '/api/admin/events/app', target: '_blank', rel: 'noopener' }, 'Open in its own page')),
-        el('iframe', { src: '/api/admin/events/app', title: 'Events editor', class: 'ac-frame' }));
+        fitFrame(el('iframe', { src: '/api/admin/events/app', title: 'Events editor', class: 'ac-frame' })));
     }).catch(function (e) { fail(box, e); });
+  }
+  // Grow a same-origin frame to fit its page, so the page scrolls and the frame never shows its own scroll bar.
+  function fitFrame(f) {
+    var ro = null;
+    function fit() {
+      try {
+        var d = f.contentDocument; if (!d || !d.body) return;
+        f.style.height = Math.max(400, Math.ceil(d.documentElement.scrollHeight)) + 'px';
+        if (!ro && window.ResizeObserver) { ro = new ResizeObserver(fit); ro.observe(d.body); }
+      } catch (e) { /* not same-origin: keep the CSS height */ }
+    }
+    f.addEventListener('load', function () { ro = null; fit(); setTimeout(fit, 500); setTimeout(fit, 1500); });
+    return f;
   }
   function vThoughts(box) {
     api('GET', '/content/thoughts').then(function (o) {
