@@ -1,0 +1,8 @@
+/* Shared look for every tool shown inside a site page (an <iframe> of /embeds/*).
+   ToolEmbed.astro adds this file and the `framed` class to the embedded page when it loads, so embeds don't need
+   to link it themselves. Light only: the site has no dark mode (jp, Dec 16 2026), so no embed may switch to one. */
+html.framed{color-scheme:light !important}
+/* The site page already shows the title, breadcrumbs and the Members only tag: hide an embed's own masthead. */
+html.framed .nsea-standalone{display:none !important}
+html.framed .sub > span:first-child:not(:last-child){display:none}
+html.framed .sub:has(> span:first-child:not(:last-child)){justify-content:flex-end}

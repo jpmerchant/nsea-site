@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NSEA Swim — Team Records (SCY)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal:#008675; --teal-dark:#006A5C; --coral:#ee492f; --coral-light:#FCE7E3;
+    --gray:#676d70; --gray-light:#9BA0A3; --line:#E4E7E8; --ink:#1B2325;
+    --white:#ffffff; --panel:#FAFBFB;
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--white); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; padding-bottom:60px; }
+  .sub{ color:var(--gray); font-size:13px; max-width:640px; margin:0 auto; line-height:1.5; }
+  .sub strong{ color:var(--coral); }
+  .stats-strip{ display:flex; justify-content:center; gap:48px; padding:18px 16px; border:1px solid var(--line); border-radius:8px; background:var(--panel); flex-wrap:wrap; }
+  .stat{ text-align:center; }
+  .stat .num{ font-family:'Oswald',sans-serif; font-weight:700; font-size:26px; color:var(--teal-dark); }
+  .stat .label{ font-family:'Space Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.08em; color:var(--gray-light); margin-top:2px; }
+  main{ max-width:1200px; margin:0 auto; padding:0 16px; }
+  .intro{ padding:18px 0 14px; text-align:center; }
+  .table-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .source-note{ text-align:center; color:var(--gray-light); font-size:11.5px; margin:24px 0 0; font-family:'Space Mono',monospace; letter-spacing:0.04em; }
+  .disclaimer{ display:flex; gap:12px; align-items:flex-start; background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--coral); border-radius:8px; padding:14px 18px; margin:24px 0; font-size:13px; color:var(--gray); line-height:1.55; }
+  .disclaimer b{ color:var(--ink); }
+  .tabs{ display:flex; gap:8px; justify-content:center; margin:18px 0 30px; flex-wrap:wrap; }
+  .tab{ font-family:'Space Mono',monospace; font-size:12px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; padding:9px 26px; border-radius:999px; border:1.5px solid var(--teal); background:var(--white); color:var(--teal-dark); cursor:pointer; transition:all .15s ease; }
+  .tab.active{ background:var(--teal); color:var(--white); }
+  .age-group{ margin-bottom:34px; }
+  .age-head{ display:flex; align-items:baseline; justify-content:space-between; border-bottom:2px solid var(--ink); padding-bottom:6px; margin-bottom:10px; }
+  .age-head h2{ font-family:'Oswald',sans-serif; font-weight:600; font-size:19px; text-transform:uppercase; letter-spacing:0.02em; margin:0; color:var(--ink); }
+  .age-head.relay h2{ color:var(--teal-dark); }
+  .age-head .count{ font-family:'Space Mono',monospace; font-size:10.5px; color:var(--gray-light); text-transform:uppercase; letter-spacing:0.05em; }
+  table{ width:100%; border-collapse:collapse; }
+  thead th{ text-align:left; font-family:'Space Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.09em; color:var(--gray-light); padding:6px 8px; border-bottom:1px solid var(--line); }
+  tbody tr{ border-bottom:1px solid var(--line); }
+  tbody tr:last-child{ border-bottom:none; }
+  tbody td{ padding:8px 8px; font-size:13.5px; vertical-align:top; }
+  td.ev{ font-weight:600; color:var(--ink); white-space:nowrap; width:110px; }
+  td.time{ font-family:'Space Mono',monospace; font-weight:700; color:var(--teal-dark); white-space:nowrap; }
+  td.name{ color:var(--ink); }
+  td.meet{ color:var(--gray); font-size:12px; }
+  td.date{ font-family:'Space Mono',monospace; font-size:11.5px; color:var(--gray-light); white-space:nowrap; }
+  tr.no-record td{ color:var(--gray-light); font-style:italic; }
+  tr.new-record{ background:linear-gradient(90deg, var(--coral-light), rgba(252,231,227,0.15)); }
+  tr.new-record .time{ color:var(--coral); }
+  .flag{ display:inline-block; font-family:'Space Mono',monospace; font-size:9px; font-weight:700; letter-spacing:0.07em; color:#fff; background:var(--coral); padding:2px 6px; border-radius:4px; margin-left:7px; vertical-align:middle; }
+  .loading{ text-align:center; color:var(--gray-light); padding:40px 0; font-size:13px; }
+  td.hist{ width:40px; padding:4px 4px; text-align:right; vertical-align:middle; }
+  .hist-btn{ display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:50%; border:1.5px solid var(--line); background:var(--white); color:var(--teal); cursor:pointer; padding:0; transition:all .15s ease; }
+  .hist-btn:hover, .hist-btn:focus-visible{ border-color:var(--teal); background:var(--teal); color:var(--white); outline:none; }
+  .hist-btn[aria-expanded="true"]{ border-color:var(--teal); background:var(--teal); color:var(--white); }
+  .hist-btn svg{ width:16px; height:16px; }
+  tr.hist-row{ background:var(--panel); }
+  tr.hist-row > td{ padding:4px 8px 14px; }
+  .hist-box{ border-left:3px solid var(--teal); padding:8px 0 0 14px; }
+  .hist-title{ font-family:'Space Mono',monospace; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.09em; color:var(--teal-dark); margin-bottom:6px; }
+  .hist-list{ list-style:none; margin:0; padding:0; }
+  .hist-list li{ display:grid; grid-template-columns:76px minmax(0,1fr) auto; gap:4px 12px; padding:7px 0; border-bottom:1px dashed var(--line); font-size:13px; align-items:baseline; }
+  .hist-list li:last-child{ border-bottom:none; }
+  .hist-list .h-time{ font-family:'Space Mono',monospace; font-weight:700; color:var(--teal-dark); }
+  .hist-list li.current .h-time{ color:var(--coral); }
+  .hist-list .h-who{ color:var(--ink); }
+  .hist-list .h-who small{ color:var(--gray-light); font-size:11.5px; }
+  .hist-list .h-meet{ display:block; color:var(--gray); font-size:12px; }
+  .hist-list .h-side{ text-align:right; font-family:'Space Mono',monospace; font-size:11px; color:var(--gray-light); white-space:nowrap; }
+  .hist-list .h-drop{ display:block; color:var(--teal); font-weight:700; }
+  .tag{ display:inline-block; font-family:'Space Mono',monospace; font-size:9px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; padding:1px 5px; border-radius:4px; margin-left:6px; vertical-align:middle; border:1px solid var(--line); color:var(--gray); background:var(--white); }
+  .tag.cur{ border-color:var(--coral); color:var(--coral); }
+  .hist-note{ font-size:11.5px; color:var(--gray-light); margin-top:8px; line-height:1.5; }
+  @media (max-width:640px){ thead th:nth-child(4), td.meet{ display:none; } td.ev{ width:auto; } .stats-strip{ gap:24px; } .hist-list li{ grid-template-columns:64px minmax(0,1fr); } .hist-list .h-side{ grid-column:2; text-align:left; } .hist-list .h-drop{ display:inline; margin-left:8px; } }
+
+  a.who{color:inherit;text-decoration:none;border-bottom:1px dotted var(--teal)}
+  a.who:hover{color:var(--teal-dark);border-bottom-style:solid}
+</style>
+</head>
+<body>
+
+
+<main>
+  <div class="intro">
+    <p class="sub"><strong id="season-label">Swims</strong> (<span id="cutoff-label">—</span>) are highlighted in coral.</p>
+  </div>
+
+  <div class="stats-strip">
+    <div class="stat"><div class="num" id="stat-total">–</div><div class="label">Records on Book</div></div>
+    <div class="stat"><div class="num" id="stat-new">–</div><div class="label">This Season</div></div>
+    <div class="stat"><div class="num" id="stat-holders">–</div><div class="label">Record Holders</div></div>
+  </div>
+  <div class="disclaimer"><b>This list may be incomplete.</b> <span id="disclaimer-text">Loading…</span></div>
+  <div class="tabs" id="gender-tabs"></div>
+  <div id="board"><div class="loading">Loading…</div></div>
+
+  <p class="source-note" id="footer-text">NSEA Swim &middot; Team Records</p>
+</main>
+
+
+<script>
+const hubLink = (n) => n ? `<a class="who" href="/times/data-hub/?q=${encodeURIComponent(n)}" target="_top" title="Every swim in the Data Hub (members)">${n}</a>` : '';
+
+/*
+  This page renders whatever is in ./data/records-traditional-scy.json (fetched at load time).
+  To publish an update: replace that JSON file's contents and push —
+  do NOT edit this HTML file. See README.md for the JSON shape and the
+  nsea-swim-boards Claude skill, which generates this file for you.
+*/
+const DATA_URL = './data/records-traditional-scy.json';
+const HISTORY_URL = './data/records-history-scy.json';   /* record progression, built by the results database (build_records_history.py) */
+
+let DATA = null;
+let SEASON = null;
+let currentGender = 'Female';
+let HISTORY = null, historyLoad = null;
+const HIST_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/></svg>';
+const COLS = 6;
+
+/* Season highlight window: cutoff_iso .. cutoff_end_iso (inclusive). If no end date is set, highlights run to present. */
+function seasonWindow(json){
+  const start = new Date(json.cutoff_iso || '1900-01-01');
+  const end = json.cutoff_end_iso ? new Date(json.cutoff_end_iso + 'T23:59:59') : null;
+  const season = json.season_label || '';
+  const range = (json.cutoff_label || '') + (json.cutoff_end_label ? ' – ' + json.cutoff_end_label : ' to present');
+  return { start, end, season, range,
+    isNew: d => { if(!d) return false; const t = new Date(d); return t >= start && (!end || t <= end); },
+    short: season ? season + ' Season' : 'Since ' + (json.cutoff_label || '') };
+}
+function setIntro(w){
+  const s = document.getElementById('season-label'), r = document.getElementById('cutoff-label');
+  if(s) s.textContent = w.season ? w.season + ' season swims' : 'Swims';
+  if(r) r.textContent = w.range;
+}
+function isNew(d){ return SEASON.isNew(d); }
+
+function renderTabs(){
+  const el = document.getElementById('gender-tabs');
+  el.innerHTML = '';
+  ['Female','Male'].forEach(g => {
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (currentGender === g ? ' active' : '');
+    btn.textContent = g === 'Female' ? 'Women' : 'Men';
+    btn.onclick = () => { currentGender = g; render(); window.scrollTo({top: document.getElementById('gender-tabs').offsetTop - 20, behavior:'smooth'}); };
+    el.appendChild(btn);
+  });
+}
+
+function eventRowHtml(e, age){
+  if(e.noRecord){
+    return `<tr class="no-record"><td class="ev">${e.event}</td><td colspan="5">No qualifying mark on file yet</td></tr>`;
+  }
+  const nw = isNew(e.date);
+  const key = (currentGender === 'Female' ? 'F' : 'M') + '|' + age + '|' + e.event;
+  return `<tr class="${nw ? 'new-record' : ''}">
+    <td class="ev">${e.event}</td>
+    <td class="time">${e.time}${nw ? '<span class="flag">NEW</span>' : ''}</td>
+    <td class="name">${hubLink(e.holder)}</td>
+    <td class="meet">${e.meet || ''}</td>
+    <td class="date">${e.date || ''}</td>
+    <td class="hist"><button type="button" class="hist-btn" data-key="${key}" aria-expanded="false" aria-label="Record history: ${age} ${e.event}" title="Record history">${HIST_ICON}</button></td>
+  </tr>`;
+}
+
+function relayRowHtml(r){
+  const nw = isNew(r.date);
+  return `<tr class="${nw ? 'new-record' : ''}">
+    <td class="ev">${r.event}</td>
+    <td class="time">${r.time}${nw ? '<span class="flag">NEW</span>' : ''}</td>
+    <td class="name">${r.swimmers}</td>
+    <td class="meet">${r.meet || ''}</td>
+    <td class="date">${r.date || ''}</td>
+    <td></td>
+  </tr>`;
+}
+
+function computeStats(genderData){
+  let total = 0, newCount = 0;
+  const holders = new Set();
+  ['Female','Male'].forEach(g => {
+    (DATA.genders[g].ageGroups || []).forEach(ag => {
+      ag.events.forEach(e => {
+        if(e.noRecord) return;
+        total++;
+        holders.add(e.holder);
+        if(isNew(e.date)) newCount++;
+      });
+    });
+    (DATA.genders[g].relays || []).forEach(r => {
+      total++;
+      if(isNew(r.date)) newCount++;
+    });
+  });
+  document.getElementById('stat-total').textContent = total.toLocaleString();
+  document.getElementById('stat-new').textContent = newCount.toLocaleString();
+  document.getElementById('stat-holders').textContent = holders.size.toLocaleString();
+}
+
+function render(){
+  renderTabs();
+  const g = DATA.genders[currentGender];
+  const boardEl = document.getElementById('board');
+
+  const ageSections = (g.ageGroups || []).map(ag => `
+    <section class="age-group">
+      <div class="age-head">
+        <h2>${ag.age}</h2>
+        <span class="count">${ag.events.filter(e=>!e.noRecord).length} events on record</span>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Event</th><th>Time</th><th>Record Holder</th><th>Meet</th><th>Date</th><th><span style="position:absolute;left:-9999px">History</span></th></tr></thead>
+        <tbody>${ag.events.map(e => eventRowHtml(e, ag.age)).join('')}</tbody>
+      </table></div>
+    </section>
+  `).join('');
+
+  const relaySection = (g.relays && g.relays.length) ? `
+    <section class="age-group">
+      <div class="age-head relay">
+        <h2>Relay Records</h2>
+        <span class="count">${g.relays.length} on record</span>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Relay</th><th>Time</th><th>Swimmers</th><th>Meet</th><th>Date</th><th></th></tr></thead>
+        <tbody>${g.relays.map(relayRowHtml).join('')}</tbody>
+      </table></div>
+    </section>
+  ` : '';
+
+  boardEl.innerHTML = ageSections + relaySection;
+}
+
+/* ---------- Record history (loaded the first time someone opens one) ---------- */
+function loadHistory(){
+  if(!historyLoad) historyLoad = fetch(HISTORY_URL, {cache: 'no-store'}).then(r => r.json()).then(j => (HISTORY = j));
+  return historyLoad;
+}
+function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function historyHtml(list){
+  if(!list || !list.length) return '<div class="hist-note">No history on file for this record yet.</div>';
+  const items = list.map((h, i) => `
+    <li class="${i === 0 ? 'current' : ''}">
+      <span class="h-time">${esc(h.time)}</span>
+      <span class="h-who">${esc(h.holder)} <small>(${esc(h.age)})</small>${i === 0 ? '<span class="tag cur">Current</span>' : ''}${h.tied ? '<span class="tag">Tied</span>' : ''}${h.leadoff ? '<span class="tag">Relay lead-off</span>' : ''}<span class="h-meet">${esc(h.meet)}</span></span>
+      <span class="h-side">${esc(h.date)}${h.drop ? `<span class="h-drop">&minus;${h.drop.toFixed(2)}</span>` : (i === list.length - 1 ? '<span class="h-drop" style="color:var(--gray-light);font-weight:400">First mark</span>' : '')}</span>
+    </li>`).join('');
+  const n = list.length;
+  return `<div class="hist-title">Record history &middot; ${n} ${n === 1 ? 'mark' : 'marks'}</div>
+    <ol class="hist-list">${items}</ol>
+    <div class="hist-note">Each time this record was broken (or tied by another swimmer), newest first. Counts NSEA swims from the club's founding in June 2019; the time drop is how much the swim took off the record before it.</div>`;
+}
+document.getElementById('board').addEventListener('click', ev => {
+  const btn = ev.target.closest('.hist-btn');
+  if(!btn) return;
+  const row = btn.closest('tr');
+  const open = row.nextElementSibling && row.nextElementSibling.classList.contains('hist-row');
+  if(open){ row.nextElementSibling.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+  const hr = document.createElement('tr');
+  hr.className = 'hist-row';
+  hr.innerHTML = `<td colspan="${COLS}"><div class="hist-box"><div class="hist-note">Loading history…</div></div></td>`;
+  row.after(hr);
+  btn.setAttribute('aria-expanded', 'true');
+  loadHistory()
+    .then(H => { hr.querySelector('.hist-box').innerHTML = historyHtml(H[btn.dataset.key]); })
+    .catch(err => { hr.querySelector('.hist-box').innerHTML = '<div class="hist-note">Could not load record history.</div>'; console.error('Failed to load', HISTORY_URL, err); });
+});
+
+fetch(DATA_URL, {cache: 'no-store'})
+  .then(r => r.json())
+  .then(json => {
+    DATA = json;
+    SEASON = seasonWindow(json);
+    setIntro(SEASON);
+    document.querySelector('.stat:nth-child(2) .label').textContent = SEASON.short;
+    document.getElementById('disclaimer-text').textContent = json.disclaimer || '';
+    document.getElementById('footer-text').textContent = json.footer || 'NSEA Swim · Team Records';
+    computeStats();
+    render();
+  })
+  .catch(err => {
+    document.getElementById('board').innerHTML = '<div class="loading">Could not load records data.</div>';
+    console.error('Failed to load', DATA_URL, err);
+  });
+</script>
+</body>
+</html>

@@ -1,13 +1,43 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import HubGrid from '../../components/HubGrid.astro';
-import { tools } from '../../lib/nav.mjs';
+import { tools, getPage } from '../../lib/nav.mjs';
 const live = import.meta.env.PUBLIC_LIVE === 'true';
+
+// Grouped by what a family or swimmer is doing (jp, Dec 16 2026). Reading (newsletter issues, meet recaps, season
+// pages, guides) lives on its own hub and gets one link per group instead of a card each. A registry tool that no
+// group lists still shows, under "More tools", so a new tool is never lost.
+const extra = {
+  '/account/swimmer/': { path: '/account/swimmer/', type: 'page', gated: true, title: 'My Swimmer', desc: 'Best times, progress, standards made and patches for your swimmer.', feature: true, status: 'done' },
+  'meetday': { path: '/account/', type: 'page', gated: true, title: 'Meet Day', desc: 'Heats, lanes, times and alerts on meet weekends. Open it from My Family.', status: 'done' },
+};
+const pick = (paths) => paths.map((x) => extra[x] || getPage(x)).filter(Boolean);
+const groups = [
+  { title: 'My swimmer', items: pick(['/account/swimmer/', '/times/data-hub/', '/training/race-planner/']) },
+  { title: 'Meet weekend', items: pick(['meetday', '/meets/calendar/', '/meets/guide/', '/families/carpool/']),
+    more: [['/meets/recaps/', 'Meet recaps']] },
+  { title: 'Team results', items: pick(['/times/top-times/swimmers/', '/times/top-times/swims/', '/times/top-times/relays/', '/times/top-times/new-additions/', '/times/records/individual/', '/times/records/relays/', '/times/records/holders/', '/times/imx-imr/']),
+    more: [['/times/achievements/', 'Achievements by season']] },
+  { title: 'Time standards', items: pick(['/times/standards/compare-by-age-group/', '/times/standards/compare-all-ages/']) },
+  { title: 'Training', items: pick(['/training/zones/', '/training/rpe/', '/training/pace-clock/', '/training/technique-change/', '/training/same/mobility/pre-practice/', '/training/same/mobility/routines/', '/training/same/strength/', '/training/same/foam-rolling/']),
+    more: [['/training/same/education/', 'Guides and research']] },
+  { title: 'Family', items: pick(['/families/newsletter/thought-of-the-month/', '/families/newsletter/family-thanks/']),
+    more: [['/families/newsletter/', 'Newsletter']] },
+];
+const listed = new Set(groups.flatMap((g) => g.items.map((p) => p.path)));
+const reading = (p) => p.issue || /^\/(meets\/recaps|times\/achievements|families\/newsletter\/(current|issues)|training\/same\/education)\//.test(p.path);
+const rest = tools.filter((p) => !listed.has(p.path) && !reading(p));
+if (rest.length) groups.push({ title: 'More tools', items: rest });
 ---
 <Base title="Tool Library" description="Every NSEA Swim tool in one place." path="/tools/">
   <h1>Tool Library</h1>
   <p class="chip new">Members only</p>
-  <p class="lede">Interactive tools for swimmers and families. New tools appear here automatically when they are added to the site registry.</p>
-  <HubGrid items={tools} showStatus={!live} />
+  <p class="lede">Interactive tools for swimmers and families, grouped by what you're doing.</p>
+  {groups.map((g) => (
+    <section class="tool-group">
+      <h2>{g.title}</h2>
+      <HubGrid items={g.items} showStatus={!live} />
+      {g.more && <p class="tool-more">{g.more.map(([href, label]) => <a href={href}>{label} &rarr;</a>)}</p>}
+    </section>
+  ))}
 </Base>

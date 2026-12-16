@@ -16,6 +16,8 @@ button{font:inherit;color:inherit}
 .brand{font:600 18px/1 var(--f-head);letter-spacing:.6px;text-transform:uppercase;color:#fff;text-decoration:none}
 .brand span{font-weight:500;opacity:.85}
 .sync{margin-left:auto;background:rgba(255,255,255,.15);border:0;border-radius:999px;padding:6px 11px;font:700 11px/1 var(--f-mono);color:#fff;letter-spacing:.3px;cursor:pointer}
+.home{margin-left:auto;color:#fff;font:600 12px/1 var(--f-body);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.home + .sync{margin-left:0}
 .sync.off{background:var(--coral)}
 .sync.wait{background:var(--amber)}
 main{max-width:760px;margin:0 auto;padding:12px 12px 24px}

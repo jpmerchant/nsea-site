@@ -24,6 +24,32 @@ const first = variants ? variants[keys[0]] : src;
       frame.src = b.dataset.src;
     });
   });
+  // Same-origin embeds share one look and behave like part of the page (jp, Dec 16 2026): the embed gets the
+  // `framed` class and /assets/embed.css (hides its own masthead, light only), and its links open in the main
+  // window instead of inside the frame (hash links and links that already name a target are left alone).
+  const prepare = () => {
+    try {
+      const d = frame.contentDocument;
+      if (!d || !d.documentElement || d.documentElement.classList.contains('framed')) return;
+      d.documentElement.classList.add('framed');
+      const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = '/assets/embed.css'; (d.head || d.documentElement).appendChild(l);
+      d.addEventListener('click', (ev) => {
+        const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+        if (!a || a.target || a.hasAttribute('download')) return;
+        const h = a.getAttribute('href') || '';
+        if (!h || h.startsWith('#') || /^(javascript|mailto|tel|blob|data):/i.test(h)) return;
+        a.target = /^https?:/i.test(h) && !h.startsWith(location.origin) ? '_blank' : '_top';
+        if (a.target === '_blank') a.rel = 'noopener';
+      }, true);
+    } catch (e) { /* cross-origin: nothing to do */ }
+  };
+  // Cross-origin embeds (the events calendar) report their height with postMessage ({ type: '...-height', height }).
+  window.addEventListener('message', (ev) => {
+    const m = ev.data;
+    if (!frame || ev.source !== frame.contentWindow || !m || typeof m.type !== 'string' || !/-height$/.test(m.type)) return;
+    const h = Number(m.height);
+    if (h > 100 && h < 40000) frame.style.height = Math.ceil(h) + 'px';
+  });
   // Same-origin embeds (/embeds/*, /newsletters/*) size themselves to their content.
   const src0 = frame?.getAttribute('src') || '';
   if (frame && src0.startsWith('/') && !src0.startsWith('//')) {
@@ -33,8 +59,8 @@ const first = variants ? variants[keys[0]] : src;
         if (d && d.documentElement) frame.style.height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight) + 'px';
       } catch (e) { /* cross-origin: keep the fixed height */ }
     };
-    if (frame.contentDocument && frame.contentDocument.readyState === 'complete') fit();
-    frame.addEventListener('load', () => { fit(); setTimeout(fit, 400); setTimeout(fit, 1500); try { new ResizeObserver(fit).observe(frame.contentDocument.body); } catch (e) {} });
+    if (frame.contentDocument && frame.contentDocument.readyState === 'complete') { prepare(); fit(); }
+    frame.addEventListener('load', () => { prepare(); fit(); setTimeout(fit, 400); setTimeout(fit, 1500); try { new ResizeObserver(fit).observe(frame.contentDocument.body); } catch (e) {} });
     window.addEventListener('resize', fit);
   }
 </script>

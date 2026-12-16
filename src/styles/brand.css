@@ -2,12 +2,13 @@
   --teal:#008675; --teal-dark:#006A5C; --coral:#ee492f; --coral-light:#FCE7E3;
   --gray:#676d70; --gray-light:#9BA0A3; --line:#E4E7E8; --ink:#1B2325;
   --panel:#FAFBFB; --white:#FFFFFF;
+  --tint:#E6F3F1; --tint-line:#BFE0DA; /* the one light-teal surface; embeds use the same value (public/assets/embed.css) */
   --sky:#0EA5E9; --cyan:#0891B2; --violet:#7C3AED; --green:#059669; --amber:#CA8A04; --brown:#B45309;
   --maxw:1200px; --radius:10px;
   --f-head:'Oswald',Arial,sans-serif; --f-body:'Inter',Arial,sans-serif; --f-mono:'Space Mono',monospace;
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;color-scheme:light}
 body{margin:0;font-family:var(--f-body);color:var(--ink);background:var(--white);line-height:1.6}
 h1,h2,h3,h4{font-family:var(--f-head);line-height:1.2;margin:0 0 .5em;color:var(--ink)}
 h1{font-size:clamp(28px,4vw,40px);font-weight:600}
@@ -493,3 +494,15 @@ button.cs-p.cs-takebtn:hover,button.cs-p.cs-takebtn:focus{background:#2b5cb8;col
 .ac-note span{color:#444;font-size:13px}
 .ac-note small{color:#777;font-size:12px}
 .cs-hint[hidden],.cs-swapback[hidden]{display:none}
+
+/* ---- tool library groups ---- */
+.tool-group{margin:8px 0 10px}
+.tool-group h2{margin:18px 0 4px}
+.tool-more{margin:-14px 0 24px;display:flex;flex-wrap:wrap;gap:6px 18px;font:500 12px var(--f-mono);text-transform:uppercase;letter-spacing:.6px}
+.tool-more a{text-decoration:none}
+
+/* ---- see also row under a tool ---- */
+.related{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.related span:first-child{font:500 12px var(--f-mono);color:var(--gray);text-transform:uppercase;letter-spacing:.6px;margin-right:4px}
+.related a{display:inline-block;padding:6px 12px;border:1px solid var(--tint-line);background:var(--tint);border-radius:999px;font-size:14px;text-decoration:none;color:var(--teal-dark)}
+.related a:hover{background:#fff;border-color:var(--teal)}

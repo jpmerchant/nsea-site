@@ -57,7 +57,14 @@ Get a free key at developer.tomtom.com (My Dashboard > Keys). Without the key, o
 
 ## Staying live while this is built (parallel run)
 
-**Do not recreate the existing repos.** `nsea-swim-boards` and `nsea-events` keep serving exactly what BUILD embeds today, and this site embeds the same URLs, so there is one copy of the data and one update workflow. Don't rename or move files in those repos, or change their Pages settings, until after go-live.
+**Do not recreate the existing repos.** `nsea-swim-boards` and `nsea-events` keep serving exactly what BUILD embeds today. Don't rename or move files in those repos, or change their Pages settings, until after go-live.
+
+**Everything runs from this site (Dec 16 2026).** Tools no longer have to work embedded on BUILD:
+
+- The boards are served from here (`public/embeds/boards/`, data in `public/embeds/boards/data/`). `nsea-results-db/publish_to_live/publish.sh <boards> <this repo>` writes the same data to both copies until go-live; the board HTML here links swimmer names to the Data Hub (`/times/data-hub/?q=Name`).
+- Every same-origin embed gets `/assets/embed.css` and the `framed` class from `ToolEmbed.astro`: its own masthead hides (`.nsea-standalone`), links open in the main window, and it sizes itself. Cross-origin embeds (the events calendar) send `{ type: '...-height', height }` by postMessage.
+- Light only: no embed may switch to a dark theme (`test/site-consistency.test.mjs`). One light-teal surface, `--tint` #E6F3F1.
+- `related: [...]` paths in `src/data/site.mjs` (the `RELATED` map) show as a "See also" row under a tool. The Tool Library (`/tools/`) is grouped by job; a new tool with no group shows under "More tools".
 
 **The new site gets its own new repo (`nsea-site`) and its own Cloudflare project.**
 
