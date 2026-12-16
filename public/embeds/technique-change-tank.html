@@ -143,7 +143,7 @@ body.family .adv,body.family .coach{display:none}
   <details>
     <summary>How the model works</summary>
     <p>The tank follows the standard physics of a well-mixed tank with water flowing in and overflowing out. The gap between the tank and the incoming water closes exponentially: fast at first, slower as it gets close.</p>
-    <p><strong>Tank size</strong> is anchored on Richard Schmidt's estimate, cited by Brent Rushall: about 300 trials make a habit and about 3,000 trials with meaningful feedback are needed to correct it. A 3-year habit is set at 3,000 reps for wall or length skills and 24,000 stroke cycles for stroke skills (Rod Havriluk: tens of thousands of repetitions). It grows with the square root of years, because older swimmers resist change more.</p>
+    <p><strong>Tank size</strong> is anchored on Richard Schmidt's estimate, cited by Brent Rushall: about 300 trials make a habit and about 3,000 trials with meaningful feedback are needed to correct it. A 3-year habit is set at 3,000 reps for wall skills and 24,000 stroke cycles for stroke skills (Rod Havriluk: tens of thousands of repetitions). It grows with the square root of years, because older swimmers resist change more.</p>
     <p><strong>Deliberate focus</strong> is the share of focused reps done with full attention and feedback. Most of that feedback is the swimmer's own: what they feel, see and count. A coach, teammates, video or devices add to it. A focused rep without it counts about a fifth, as do unfocused reps done the new way. Rushall and Havriluk both find that reps without feedback rarely change technique.</p>
     <p><strong>Old-way reps</strong> practice the old habit. Each counts as a share of a deliberate rep (the weight setting). Leak and quality improve as the change takes hold; turn on <em>Pure physics</em> to hold them fixed.</p>
     <p><strong>Race stress:</strong> a learned pattern is never erased, only suppressed, and it can return under fatigue or pressure. The dashed line lags the practice line: it is the practice share squared, and catches up only as the change becomes very strong.</p>
@@ -158,8 +158,8 @@ body.family .adv,body.family .coach{display:none}
 const CTLS=[
  {g:'The tank (the old technique)'},
  {id:'years',l:'Years on the old technique',min:1,max:15,step:1,f:v=>v+(v==1?' year':' years'),h:'How long the habit has been built. A bigger, deeper tank.'},
- {id:'yards',l:'Weekly yards',min:1000,max:40000,step:500,f:v=>v.toLocaleString()+' yd',h:'Total volume. Sets how many reps of the skill happen each week.'},
- {id:'unit',l:'Rep unit',type:'select',adv:1,opts:[['wall','Per wall (every 25)'],['lcm','Per length (every 50)'],['cycle','Per stroke cycle']],h:'What counts as one rep of this skill.'},
+ {id:'yards',l:'Total weekly yards (all swimming)',min:1000,max:40000,step:500,f:v=>v.toLocaleString()+' yd',h:'Everything swum in a week, not just new-technique work. It sets how many chances the skill gets. Your focused reps are part of it, and the rest is where the old way can sneak back.'},
+ {id:'unit',l:'How often the skill happens',type:'select',adv:1,opts:[['wall','Every wall (1 per 25)'],['cycle','Every stroke cycle (about 8 per 25)']],h:'Wall skills: turns, push-offs, streamlines, breakouts. Stroke skills: catch, kick timing, head position, breathing. Counted for a short course yards pool. Stroke-count or tempo targets belong under Task design.'},
  {g:'Cold water (the new technique)'},
  {id:'focus',l:'Focused new reps per practice',min:0,max:200,step:1,f:v=>v,h:'Reps done on purpose with the new technique.'},
  {id:'ppw',l:'Practices per week',min:1,max:10,step:1,f:v=>v,h:'How often the cold tap runs.'},
@@ -182,7 +182,7 @@ const CTLS=[
 const BASE={unit:'wall',qual:70,fb:60,leak:70,oldw:50,meets:1,bump:'0.1',done:90,doneWhen:'practice',physics:false,td:'none',rp:0,cue:'body'};
 const PRE={age:{years:3,yards:4000,focus:20,ppw:4},sen:{years:8,yards:25000,focus:30,ppw:8}};
 let p=Object.assign({},BASE,PRE.age),view='coach',preset='age',cur=0,res=null,timer=null;
-try{const s=JSON.parse(localStorage.getItem('nseaTank3')||'null');if(s){Object.assign(p,s.p);view=s.view||view;preset=s.preset||''}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('nseaTank3')||'null');if(s){Object.assign(p,s.p);if(!['wall','cycle'].includes(p.unit))p.unit='wall';view=s.view||view;preset=s.preset||''}}catch(e){}
 const $=id=>document.getElementById(id);
 
 $('ctls').innerHTML=CTLS.map(c=>{
@@ -196,7 +196,7 @@ $('ctls').innerHTML=CTLS.map(c=>{
 function syncInputs(){for(const c of CTLS){if(!c.id)continue;const el=$(c.id);if(c.type==='check')el.checked=!!p[c.id];else el.value=p[c.id];if(c.f)$(c.id+'O').textContent=c.f(+p[c.id])}}
 
 function sim(p){
- const div={wall:25,lcm:50,cycle:25/8}[p.unit], base=p.unit==='cycle'?24000:3000;
+ const div={wall:25,cycle:25/8}[p.unit], base=p.unit==='cycle'?24000:3000;
  const R=p.yards/div, V=base*Math.sqrt(p.years/3);
  const td={none:0,some:0.5,full:1}[p.td]||0, rp=p.rp/100, cueK={body:0,effect:0.15,analogy:0.3}[p.cue]||0;
  const k=Math.max(1,2-0.7*rp-cueK);
@@ -322,7 +322,7 @@ $('vCoach').addEventListener('click',()=>{setView('coach');run(true)});
 $('vFamily').addEventListener('click',()=>{setView('family');run(true)});
 $('pAge').addEventListener('click',()=>setPreset('age'));
 $('pSen').addEventListener('click',()=>setPreset('sen'));
-$('pAll').addEventListener('click',()=>{const div={wall:25,lcm:50,cycle:25/8}[p.unit];p.focus=Math.min(200,Math.round(p.yards/div/p.ppw));p.fb=100;syncInputs();stop();run(false)});
+$('pAll').addEventListener('click',()=>{const div={wall:25,cycle:25/8}[p.unit];p.focus=Math.min(200,Math.round(p.yards/div/p.ppw));p.fb=100;syncInputs();stop();run(false)});
 
 syncInputs();
 $('pAge').setAttribute('aria-pressed',preset==='age');$('pSen').setAttribute('aria-pressed',preset==='sen');
