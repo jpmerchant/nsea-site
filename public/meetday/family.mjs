@@ -86,7 +86,20 @@ function syncBadge() {
 }
 
 // ---------- render ----------
+// A way back to the rest of the site (jp, Dec 16 2026): from the Home Screen app it opens in the browser.
+function homeLink(show, href, label) {
+  let a = document.getElementById('home');
+  if (!show) { if (a) a.remove(); return; }
+  if (!a) {
+    a = document.createElement('a'); a.id = 'home'; a.className = 'home';
+    document.querySelector('header.top').insertBefore(a, document.getElementById('sync'));
+  }
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  a.href = href; a.textContent = label;
+  if (standalone) { a.target = '_blank'; a.rel = 'noopener'; } else { a.removeAttribute('target'); }
+}
 function render() {
+  homeLink(!!(S.me && !guest()), '/account/', 'My Family');
   const r = route();
   if (!KEY || (S.err && S.err.status === 401)) return renderNoKey();
   if (r.v === 'follow' && !guest()) { tabs(r); return renderFollow(); }

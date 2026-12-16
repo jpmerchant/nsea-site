@@ -16,7 +16,7 @@ import PracticeSchedule from '../components/PracticeSchedule.astro';
 import AssessmentRequest from '../components/AssessmentRequest.astro';
 import RoadClosures from '../components/RoadClosures.astro';
 import NewsletterArchive from '../components/NewsletterArchive.astro';
-import { pages, children, crossLinks, statusLabel } from '../lib/nav.mjs';
+import { pages, children, crossLinks, statusLabel, getPage, hrefOf } from '../lib/nav.mjs';
 import { moved } from '../data/site.mjs';
 import Moved from '../components/Moved.astro';
 
@@ -31,6 +31,8 @@ const p = Astro.props.page;
 const live = import.meta.env.PUBLIC_LIVE === 'true';
 const kids = children(p.path);
 const cross = crossLinks(p.path);
+// Tools that belong together (jp, Dec 16 2026): `related` paths in site.mjs show as a See also row under the tool.
+const related = (p.related || []).map((x) => getPage(x) || (x === '/account/swimmer/' ? { path: x, title: 'My Swimmer', gated: true } : null)).filter(Boolean);
 
 // Real content: drop a Markdown file at src/content/<same path>.md and it replaces the placeholder.
 const md = import.meta.glob('/src/content/**/*.md', { eager: true });
@@ -73,6 +75,10 @@ const hasEmbed = p.embed || p.variants;
   {hasEmbed && <ToolEmbed src={p.embed} variants={p.variants} height={p.height} title={p.title} />}
 
   {Content && p.contentAfter && <div class="prose after-embed"><Content /></div>}
+
+  {related.length > 0 && (
+    <p class="related"><span>See also</span>{related.map((r) => <a href={hrefOf(r)}>{r.title}{r.gated && !p.gated && <span class="lock" title="Members only"> &#128274;</span>}</a>)}</p>
+  )}
 
   {!Content && !hasEmbed && !p.schedule && !p.glossary && !p.carpool && !p.assessmentForm && !p.coach && !p.staff && !p.spotlights && !p.recognition && !p.newsletterArchive && p.type !== 'hub' && !live && (
     <div class="todo">

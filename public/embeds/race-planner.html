@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,9 +12,9 @@
    PICTURE: the per-length strip and the stroke-count grid, with a bar placing the goal among the reference levels.
    COLOUR and TYPE: NSEA teal leads, coral marks the goal and the coach's picks; Oswald heads, Inter text, Space Mono numbers.
    LAYOUT: settings, where-the-goal-sits bar, strip, options grid, range, practice targets, notes, sources. No header/footer chrome. */
-:root{color-scheme:light dark;
+:root{color-scheme:light;
 --bg:light-dark(#ffffff,#0f1716);--ink:light-dark(#1B2325,#e8eeed);--dim:light-dark(#5f6669,#a3abad);--faint:light-dark(#8d9396,#7b8487);
---teal:light-dark(#008675,#2bb3a1);--teal-d:light-dark(#006A5C,#5fd0bf);--tint:light-dark(#E3F2EF,#14302c);--tint2:light-dark(#F1F8F6,#132422);
+--teal:light-dark(#008675,#2bb3a1);--teal-d:light-dark(#006A5C,#5fd0bf);--tint:light-dark(#E6F3F1,#14302c);--tint2:light-dark(#F1F8F6,#132422);
 --coral:#ee492f;--coral-l:light-dark(#FCE7E3,#3a1f1a);--line:light-dark(#E4E7E8,#2a3533);--panel:light-dark(#FAFBFB,#152120);--s2:light-dark(#F2F4F4,#1a2624);
 --sky:light-dark(#0B7FB3,#5cb8e6);--sky-l:light-dark(#E2F1F8,#16303d);--amber:light-dark(#9a6412,#e0b15c);--amber-l:light-dark(#FDF6DD,#33290f);--violet:light-dark(#6d3fc0,#b49cf0);--violet-l:light-dark(#efe9fb,#28213a);--off:light-dark(#c4c9cb,#4a5457)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -489,7 +489,24 @@ function bindAll() {
   };
 }
 fetch('race-planner-data.json').then((r) => r.json()).then((d) => {
-  DATA = d; bindAll(); distOptions(); tierOptions(); groupOptions(); S.goal = 125; $('goal').value = '2:05.00'; drawSaved(); render();
+  DATA = d; bindAll(); distOptions(); tierOptions(); groupOptions(); S.goal = 125; $('goal').value = '2:05.00'; drawSaved();
+  // Presets from a link (My Swimmer, Data Hub): ?course=SCY&sex=F&stroke=FR&dist=100&goal=1:05.32&name=Ava
+  const q = new URLSearchParams(location.search);
+  if (q.get('stroke') || q.get('goal')) {
+    try {
+      if (/^(SCY|LCM)$/.test(q.get('course') || '')) S.course = q.get('course');
+      if (/^[FM]$/.test(q.get('sex') || '')) S.sex = q.get('sex');
+      if (SHORT[q.get('stroke')]) S.stroke = q.get('stroke');
+      if (q.get('name')) S.name = q.get('name').slice(0, 40);
+      setSeg('course', S.course); setSeg('sex', S.sex); $('stroke').value = S.stroke; $('name').value = S.name;
+      eventChanged();
+      const dist = +q.get('dist');
+      if (dist && [...$('dist').options].some((o) => +o.value === dist)) { S.dist = dist; $('dist').value = String(dist); S.coach = {}; tierOptions(); groupOptions(); defaultGoal(); }
+      const t = parseT(q.get('goal') || '');
+      if (isFinite(t) && t > 0) { S.goal = t; $('goal').value = fmt(t); }
+    } catch (e) { /* bad preset: keep the defaults */ }
+  }
+  render();
 }).catch(() => { $('out').innerHTML = '<p class="err">The race data could not be loaded. Refresh the page to try again.</p>'; });
 }
 </script>

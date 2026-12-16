@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Oswald:wght@500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--teal:#008675;--teal-dark:#006A5C;--coral:#ee492f;--gray:#676d70;--gray-light:#9BA0A3;--line:#E4E7E8;--ink:#1B2325;--panel:#FAFBFB;--hi:#E6F4F1}
+:root{--teal:#008675;--teal-dark:#006A5C;--coral:#ee492f;--gray:#676d70;--gray-light:#9BA0A3;--line:#E4E7E8;--ink:#1B2325;--panel:#FAFBFB;--hi:#E6F3F1}
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px}
 .wrap{max-width:1200px;margin:0 auto;padding:14px 16px 28px}
@@ -61,7 +61,7 @@ tr.gap td{text-align:center;color:var(--gray-light);letter-spacing:.3em;padding:
 .sumcard{border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:8px;padding:10px 14px;margin:6px 0 14px;font-size:13.5px}
 .sumcard .big{font-family:Oswald,sans-serif;font-weight:600;font-size:19px;color:var(--teal-dark);margin-bottom:3px}.sumcard .big.none{color:var(--gray)}
 .bar{height:8px;border-radius:99px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
-tr.got td{background:#EEF7F5}tr.got td:first-child{color:var(--teal-dark);font-weight:600}
+tr.got td{background:#E6F3F1}tr.got td:first-child{color:var(--teal-dark);font-weight:600}
 tr.foc td:first-child{box-shadow:inset 4px 0 0 var(--coral)}tr.avg td{font-style:italic;color:var(--teal-dark)}tr.avgrow td{background:var(--hi);font-weight:600}
 .focusbar{border:1px solid var(--line);border-left:4px solid var(--coral);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .focusbar label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
@@ -69,7 +69,7 @@ tr.foc td:first-child{box-shadow:inset 4px 0 0 var(--coral)}tr.avg td{font-style
 .col{border-right:1px solid var(--line);padding:6px 8px}.col:last-child{border-right:0}.col.mine{background:var(--panel)}
 .col h4{margin:0 0 6px;font-family:Oswald,sans-serif;font-weight:600;font-size:14px;color:var(--teal-dark)}.col.mine h4{color:var(--coral)}
 .crow{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 4px;border-bottom:1px solid var(--line)}.crow b{font-family:"Space Mono",monospace;white-space:nowrap}
-.crow.got{background:#EEF7F5;color:var(--teal-dark)}.crow.foc{box-shadow:inset 3px 0 0 var(--coral)}
+.crow.got{background:#E6F3F1;color:var(--teal-dark)}.crow.foc{box-shadow:inset 3px 0 0 var(--coral)}
 @media print{.noprint{display:none}.block{overflow:visible}}
 </style></head><body>
 <div class="wrap">
@@ -190,6 +190,7 @@ async function search() {
   if (q.length < 2) { $('qres').innerHTML = ''; return; }
   const j = await api(`/swimmers?q=${encodeURIComponent(q)}`);
   $('qres').innerHTML = j.swimmers.length ? j.swimmers.map((s) => `<div class="card" data-id="${s.id}"><b>${esc(nm(s))}</b>${s.active ? '<span class="tag c">active</span>' : ''}<div>${esc(s.team || '')} · last swim ${esc(s.last_swim || '')}</div></div>`).join('') : '<div class="note">No swimmers found.</div>';
+  return j;
 }
 $('qres').onclick = (e) => { const c = e.target.closest('.card'); if (c) profile(+c.dataset.id); };
 let P = null;
@@ -563,6 +564,12 @@ function route() {
   else if (tab === 'list') readListHash(qs);
   syncList(); syncCompare();
   if (tab === 'swimmer') { show('lookup'); profile(+h.slice(8)); } else show(['list', 'compare'].includes(tab) ? tab : 'lookup');
+  // ?q=Name (a swimmer's name on a board, recap or My Swimmer): run that lookup; one match (or one exact name) opens straight away.
+  const q = qs.get('q');
+  if (q && tab === 'lookup' && !h) {
+    $('q').value = q;
+    search().then((r) => { const l = (r && r.swimmers) || [], k = q.trim().toLowerCase(); const m = l.length === 1 ? l : l.filter((x) => (x.first + ' ' + x.last).toLowerCase() === k); if (m.length === 1) profile(m[0].id); }).catch(() => {});
+  }
   runList().catch(() => {});
   runCompare().catch(() => {});
 }

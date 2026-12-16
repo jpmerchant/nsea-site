@@ -1,0 +1,3186 @@
+{
+ "course": "SCY",
+ "season_label": "2026–27",
+ "as_of": "2026-12-11",
+ "meets": [
+  "2026 Fall Frenzy BAC v NSEA Dual Meet (9/18/2026)",
+  "2026 NSEA Swim October Suprise (10/9/2026)",
+  "2026 NC BAC Halloween Bash (10/30/2026)",
+  "2026 SC GAME Thanksgiving Turkey Invite (11/13/2026)",
+  "2026 NC STAR Triad Tropic (12/11/2026)"
+ ],
+ "programs": {
+  "IMR": {
+   "10 & Under": [
+    "100 Free",
+    "50 Back",
+    "50 Breast",
+    "50 Fly",
+    "100 IM"
+   ],
+   "11-12": [
+    "200 Free",
+    "50 Back",
+    "50 Breast",
+    "50 Fly",
+    "100 IM"
+   ],
+   "13-18": [
+    "200 Free",
+    "100 Back",
+    "100 Breast",
+    "100 Fly",
+    "200 IM"
+   ]
+  },
+  "IMX": {
+   "10 & Under": [
+    "200 Free",
+    "100 Back",
+    "100 Breast",
+    "100 Fly",
+    "200 IM"
+   ],
+   "11-12": [
+    "500 Free",
+    "100 Back",
+    "100 Breast",
+    "100 Fly",
+    "200 IM"
+   ],
+   "13-18": [
+    "500 Free",
+    "200 Back",
+    "200 Breast",
+    "200 Fly",
+    "200 IM",
+    "400 IM"
+   ]
+  }
+ },
+ "bracket_order": [
+  "10 & Under",
+  "11-12",
+  "13-18"
+ ],
+ "disclaimer": "Only swims from the 2026 Fall Frenzy BAC v NSEA Dual Meet (9/18/2026), the 2026 NSEA Swim October Suprise (10/9/2026), the 2026 NC BAC Halloween Bash (10/30/2026), the 2026 SC GAME Thanksgiving Turkey Invite (11/13/2026) and the 2026 NC STAR Triad Tropic (12/11/2026) are loaded so far. Earlier-season swims, other meets and any swim not yet exported are not reflected, so completion counts can only go up as more results are added.",
+ "footer": "NSEA Swim · IM Ready & IM Xtreme Completion · Short Course Yards",
+ "swimmers": [
+  {
+   "name": "Harper Adams",
+   "gender": "Female",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "50 Breast": {
+     "time": "46.16",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Back": {
+     "time": "46.10",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "35.60",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Sawyer Akins",
+   "gender": "Female",
+   "age": 10,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "24.36",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Breast": {
+     "time": "25.62",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "17.84",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Free": {
+     "time": "1:39.48",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Breast": {
+     "time": "59.66",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Back": {
+     "time": "52.06",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "43.14",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 IM": {
+     "time": "1:51.61",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Eliza Amin",
+   "gender": "Female",
+   "age": 13,
+   "bracket": "13-18",
+   "swims": {
+    "50 Breast": {
+     "time": "38.76",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "30.59",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 IM": {
+     "time": "1:10.42",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Fly": {
+     "time": "1:04.14",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:08.20",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "26.64",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Back": {
+     "time": "2:29.69",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "58.91",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:28.35",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Breast": {
+     "time": "1:19.15",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Alicia Bald",
+   "gender": "Female",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "50 Fly": {
+     "time": "34.11",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 IM": {
+     "time": "1:18.97",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "30.91",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:20.37",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Free": {
+     "time": "2:33.72",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:19.49",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:50.30",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Corbin Bishop",
+   "gender": "Male",
+   "age": 17,
+   "bracket": "13-18",
+   "swims": {
+    "50 Breast": {
+     "time": "41.31",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "41.25",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Free": {
+     "time": "1:07.23",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "30.35",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Breast": {
+     "time": "1:36.43",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Free": {
+     "time": "2:56.64",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "3:35.07",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Lilly Braton",
+   "gender": "Female",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "50 Back": {
+     "time": "40.13",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "33.75",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Fly": {
+     "time": "38.28",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Caroline Bromstead",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "100 IM": {
+     "time": "1:27.07",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "42.07",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Luke Bromstead",
+   "gender": "Male",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "100 IM": {
+     "time": "1:43.68",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "39.57",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Teo Bromstead",
+   "gender": "Male",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "50 Free": {
+     "time": "40.53",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "52.34",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Lucas Carlton",
+   "gender": "Male",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "50 Breast": {
+     "time": "39.86",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "31.03",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "26.38",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 IM": {
+     "time": "1:14.60",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Free": {
+     "time": "56.94",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:22.13",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Free": {
+     "time": "2:18.62",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Breast": {
+     "time": "3:02.32",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:07.36",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 IM": {
+     "time": "2:29.03",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "500 Free": {
+     "time": "5:58.31",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Elliot Chilcott",
+   "gender": "Female",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "50 Back": {
+     "time": "36.73",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 IM": {
+     "time": "1:21.63",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "31.11",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "34.75",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Breast": {
+     "time": "1:40.54",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Free": {
+     "time": "1:10.80",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:23.45",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "48.41",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Fly": {
+     "time": "1:26.29",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 IM": {
+     "time": "3:03.30",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Sebastian Chilcott",
+   "gender": "Male",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "100 IM": {
+     "time": "1:08.69",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "38.31",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "25.35",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:16.15",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "56.44",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Free": {
+     "time": "2:16.53",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "2:43.50",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:14.39",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 IM": {
+     "time": "2:26.68",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Fly": {
+     "time": "1:10.33",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Josie Clark",
+   "gender": "Female",
+   "age": 16,
+   "bracket": "13-18",
+   "swims": {
+    "50 Breast": {
+     "time": "54.16",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 IM": {
+     "time": "1:40.41",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "36.93",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Lily Clifford",
+   "gender": "Female",
+   "age": 8,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "23.20",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "25 Breast": {
+     "time": "30.73",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "20.23",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Fly": {
+     "time": "27.44",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "1:04.02",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "43.41",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Kai Farrell",
+   "gender": "Male",
+   "age": 10,
+   "bracket": "10 & Under",
+   "swims": {
+    "100 IM": {
+     "time": "1:43.02",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "17.63",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Breast": {
+     "time": "1:53.65",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Back": {
+     "time": "46.18",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Fly": {
+     "time": "1:52.50",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Free": {
+     "time": "1:37.23",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "54.01",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "42.09",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Abigail Fitzgerald",
+   "gender": "Female",
+   "age": 13,
+   "bracket": "13-18",
+   "swims": {
+    "100 IM": {
+     "time": "1:26.28",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Back": {
+     "time": "39.51",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Free": {
+     "time": "32.77",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Fly": {
+     "time": "37.59",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Free": {
+     "time": "1:09.59",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Back": {
+     "time": "3:00.01",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:54.62",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:22.21",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:21.99",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "William Forbes",
+   "gender": "Male",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "50 Fly": {
+     "time": "37.43",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "29.34",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "42.79",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Free": {
+     "time": "1:03.13",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "1000 Free": {
+     "time": "13:07.80",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:20.03",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Fly": {
+     "time": "1:16.64",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "500 Free": {
+     "time": "6:55.04",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "3:18.54",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:43.61",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:29.88",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Free": {
+     "time": "2:22.43",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Back": {
+     "time": "2:50.93",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Carter Frank",
+   "gender": "Male",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "50 Breast": {
+     "time": "42.46",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "35.11",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Free": {
+     "time": "29.71",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 IM": {
+     "time": "1:19.77",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Fly": {
+     "time": "1:24.31",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Cullen Frank",
+   "gender": "Male",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "100 IM": {
+     "time": "1:12.75",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Fly": {
+     "time": "29.97",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Free": {
+     "time": "27.38",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Breast": {
+     "time": "3:06.90",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Free": {
+     "time": "2:29.65",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:18.33",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Breast": {
+     "time": "1:22.66",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Finley Harrison",
+   "gender": "Female",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "50 Back": {
+     "time": "46.31",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 IM": {
+     "time": "1:35.27",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "34.54",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "45.96",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "August Howell",
+   "gender": "Male",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "50 Free": {
+     "time": "30.43",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Back": {
+     "time": "34.08",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Fly": {
+     "time": "34.54",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Back": {
+     "time": "1:18.18",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Breast": {
+     "time": "44.44",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:09.74",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "500 Free": {
+     "time": "6:55.88",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Crosby Howell",
+   "gender": "Male",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "50 Back": {
+     "time": "45.36",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "36.31",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Back": {
+     "time": "1:29.33",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 IM": {
+     "time": "1:24.73",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Fly": {
+     "time": "41.66",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "44.97",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:17.61",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:41.74",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "500 Free": {
+     "time": "7:57.88",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Fiona Howell",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "100 IM": {
+     "time": "1:22.89",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "31.15",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Fly": {
+     "time": "35.63",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "500 Free": {
+     "time": "6:49.58",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:30.14",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 IM": {
+     "time": "2:49.17",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Back": {
+     "time": "1:20.26",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:09.44",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Fly": {
+     "time": "1:27.68",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Banks Hunter",
+   "gender": "Male",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "50 Back": {
+     "time": "46.19",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Breast": {
+     "time": "52.00",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "37.82",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 IM": {
+     "time": "1:42.50",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "54.82",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:42.40",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:30.28",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:49.29",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Jaxon Kehn",
+   "gender": "Male",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "40.71",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "36.61",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "28.98",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "33.19",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Breast": {
+     "time": "1:19.73",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Free": {
+     "time": "1:05.47",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 IM": {
+     "time": "1:18.31",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Fly": {
+     "time": "1:17.54",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Matthew Lance",
+   "gender": "Male",
+   "age": 8,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Free": {
+     "time": "21.58",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Back": {
+     "time": "26.29",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Breast": {
+     "time": "32.45",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Back": {
+     "time": "56.37",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "25 Fly": {
+     "time": "26.73",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Free": {
+     "time": "49.33",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "1:08.48",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Will Lance",
+   "gender": "Male",
+   "age": 10,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "21.37",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Fly": {
+     "time": "21.76",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "50.69",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "57.54",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Free": {
+     "time": "1:27.38",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 IM": {
+     "time": "1:45.60",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "44.72",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:38.30",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Back": {
+     "time": "46.46",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Kirin Lee",
+   "gender": "Male",
+   "age": 9,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "22.10",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Breast": {
+     "time": "25.65",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Fly": {
+     "time": "21.51",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "41.55",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "51.24",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Back": {
+     "time": "46.71",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Callahan McNamara",
+   "gender": "Male",
+   "age": 7,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "30.36",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "21.63",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "1:18.79",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "55.46",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Declan McNamara",
+   "gender": "Male",
+   "age": 10,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "23.96",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Breast": {
+     "time": "25.15",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "18.54",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "42.02",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "58.44",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:40.55",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Back": {
+     "time": "44.19",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Keagan McNamara",
+   "gender": "Male",
+   "age": 6,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Free": {
+     "time": "1:09.40",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Back": {
+     "time": "39.76",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Emmy Morrow",
+   "gender": "Female",
+   "age": 13,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "40.60",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Free": {
+     "time": "33.74",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Free": {
+     "time": "1:16.66",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Jilly Murano",
+   "gender": "Female",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "50 Breast": {
+     "time": "51.76",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "37.13",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "39.21",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Vivienne Naegele",
+   "gender": "Female",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "100 IM": {
+     "time": "1:26.95",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "33.01",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "200 Free": {
+     "time": "2:54.66",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:32.18",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "45.05",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Jude Nemeth",
+   "gender": "Male",
+   "age": 8,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "23.84",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Breast": {
+     "time": "25.11",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "19.11",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "42.95",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Lila Paukovich",
+   "gender": "Female",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "30.56",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 IM": {
+     "time": "1:07.84",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "38.74",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "28.92",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "200 Back": {
+     "time": "2:20.07",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:21.01",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Fly": {
+     "time": "2:30.80",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Free": {
+     "time": "2:12.37",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:03.08",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Fly": {
+     "time": "1:03.81",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "25.84",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 IM": {
+     "time": "2:26.37",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "2:53.74",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "57.02",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Banks Smith",
+   "gender": "Male",
+   "age": 10,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Breast": {
+     "time": "22.69",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Back": {
+     "time": "19.67",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "16.27",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "43.50",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Breast": {
+     "time": "1:52.83",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Free": {
+     "time": "1:30.47",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Kira Stepantsova",
+   "gender": "Female",
+   "age": 8,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "22.98",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "25 Breast": {
+     "time": "26.22",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Fly": {
+     "time": "28.95",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "55.16",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Free": {
+     "time": "2:02.77",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Eleanor Stevens",
+   "gender": "Female",
+   "age": 6,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "37.29",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Back": {
+     "time": "1:13.73",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "1:14.73",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Lilah Taylor",
+   "gender": "Female",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "33.71",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 IM": {
+     "time": "1:14.93",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "32.14",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "40.13",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "500 Free": {
+     "time": "6:09.98",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "28.59",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:09.53",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Breast": {
+     "time": "2:55.96",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "1:01.43",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:35.77",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Sullivan Terzaken",
+   "gender": "Female",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "100 IM": {
+     "time": "1:18.17",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Back": {
+     "time": "33.97",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "33.79",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Corbin Tinney",
+   "gender": "Male",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "100 IM": {
+     "time": "1:20.70",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "32.16",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "35.21",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Free": {
+     "time": "1:12.28",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Breast": {
+     "time": "1:37.97",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Annaliese Tomes",
+   "gender": "Female",
+   "age": 8,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "30.94",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "25 Free": {
+     "time": "30.20",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "1:13.29",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Ophelia Tomes",
+   "gender": "Female",
+   "age": 10,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "34.97",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "30.27",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "1:07.29",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Back": {
+     "time": "1:00.19",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "1:27.54",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Sebastian Ventura",
+   "gender": "Male",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "34.01",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "27.84",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:11.26",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 IM": {
+     "time": "1:15.31",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "500 Free": {
+     "time": "6:03.67",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Free": {
+     "time": "2:18.88",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "1000 Free": {
+     "time": "12:43.44",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Jocelyn Waldkirch",
+   "gender": "Female",
+   "age": 8,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Back": {
+     "time": "23.30",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "25 Free": {
+     "time": "19.18",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Sophie Wert",
+   "gender": "Female",
+   "age": 18,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "30.56",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "34.34",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 IM": {
+     "time": "1:03.86",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "29.70",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Free": {
+     "time": "55.42",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:07.48",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Free": {
+     "time": "2:05.80",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "24.99",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:09.16",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Breast": {
+     "time": "2:38.46",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:04.42",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Lexi Williams",
+   "gender": "Female",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "100 IM": {
+     "time": "1:18.11",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "35.21",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "40.56",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "29.57",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:24.27",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Fly": {
+     "time": "1:23.61",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Back": {
+     "time": "35.23",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:06.95",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "500 Free": {
+     "time": "6:53.39",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:21.92",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 IM": {
+     "time": "2:56.50",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Gentry Witmer",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "30.29",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 IM": {
+     "time": "1:04.31",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "28.29",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "200 Free": {
+     "time": "1:57.74",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "59.32",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "24.52",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "500 Free": {
+     "time": "5:32.89",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Fly": {
+     "time": "2:09.43",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Back": {
+     "time": "2:10.03",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:12.20",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "58.00",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "53.51",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "400 IM": {
+     "time": "4:43.91",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Emilyne Yakubovsky",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "35.52",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Fly": {
+     "time": "35.04",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "31.59",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    }
+   }
+  },
+  {
+   "name": "Court Yarnoz",
+   "gender": "Male",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "50 Breast": {
+     "time": "38.18",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "27.54",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:19.52",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:00.09",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 IM": {
+     "time": "1:10.83",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:11.16",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:10.10",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 IM": {
+     "time": "2:30.47",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Free": {
+     "time": "2:17.88",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Piper Cockman",
+   "gender": "Female",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "100 IM": {
+     "time": "1:10.44",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "35.69",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Free": {
+     "time": "26.07",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:14.42",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 IM": {
+     "time": "2:31.80",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:11.75",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "2:49.56",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "57.96",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Breast": {
+     "time": "1:17.40",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Free": {
+     "time": "2:15.35",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Mikayla Coleman",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "50 Free": {
+     "time": "29.53",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Fly": {
+     "time": "33.49",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Breast": {
+     "time": "41.99",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "50 Back": {
+     "time": "33.93",
+     "date": "2026-09-18",
+     "meet": "2026 Fall Frenzy BAC v NSEA Dual Meet"
+    },
+    "100 Back": {
+     "time": "1:13.29",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "1:07.27",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "500 Free": {
+     "time": "6:53.69",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Back": {
+     "time": "2:42.49",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 IM": {
+     "time": "1:18.48",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Breast": {
+     "time": "1:30.70",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Free": {
+     "time": "2:29.04",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Fly": {
+     "time": "1:26.91",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:48.39",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Fly": {
+     "time": "3:02.64",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Harper Adams",
+   "gender": "Female",
+   "age": 13,
+   "bracket": "13-18",
+   "swims": {
+    "50 Breast": {
+     "time": "47.54",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Back": {
+     "time": "45.27",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Free": {
+     "time": "38.00",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:43.77",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "3:43.56",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Jones Bowen",
+   "gender": "Male",
+   "age": 9,
+   "bracket": "10 & Under",
+   "swims": {
+    "50 Fly": {
+     "time": "55.34",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "1:01.76",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 IM": {
+     "time": "1:47.81",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Emilia Cassidy",
+   "gender": "Female",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "100 IM": {
+     "time": "1:18.56",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "38.74",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "34.35",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Back": {
+     "time": "37.79",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Breast": {
+     "time": "1:28.48",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Free": {
+     "time": "2:37.56",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "31.06",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 IM": {
+     "time": "2:51.57",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Everett Cassidy",
+   "gender": "Male",
+   "age": 10,
+   "bracket": "10 & Under",
+   "swims": {
+    "100 IM": {
+     "time": "1:14.51",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "39.11",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "34.18",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Breast": {
+     "time": "1:26.09",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Free": {
+     "time": "2:38.33",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 IM": {
+     "time": "2:53.11",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Back": {
+     "time": "37.70",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "31.50",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Charlotte Cook",
+   "gender": "Female",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "50 Free": {
+     "time": "33.94",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "37.30",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 IM": {
+     "time": "1:32.36",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Breast": {
+     "time": "47.07",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Free": {
+     "time": "3:06.85",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Violet Derry",
+   "gender": "Female",
+   "age": 17,
+   "bracket": "13-18",
+   "swims": {
+    "50 Back": {
+     "time": "31.85",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 IM": {
+     "time": "1:08.87",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Fly": {
+     "time": "29.15",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Fly": {
+     "time": "1:00.04",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "24.88",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "54.52",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 IM": {
+     "time": "2:16.48",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:13.79",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:02.81",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Back": {
+     "time": "2:22.41",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Ada Hovis",
+   "gender": "Female",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "100 Back": {
+     "time": "1:18.99",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 IM": {
+     "time": "1:21.30",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Breast": {
+     "time": "1:28.85",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Free": {
+     "time": "32.60",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "41.93",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Elias Howell",
+   "gender": "Male",
+   "age": 16,
+   "bracket": "13-18",
+   "swims": {
+    "100 Breast": {
+     "time": "1:19.45",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:00.83",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 IM": {
+     "time": "1:21.24",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "500 Free": {
+     "time": "6:57.20",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 IM": {
+     "time": "2:38.11",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "27.92",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Ellison Kane",
+   "gender": "Male",
+   "age": 12,
+   "bracket": "11-12",
+   "swims": {
+    "100 IM": {
+     "time": "1:26.58",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "43.29",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "39.75",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Free": {
+     "time": "1:23.59",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:29.39",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "34.80",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Zachary Peters",
+   "gender": "Male",
+   "age": 9,
+   "bracket": "10 & Under",
+   "swims": {
+    "50 Free": {
+     "time": "51.74",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Back": {
+     "time": "56.21",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Annderson Petroff",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "50 Free": {
+     "time": "27.41",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "36.88",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "50 Fly": {
+     "time": "30.21",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 Fly": {
+     "time": "1:06.20",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:09.92",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Behr Petroff",
+   "gender": "Male",
+   "age": 17,
+   "bracket": "13-18",
+   "swims": {
+    "50 Free": {
+     "time": "21.63",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Breast": {
+     "time": "29.16",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "100 IM": {
+     "time": "59.66",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "200 IM": {
+     "time": "2:03.44",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "2:12.23",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Free": {
+     "time": "1:46.74",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Breast": {
+     "time": "58.21",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "48.13",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Claire Taylor",
+   "gender": "Female",
+   "age": 8,
+   "bracket": "10 & Under",
+   "swims": {
+    "25 Free": {
+     "time": "22.62",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "25 Back": {
+     "time": "25.15",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    },
+    "25 Fly": {
+     "time": "28.87",
+     "date": "2026-10-09",
+     "meet": "2026 NSEA Swim October Suprise"
+    }
+   }
+  },
+  {
+   "name": "Abigail Blair",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "100 Breast": {
+     "time": "1:10.16",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 IM": {
+     "time": "1:07.74",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "500 Free": {
+     "time": "5:49.51",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "26.16",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "57.19",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Breast": {
+     "time": "2:38.52",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Lilly Braton",
+   "gender": "Female",
+   "age": 13,
+   "bracket": "13-18",
+   "swims": {
+    "100 Back": {
+     "time": "1:25.67",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Free": {
+     "time": "1:13.44",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 IM": {
+     "time": "1:23.84",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "33.44",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Free": {
+     "time": "2:40.43",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Back": {
+     "time": "38.65",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Mason Hunter",
+   "gender": "Male",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "100 Breast": {
+     "time": "1:29.79",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:10.27",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 IM": {
+     "time": "1:19.78",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Back": {
+     "time": "1:24.26",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "31.33",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "3:13.10",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "3:01.63",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Vivian Paukovich",
+   "gender": "Female",
+   "age": 11,
+   "bracket": "11-12",
+   "swims": {
+    "100 Breast": {
+     "time": "1:45.15",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Back": {
+     "time": "45.39",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 IM": {
+     "time": "1:32.23",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Fly": {
+     "time": "44.46",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Breast": {
+     "time": "49.61",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "50 Free": {
+     "time": "36.15",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    }
+   }
+  },
+  {
+   "name": "Kemper Yarnoz",
+   "gender": "Female",
+   "age": 17,
+   "bracket": "13-18",
+   "swims": {
+    "100 Breast": {
+     "time": "1:19.28",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "59.78",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 IM": {
+     "time": "1:11.42",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Breast": {
+     "time": "2:57.18",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "100 Fly": {
+     "time": "1:05.52",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "27.58",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "500 Free": {
+     "time": "6:23.69",
+     "date": "2026-10-30",
+     "meet": "2026 NC BAC Halloween Bash"
+    },
+    "200 Fly": {
+     "time": "2:40.26",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Back": {
+     "time": "2:38.12",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Back": {
+     "time": "1:11.83",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:28.99",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Wolfe Cline",
+   "gender": "Male",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "200 Free": {
+     "time": "2:26.10",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:08.24",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:00.59",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:41.06",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "27.76",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Back": {
+     "time": "1:17.25",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Nina Crowley",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "200 IM": {
+     "time": "2:29.55",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Fly": {
+     "time": "1:08.25",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Free": {
+     "time": "2:14.99",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "28.65",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Olivia Crowley",
+   "gender": "Female",
+   "age": 18,
+   "bracket": "13-18",
+   "swims": {
+    "100 Fly": {
+     "time": "1:07.63",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Free": {
+     "time": "2:14.62",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Breast": {
+     "time": "1:13.92",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "27.73",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    }
+   }
+  },
+  {
+   "name": "Mila Yarnoz",
+   "gender": "Female",
+   "age": 15,
+   "bracket": "13-18",
+   "swims": {
+    "200 Free": {
+     "time": "2:35.73",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 Breast": {
+     "time": "3:16.13",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Free": {
+     "time": "1:07.77",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Back": {
+     "time": "3:01.95",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "50 Free": {
+     "time": "30.36",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Back": {
+     "time": "1:23.13",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "200 IM": {
+     "time": "2:49.65",
+     "date": "2026-11-13",
+     "meet": "2026 SC GAME Thanksgiving Turkey Invite"
+    },
+    "100 Breast": {
+     "time": "1:31.00",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Elliana Henderson",
+   "gender": "Female",
+   "age": 14,
+   "bracket": "13-18",
+   "swims": {
+    "500 Free": {
+     "time": "6:15.59",
+     "date": "2026-12-11",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:01.73",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Back": {
+     "time": "1:11.62",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 IM": {
+     "time": "2:35.04",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Fly": {
+     "time": "1:07.80",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Back": {
+     "time": "2:35.37",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "28.29",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  },
+  {
+   "name": "Mary Ella Polen",
+   "gender": "Female",
+   "age": 13,
+   "bracket": "13-18",
+   "swims": {
+    "200 IM": {
+     "time": "3:07.23",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Back": {
+     "time": "1:21.28",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Free": {
+     "time": "1:11.34",
+     "date": "2026-12-13",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "50 Free": {
+     "time": "32.29",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "200 Back": {
+     "time": "3:04.05",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    },
+    "100 Breast": {
+     "time": "1:39.97",
+     "date": "2026-12-12",
+     "meet": "2026 NC STAR Triad Tropic"
+    }
+   }
+  }
+ ]
+}

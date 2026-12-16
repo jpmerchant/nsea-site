@@ -12,9 +12,7 @@
   /* Family wall form. Always shows the CURRENT wall (or ?wall=<slug>), set up in the admin console (Content > Family Walls).
      Posts to /api/thanks/submit; every note waits for approval before it reaches the wall. */
   :root{--teal:#008675;--teal-dark:#006A5C;--coral:#ee492f;--coral-light:#FCE7E3;--gray:#676d70;--line:#E4E7E8;--ink:#1B2325;
-    --soft:#E9F5F3;--soft-line:#C7E4DF;--accent:#008675;--btn:#ee492f;--btn-hover:#d63d24;--head:#006A5C}
-  body.t-thanks{--soft:#FFF7EC;--soft-line:#F1DCC0;--accent:#e8892b;--head:#006A5C}
-  body.t-cheer{--soft:#FFF3E8;--soft-line:#F6D3B8;--accent:#ee492f;--head:#b8321d}
+    --soft:#E6F3F1;--soft-line:#C7E4DF;--accent:#008675;--btn:#ee492f;--btn-hover:#d63d24;--head:#006A5C}
   *{box-sizing:border-box;min-width:0}
   [hidden]{display:none!important}
   html,body{margin:0;background:#fff}
@@ -89,17 +87,17 @@
   // The look of each kind of wall: words and icon. The wall's own title and prompt come from the console.
   const THEMES = {
     thanks: { label: 'Your note of thanks', placeholder: 'We’re thankful for…', send: 'Send my thanks', done: 'Your note is on its way. Once it is read, it will appear on the wall.',
-      icon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#FFF7EC"/><path d="M32 9c3 7 9 8 15 7-1 6 1 11 7 14-6 3-7 8-6 14-6-1-11 1-14 7h-4c-3-6-8-8-14-7 1-6 0-11-6-14 6-3 8-8 7-14 6 1 12 0 15-7z" fill="#e8892b"/><path d="M32 19v35" stroke="#7a3b12" stroke-width="2.4" stroke-linecap="round"/><path d="M32 33l-8-6M32 40l9-7" stroke="#7a3b12" stroke-width="1.8" stroke-linecap="round"/></svg>' },
+      icon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#E6F3F1"/><path d="M32 9c3 7 9 8 15 7-1 6 1 11 7 14-6 3-7 8-6 14-6-1-11 1-14 7h-4c-3-6-8-8-14-7 1-6 0-11-6-14 6-3 8-8 7-14 6 1 12 0 15-7z" fill="#ee492f"/><path d="M32 19v35" stroke="#7a3b12" stroke-width="2.4" stroke-linecap="round"/><path d="M32 33l-8-6M32 40l9-7" stroke="#7a3b12" stroke-width="1.8" stroke-linecap="round"/></svg>' },
     luck: { label: 'Your good-luck note', placeholder: 'Good luck this weekend! We’re cheering for you…', send: 'Send my note', done: 'Your note is on its way. Once it is read, it will appear on the wall.',
-      icon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#E9F5F3"/><path d="M32 12l5.9 12 13.1 1.9-9.5 9.3 2.2 13.1L32 42.1l-11.7 6.2 2.2-13.1L13 25.9 26.1 24z" fill="#008675"/><path d="M14 52c4-3 8-3 12 0s8 3 12 0 8-3 12 0" fill="none" stroke="#ee492f" stroke-width="3" stroke-linecap="round"/></svg>' },
+      icon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#E6F3F1"/><path d="M32 12l5.9 12 13.1 1.9-9.5 9.3 2.2 13.1L32 42.1l-11.7 6.2 2.2-13.1L13 25.9 26.1 24z" fill="#008675"/><path d="M14 52c4-3 8-3 12 0s8 3 12 0 8-3 12 0" fill="none" stroke="#ee492f" stroke-width="3" stroke-linecap="round"/></svg>' },
     cheer: { label: 'Your note', placeholder: 'Way to go…', send: 'Send my cheer', done: 'Your note is on its way. Once it is read, it will appear on the wall.',
-      icon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#FFF3E8"/><path d="M22 14h20v10a10 10 0 0 1-20 0z" fill="#e8892b"/><path d="M22 17h-6a6 6 0 0 0 6 9M42 17h6a6 6 0 0 1-6 9" fill="none" stroke="#e8892b" stroke-width="3"/><path d="M29 34h6v8h-6z" fill="#b8321d"/><rect x="23" y="42" width="18" height="6" rx="2" fill="#008675"/><circle cx="12" cy="20" r="2" fill="#ee492f"/><circle cx="52" cy="40" r="2" fill="#008675"/><circle cx="50" cy="12" r="1.6" fill="#ee492f"/></svg>' },
+      icon: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#E6F3F1"/><path d="M22 14h20v10a10 10 0 0 1-20 0z" fill="#ee492f"/><path d="M22 17h-6a6 6 0 0 0 6 9M42 17h6a6 6 0 0 1-6 9" fill="none" stroke="#ee492f" stroke-width="3"/><path d="M29 34h6v8h-6z" fill="#b8321d"/><rect x="23" y="42" width="18" height="6" rx="2" fill="#008675"/><circle cx="12" cy="20" r="2" fill="#ee492f"/><circle cx="52" cy="40" r="2" fill="#008675"/><circle cx="50" cy="12" r="1.6" fill="#ee492f"/></svg>' },
   };
   const $ = (id) => document.getElementById(id);
   const f = $('f'), box = $('box'), msg = $('msg'), note = $('note'), count = $('count'), send = $('send'), to = $('to');
   const asked = new URLSearchParams(location.search).get('wall') || '';
   let wall = null, T = THEMES.luck;
-  const wallUrl = () => '/embeds/wall.html' + (asked ? '?wall=' + encodeURIComponent(asked) : '');
+  const wallUrl = () => '/families/newsletter/family-thanks/' + (asked ? '?wall=' + encodeURIComponent(asked) : '');
   const say = (t) => { msg.className = t ? 'err' : ''; msg.textContent = t || ''; };
   const upd = () => { const n = note.value.length; count.textContent = n + ' / 700'; count.className = 'count' + (n > 640 ? ' near' : ''); };
   note.addEventListener('input', upd);

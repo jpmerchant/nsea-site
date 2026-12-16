@@ -1,0 +1,1595 @@
+{
+  "cutoff_iso": "2026-09-01",
+  "cutoff_label": "9/1/2026",
+  "cutoff_end_iso": "2027-08-31",
+  "cutoff_end_label": "8/31/2027",
+  "season_label": "2026–27",
+  "footer": "NSEA Swim · Team Records · Long Course Meters",
+  "disclaimer": "This board reflects the official LCM (meters) team records on file and may not capture every historical swim. If you notice a missing or incorrect entry, let a coach know so we can update the records.",
+  "genders": {
+    "Female": {
+      "ageGroups": [
+        {
+          "age": "10 & U",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "33.33",
+              "date": "2022-07-15",
+              "holder": "Gentry Witmer",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:20.61",
+              "date": "2023-06-17",
+              "holder": "Annderson Petroff",
+              "meet": "2023 NC MOR Liberty Meet",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:49.94",
+              "date": "2022-07-16",
+              "holder": "Gentry Witmer",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "noRecord": true
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "41.60",
+              "date": "2022-04-30",
+              "holder": "Gentry Witmer",
+              "meet": "2022 NC WAVE Sprint Into LC",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:28.71",
+              "date": "2022-07-16",
+              "holder": "Gentry Witmer",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "noRecord": true
+            },
+            {
+              "event": "50 Breast",
+              "time": "48.57",
+              "date": "2023-04-29",
+              "holder": "Eliza Amin",
+              "meet": "2023 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:39.81",
+              "date": "2023-07-13",
+              "holder": "Eliza Amin",
+              "meet": "2023 NC LC Age Group Champs (TAC2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "noRecord": true
+            },
+            {
+              "event": "50 Fly",
+              "time": "38.95",
+              "date": "2023-04-29",
+              "holder": "Eliza Amin",
+              "meet": "2023 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:34.56",
+              "date": "2023-07-13",
+              "holder": "Annderson Petroff",
+              "meet": "2023 NC LC Age Group Champs (TAC2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "noRecord": true
+            },
+            {
+              "event": "200 IM",
+              "time": "3:11.54",
+              "date": "2023-06-17",
+              "holder": "Eliza Amin",
+              "meet": "2023 NC MOR Liberty Meet",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "noRecord": true
+            }
+          ]
+        },
+        {
+          "age": "11-12",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "30.26",
+              "date": "2019-07-07",
+              "holder": "Keener Witmer",
+              "meet": "2019 NC TAC TITANS July Qualif",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:09.11",
+              "date": "2019-07-07",
+              "holder": "Keener Witmer",
+              "meet": "2019 NC TAC TITANS July Qualif",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:29.40",
+              "date": "2019-07-27",
+              "holder": "Abby Forbes",
+              "meet": "2019 NC HPSC Tar Heel States",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "5:02.51",
+              "date": "2019-07-12",
+              "holder": "Abby Forbes",
+              "meet": "2019 NC LC AG Championships",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "time": "21:28.09",
+              "date": "2019-06-21",
+              "holder": "Abby Forbes",
+              "meet": "NC YSST 13th Annual  Bob Pratt",
+              "noRecord": false
+            },
+            {
+              "event": "50 Back",
+              "time": "34.20",
+              "date": "2024-07-14",
+              "holder": "Gentry Witmer",
+              "meet": "2024 NC LC Age Group Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:18.96",
+              "date": "2024-06-22",
+              "holder": "Gentry Witmer",
+              "meet": "2024 NC GOLD Summer Splash Spectacular",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "3:17.74",
+              "date": "2021-06-13",
+              "holder": "Lillian Amin",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "41.37",
+              "date": "2021-07-11",
+              "holder": "Olivia Crowley",
+              "meet": "2021 NC TAC TITANS July Qualifier",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:28.53",
+              "date": "2021-07-11",
+              "holder": "Olivia Crowley",
+              "meet": "2021 NC TAC TITANS July Qualifier",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "3:37.90",
+              "date": "2021-06-11",
+              "holder": "Sophie Wert",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "32.83",
+              "date": "2019-07-07",
+              "holder": "Abby Forbes",
+              "meet": "2019 NC TAC TITANS July Qualif",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:13.20",
+              "date": "2019-07-12",
+              "holder": "Abby Forbes",
+              "meet": "2019 NC LC AG Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:39.94",
+              "date": "2019-07-13",
+              "holder": "Abby Forbes",
+              "meet": "2019 NC LC AG Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:51.71",
+              "date": "2019-07-26",
+              "holder": "Abby Forbes",
+              "meet": "2019 NC HPSC Tar Heel States",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "6:08.83",
+              "date": "2019-07-28",
+              "holder": "Abby Forbes",
+              "meet": "2019 NC HPSC Tar Heel States",
+              "noRecord": false
+            }
+          ]
+        },
+        {
+          "age": "13-14",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "29.08",
+              "date": "2025-07-12",
+              "holder": "Gentry Witmer",
+              "meet": "2025 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:03.27",
+              "date": "2026-06-14",
+              "holder": "Gentry Witmer",
+              "meet": "2026 SC Gamecock Aquatics Summer Classic",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:21.36",
+              "date": "2021-06-11",
+              "holder": "Keener Witmer",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "5:01.44",
+              "date": "2021-06-12",
+              "holder": "Abby Forbes",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "time": "10:12.65",
+              "date": "2021-07-15",
+              "holder": "Abby Forbes",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "1500 Free",
+              "time": "19:49.60",
+              "date": "2021-07-18",
+              "holder": "Abby Forbes",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "50 Back",
+              "time": "32.05",
+              "date": "2026-07-11",
+              "holder": "Gentry Witmer",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:11.65",
+              "date": "2026-06-12",
+              "holder": "Gentry Witmer",
+              "meet": "2026 SC Gamecock Aquatics Summer Classic",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:43.58",
+              "date": "2023-07-09",
+              "holder": "Sophie Wert",
+              "meet": "2023 NC TAC Titans July Qualifier",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "37.62",
+              "date": "2026-06-19",
+              "holder": "Abigail Blair",
+              "meet": "2026 GCST MARK MCCAW SUMMER INVITE",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:23.50",
+              "date": "2026-07-09",
+              "holder": "Abigail Blair",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:59.54",
+              "date": "2026-06-19",
+              "holder": "Abigail Blair",
+              "meet": "2026 GCST MARK MCCAW SUMMER INVITE",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "32.13",
+              "date": "2023-04-29",
+              "holder": "Violet Derry",
+              "meet": "2023 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:08.21",
+              "date": "2026-07-11",
+              "holder": "Gentry Witmer",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:36.33",
+              "date": "2021-06-13",
+              "holder": "Abby Forbes",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:36.32",
+              "date": "2026-07-12",
+              "holder": "Gentry Witmer",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "5:48.58",
+              "date": "2021-06-11",
+              "holder": "Abby Forbes",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            }
+          ]
+        },
+        {
+          "age": "15-16",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "28.44",
+              "date": "2024-07-20",
+              "holder": "Violet Derry",
+              "meet": "2024 NC LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:02.69",
+              "date": "2023-07-23",
+              "holder": "Keener Witmer",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:17.50",
+              "date": "2023-07-21",
+              "holder": "Keener Witmer",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "5:00.38",
+              "date": "2022-07-23",
+              "holder": "Abby Forbes",
+              "meet": "2022 NC LC SR CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "time": "10:09.63",
+              "date": "2022-07-21",
+              "holder": "Abby Forbes",
+              "meet": "2022 NC LC SR CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "1500 Free",
+              "time": "19:39.07",
+              "date": "2022-07-03",
+              "holder": "Abby Forbes",
+              "meet": "2022 MI Eric Namesnik Memorial Open",
+              "noRecord": false
+            },
+            {
+              "event": "50 Back",
+              "time": "30.86",
+              "date": "2022-05-19",
+              "holder": "Madi Joy",
+              "meet": "2022 NC SwimMAC Martha McKee Meet",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:06.29",
+              "date": "2022-07-28",
+              "holder": "Madi Joy",
+              "meet": "2022 Futures - Cary",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:30.76",
+              "date": "2022-07-30",
+              "holder": "Madi Joy",
+              "meet": "2022 Futures - Cary",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "36.92",
+              "date": "2025-06-22",
+              "holder": "Sophie Wert",
+              "meet": "2025 GCST MARK MCCAW SUMMER",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:22.13",
+              "date": "2025-07-11",
+              "holder": "Sophie Wert",
+              "meet": "2025 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:59.25",
+              "date": "2025-06-21",
+              "holder": "Sophie Wert",
+              "meet": "2025 GCST MARK MCCAW SUMMER",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "29.72",
+              "date": "2022-05-19",
+              "holder": "Madi Joy",
+              "meet": "2022 NC SwimMAC Martha McKee Meet",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:07.16",
+              "date": "2022-07-29",
+              "holder": "Madi Joy",
+              "meet": "2022 Futures - Cary",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:34.55",
+              "date": "2023-07-22",
+              "holder": "Abby Forbes",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:35.15",
+              "date": "2022-07-03",
+              "holder": "Madi Joy",
+              "meet": "2022 MI Eric Namesnik Memorial Open",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "5:53.31",
+              "date": "2025-06-14",
+              "holder": "Violet Derry",
+              "meet": "2025 SC GAME Summer Classic",
+              "noRecord": false
+            }
+          ]
+        },
+        {
+          "age": "17-18",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "28.63",
+              "date": "2026-06-21",
+              "holder": "Sophie Wert",
+              "meet": "2026 GCST MARK MCCAW SUMMER INVITE",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:03.17",
+              "date": "2024-04-27",
+              "holder": "Madi Joy",
+              "meet": "2024 NC WAVE Sprint into Long Course",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:17.35",
+              "date": "2021-07-11",
+              "holder": "Liza Murtagh",
+              "meet": "2021 NC TAC TITANS July Qualifier",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "4:54.20",
+              "date": "2021-06-12",
+              "holder": "Liza Murtagh",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "30.68",
+              "date": "2023-05-18",
+              "holder": "Madi Joy",
+              "meet": "2023 NC SwimMAC Martha McKee Open",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:04.71",
+              "date": "2023-07-27",
+              "holder": "Madi Joy",
+              "meet": "2023 Futures - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:23.53",
+              "date": "2023-07-29",
+              "holder": "Madi Joy",
+              "meet": "2023 Futures - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "36.47",
+              "date": "2021-07-28",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:18.48",
+              "date": "2021-07-30",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:46.76",
+              "date": "2021-07-28",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "29.02",
+              "date": "2024-05-16",
+              "holder": "Madi Joy",
+              "meet": "2024 NC SwimMAC Martha McKee Charlotte Open",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:03.97",
+              "date": "2023-07-28",
+              "holder": "Madi Joy",
+              "meet": "2023 Futures - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:42.75",
+              "date": "2025-06-22",
+              "holder": "Camren Grace Reaves",
+              "meet": "2025 GCST MARK MCCAW SUMMER",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:29.28",
+              "date": "2021-07-31",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "5:21.60",
+              "date": "2021-07-29",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            }
+          ]
+        },
+        {
+          "age": "Open",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "28.44",
+              "date": "2024-07-20",
+              "holder": "Violet Derry",
+              "meet": "2024 NC LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:02.69",
+              "date": "2023-07-23",
+              "holder": "Keener Witmer",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:06.45",
+              "date": "2025-06-14",
+              "holder": "Sami Rydzewski",
+              "meet": "2025 SC GAME Summer Classic",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "4:28.74",
+              "date": "2025-05-17",
+              "holder": "Sami Rydzewski",
+              "meet": "2025 NC SwimMAC Martha McKee Charlotte Open",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "time": "10:09.63",
+              "date": "2022-07-21",
+              "holder": "Abby Forbes",
+              "meet": "2022 NC LC SR CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "1500 Free",
+              "time": "19:39.07",
+              "date": "2022-07-03",
+              "holder": "Abby Forbes",
+              "meet": "2022 MI Eric Namesnik Memorial Open",
+              "noRecord": false
+            },
+            {
+              "event": "50 Back",
+              "time": "30.68",
+              "date": "2023-05-18",
+              "holder": "Madi Joy",
+              "meet": "2023 NC SwimMAC Martha McKee Open",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:04.26",
+              "date": "2025-07-12",
+              "holder": "Sami Rydzewski",
+              "meet": "2025 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:17.10",
+              "date": "2025-07-13",
+              "holder": "Sami Rydzewski",
+              "meet": "2025 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "36.47",
+              "date": "2021-07-28",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:18.48",
+              "date": "2021-07-30",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:46.76",
+              "date": "2021-07-28",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "29.02",
+              "date": "2024-05-16",
+              "holder": "Madi Joy",
+              "meet": "2024 NC SwimMAC Martha McKee Charlotte Open",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:03.97",
+              "date": "2023-07-28",
+              "holder": "Madi Joy",
+              "meet": "2023 Futures - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:34.55",
+              "date": "2023-07-22",
+              "holder": "Abby Forbes",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:29.28",
+              "date": "2021-07-31",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "5:21.60",
+              "date": "2021-07-29",
+              "holder": "Liza Murtagh",
+              "meet": "2021-NT Southern Zone Senior Champs",
+              "noRecord": false
+            }
+          ]
+        }
+      ]
+    },
+    "Male": {
+      "ageGroups": [
+        {
+          "age": "10 & U",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "30.62",
+              "date": "2021-07-16",
+              "holder": "Hance Mayo",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:11.19",
+              "date": "2021-07-18",
+              "holder": "Hance Mayo",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "3:13.59",
+              "date": "2021-05-23",
+              "holder": "Gavin Derry",
+              "meet": "2021 NC STAR Spring Splash",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "noRecord": true
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "35.47",
+              "date": "2021-06-12",
+              "holder": "Hance Mayo",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:17.72",
+              "date": "2021-07-17",
+              "holder": "Hance Mayo",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "noRecord": true
+            },
+            {
+              "event": "50 Breast",
+              "time": "44.51",
+              "date": "2026-07-16",
+              "holder": "Everett Cassidy",
+              "meet": "2026 NC NCS LC Age Group Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:38.58",
+              "date": "2026-07-16",
+              "holder": "Everett Cassidy",
+              "meet": "2026 NC NCS LC Age Group Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "noRecord": true
+            },
+            {
+              "event": "50 Fly",
+              "time": "34.54",
+              "date": "2021-07-18",
+              "holder": "Hance Mayo",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "2:05.42",
+              "date": "2026-04-25",
+              "holder": "Kai Farrell",
+              "meet": "2026 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "noRecord": true
+            },
+            {
+              "event": "200 IM",
+              "time": "3:06.66",
+              "date": "2021-06-11",
+              "holder": "Hance Mayo",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "noRecord": true
+            }
+          ]
+        },
+        {
+          "age": "11-12",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "27.78",
+              "date": "2023-07-14",
+              "holder": "Hance Mayo",
+              "meet": "2023 NC LC Age Group Champs (TAC2)",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "1:03.69",
+              "date": "2023-04-29",
+              "holder": "Hance Mayo",
+              "meet": "2023 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:26.08",
+              "date": "2021-06-12",
+              "holder": "Nathan Neu",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "5:36.35",
+              "date": "2022-06-18",
+              "holder": "Hance Mayo",
+              "meet": "2022 NC MOR Liberty Meet",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "31.79",
+              "date": "2023-07-16",
+              "holder": "Hance Mayo",
+              "meet": "2023 NC LC Age Group Champs (TAC2)",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:09.62",
+              "date": "2023-07-15",
+              "holder": "Hance Mayo",
+              "meet": "2023 NC LC Age Group Champs (TAC2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:36.49",
+              "date": "2019-07-12",
+              "holder": "Cole Witmer",
+              "meet": "2019 NC LC AG Championships",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "36.45",
+              "date": "2022-07-15",
+              "holder": "Behr Petroff",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:23.14",
+              "date": "2022-07-16",
+              "holder": "Behr Petroff",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "3:04.23",
+              "date": "2022-07-17",
+              "holder": "Behr Petroff",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "29.52",
+              "date": "2023-04-29",
+              "holder": "Hance Mayo",
+              "meet": "2023 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:12.99",
+              "date": "2023-04-30",
+              "holder": "Hance Mayo",
+              "meet": "2023 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "noRecord": true
+            },
+            {
+              "event": "200 IM",
+              "time": "2:54.71",
+              "date": "2019-07-26",
+              "holder": "Cole Witmer",
+              "meet": "2019 NC HPSC Tar Heel States",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "noRecord": true
+            }
+          ]
+        },
+        {
+          "age": "13-14",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "26.41",
+              "date": "2022-06-04",
+              "holder": "Laith Ausband",
+              "meet": "2022 NC STAR Andrew E Hartle Invite",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "59.16",
+              "date": "2022-06-05",
+              "holder": "Laith Ausband",
+              "meet": "2022 NC STAR Andrew E Hartle Invite",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "2:13.38",
+              "date": "2022-06-04",
+              "holder": "Laith Ausband",
+              "meet": "2022 NC STAR Andrew E Hartle Invite",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "4:44.17",
+              "date": "2021-06-12",
+              "holder": "Cole Witmer",
+              "meet": "2021 NC TAC TITANS Triangle Cl",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "32.05",
+              "date": "2024-04-27",
+              "holder": "Hance Mayo",
+              "meet": "2024 NC WAVE Sprint into Long Course",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "1:03.31",
+              "date": "2021-07-17",
+              "holder": "Cole Witmer",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:18.73",
+              "date": "2021-07-18",
+              "holder": "Cole Witmer",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "35.68",
+              "date": "2023-04-30",
+              "holder": "Behr Petroff",
+              "meet": "2023 NC WAVE Sprint into LC",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:16.56",
+              "date": "2022-07-15",
+              "holder": "Ryker Eder",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:47.28",
+              "date": "2022-07-16",
+              "holder": "Ryker Eder",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "28.87",
+              "date": "2024-04-27",
+              "holder": "Hance Mayo",
+              "meet": "2024 NC WAVE Sprint into Long Course",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "1:03.49",
+              "date": "2021-07-16",
+              "holder": "Cole Witmer",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:26.12",
+              "date": "2022-07-16",
+              "holder": "Ryker Eder",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:23.77",
+              "date": "2021-07-18",
+              "holder": "Cole Witmer",
+              "meet": "2021 NC NCS LC AG Champs",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "5:09.59",
+              "date": "2022-07-15",
+              "holder": "Ryker Eder",
+              "meet": "2022 NC LC AG CHAMPS",
+              "noRecord": false
+            }
+          ]
+        },
+        {
+          "age": "15-16",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "24.38",
+              "date": "2026-07-12",
+              "holder": "Behr Petroff",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "53.97",
+              "date": "2026-07-10",
+              "holder": "Behr Petroff",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "1:59.32",
+              "date": "2024-07-24",
+              "holder": "Clem Camacho",
+              "meet": "2024 Futures Championships - Austin",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "4:36.64",
+              "date": "2022-06-12",
+              "holder": "Cole Witmer",
+              "meet": "2022 NC TEAM Collegiate Series",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "27.41",
+              "date": "2023-05-18",
+              "holder": "Cole Witmer",
+              "meet": "2023 NC SwimMAC Martha McKee Open",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "57.61",
+              "date": "2024-07-25",
+              "holder": "Clem Camacho",
+              "meet": "2024 Futures Championships - Austin",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:08.08",
+              "date": "2023-05-21",
+              "holder": "Cole Witmer",
+              "meet": "2023 NC SwimMAC Martha McKee Open",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "30.08",
+              "date": "2026-05-14",
+              "holder": "Behr Petroff",
+              "meet": "2026 NC MAC Martha McKee Open",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:07.65",
+              "date": "2026-05-15",
+              "holder": "Behr Petroff",
+              "meet": "2026 NC MAC Martha McKee Open",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:32.41",
+              "date": "2026-07-11",
+              "holder": "Behr Petroff",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "27.10",
+              "date": "2023-05-18",
+              "holder": "Cole Witmer",
+              "meet": "2023 NC SwimMAC Martha McKee Open",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "56.35",
+              "date": "2024-07-26",
+              "holder": "Clem Camacho",
+              "meet": "2024 Futures Championships - Austin",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:19.22",
+              "date": "2023-07-22",
+              "holder": "Ryker Eder",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:09.41",
+              "date": "2024-07-27",
+              "holder": "Clem Camacho",
+              "meet": "2024 Futures Championships - Austin",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "4:56.36",
+              "date": "2023-07-21",
+              "holder": "Ryker Eder",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            }
+          ]
+        },
+        {
+          "age": "17-18",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "24.50",
+              "date": "2025-06-13",
+              "holder": "Clem Camacho",
+              "meet": "2025 SC GAME Summer Classic",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "52.66",
+              "date": "2025-07-11",
+              "holder": "Clem Camacho",
+              "meet": "2025 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "1:52.91",
+              "date": "2025-07-23",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "4:17.96",
+              "date": "2025-05-17",
+              "holder": "Clem Camacho",
+              "meet": "2025 NC SwimMAC Martha McKee Charlotte Open",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "26.61",
+              "date": "2024-05-16",
+              "holder": "Cole Witmer",
+              "meet": "2024 Charlotte Open-Semi",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "55.72",
+              "date": "2024-03-09",
+              "holder": "Cole Witmer",
+              "meet": "2024 NC STAR ESSZ Spg SR Sectionals",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:02.73",
+              "date": "2024-05-19",
+              "holder": "Cole Witmer",
+              "meet": "2024 NC SwimMAC Martha McKee Charlotte Open",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "29.98",
+              "date": "2026-08-01",
+              "holder": "Behr Petroff",
+              "meet": "2026 TYR Futures Championships - Knoxville",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:07.07",
+              "date": "2026-07-29",
+              "holder": "Behr Petroff",
+              "meet": "2026 TYR Futures Championships - Knoxville",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:37.49",
+              "date": "2026-07-31",
+              "holder": "Ryker Eder",
+              "meet": "2026 TYR Futures Championships - Knoxville",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "25.06",
+              "date": "2025-07-24",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "55.24",
+              "date": "2025-07-25",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:20.80",
+              "date": "2025-06-14",
+              "holder": "Bryson Edwards",
+              "meet": "2025 SC GAME Summer Classic",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:05.27",
+              "date": "2025-07-26",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "4:33.05",
+              "date": "2025-07-24",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            }
+          ]
+        },
+        {
+          "age": "Open",
+          "events": [
+            {
+              "event": "50 Free",
+              "time": "24.38",
+              "date": "2026-07-12",
+              "holder": "Behr Petroff",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "100 Free",
+              "time": "52.66",
+              "date": "2025-07-11",
+              "holder": "Clem Camacho",
+              "meet": "2025 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "200 Free",
+              "time": "1:52.91",
+              "date": "2025-07-23",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "400 Free",
+              "time": "4:17.96",
+              "date": "2025-05-17",
+              "holder": "Clem Camacho",
+              "meet": "2025 NC SwimMAC Martha McKee Charlotte Open",
+              "noRecord": false
+            },
+            {
+              "event": "800 Free",
+              "noRecord": true
+            },
+            {
+              "event": "1500 Free",
+              "noRecord": true
+            },
+            {
+              "event": "50 Back",
+              "time": "26.61",
+              "date": "2024-05-16",
+              "holder": "Cole Witmer",
+              "meet": "2024 Charlotte Open-Semi",
+              "noRecord": false
+            },
+            {
+              "event": "100 Back",
+              "time": "55.72",
+              "date": "2024-03-09",
+              "holder": "Cole Witmer",
+              "meet": "2024 NC STAR ESSZ Spg SR Sectionals",
+              "noRecord": false
+            },
+            {
+              "event": "200 Back",
+              "time": "2:02.73",
+              "date": "2024-05-19",
+              "holder": "Cole Witmer",
+              "meet": "2024 NC SwimMAC Martha McKee Charlotte Open",
+              "noRecord": false
+            },
+            {
+              "event": "50 Breast",
+              "time": "29.98",
+              "date": "2026-08-01",
+              "holder": "Behr Petroff",
+              "meet": "2026 TYR Futures Championships - Knoxville",
+              "noRecord": false
+            },
+            {
+              "event": "100 Breast",
+              "time": "1:07.07",
+              "date": "2026-07-29",
+              "holder": "Behr Petroff",
+              "meet": "2026 TYR Futures Championships - Knoxville",
+              "noRecord": false
+            },
+            {
+              "event": "200 Breast",
+              "time": "2:32.41",
+              "date": "2026-07-11",
+              "holder": "Behr Petroff",
+              "meet": "2026 NC NCS LC Senior Championships",
+              "noRecord": false
+            },
+            {
+              "event": "50 Fly",
+              "time": "25.06",
+              "date": "2025-07-24",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "100 Fly",
+              "time": "55.24",
+              "date": "2025-07-25",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "200 Fly",
+              "time": "2:19.22",
+              "date": "2023-07-22",
+              "holder": "Ryker Eder",
+              "meet": "2023 NC NCS LC SR Champs (STAR2)",
+              "noRecord": false
+            },
+            {
+              "event": "200 IM",
+              "time": "2:05.27",
+              "date": "2025-07-26",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            },
+            {
+              "event": "400 IM",
+              "time": "4:33.05",
+              "date": "2025-07-24",
+              "holder": "Clem Camacho",
+              "meet": "2025 Futures Championships - Ocala",
+              "noRecord": false
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

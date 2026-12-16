@@ -35,7 +35,7 @@
 import { newsletters } from './newsletters.mjs';
 import { recaps } from './recaps.mjs';
 
-const BOARDS = 'https://jpmerchant.github.io/nsea-swim-boards';
+const BOARDS = '/embeds/boards'; // served by this site (jp, Dec 16 2026); the GitHub Pages copy stays up for the old site until go-live
 const EVENTS = 'https://events.nseaswimteam.com';
 
 export const SITE = {
@@ -122,6 +122,7 @@ export const pages = [
   { path: '/families/newsletter/athlete-spotlights/', type: 'page', title: 'Athlete Spotlights', desc: 'Swimmers we are proud to feature.', spotlights: true, status: 'done', legacy: ['Edited in the admin console (Content, Athlete Spotlights)'] },
   { path: '/families/newsletter/athlete-recognition/', type: 'page', title: 'Athlete Recognition', desc: 'Monthly recognition and running totals.', recognition: true, status: 'done', legacy: ['Edited in the admin console (Content, Recognition)'] },
   { path: '/families/newsletter/family-thanks/', hideTitle: true, type: 'tool', title: 'Family Wall', desc: 'Notes from NSEA families: thanks, good luck and cheers. Share yours.', embed: '/embeds/wall.html', status: 'new', height: 900, legacy: ['Shows the current family wall. Families write at /embeds/wall-form.html; walls are set up and notes approved in the admin console (Content, Family Walls)'] },
+  { path: '/families/newsletter/family-thanks/send/', hideTitle: true, type: 'page', title: 'Send a Note to the Family Wall', desc: 'Thanks, good luck or cheers for an NSEA swimmer, coach or family.', embed: '/embeds/wall-form.html', status: 'new', height: 900 },
   { path: '/families/team-store/', gated: true, type: 'hub', title: 'Team Store', desc: 'Apparel, caps, practice equipment and tech suits.', status: 'rebuild' },
   { path: '/families/team-store/apparel/', type: 'link', title: 'Apparel Store', desc: 'Team apparel and spirit wear.', status: 'ready', url: 'https://shop.creativeadscreenprinting.com/index.php/product-category/nsea_swim' },
   { path: '/families/team-store/caps/', type: 'link', title: 'Cap Order Form', desc: 'Order team caps.', status: 'ready', url: 'https://form.jotform.com/jpmerchant/team-caps' },
@@ -199,6 +200,32 @@ export const pages = [
   { path: '/training/same/education/caffeine-guide/', gated: true, hideTitle: true, type: 'tool', title: 'Caffeine & Energy Drinks: A Quick Guide', desc: '', embed: '/embeds/caffeine-guide.html', status: 'done', from: ['/caffeine---energy-drinks--a-quick-guide'], legacy: ['content/guides/caffeine-guide-for-nsea-families_1.html'] },
   { path: '/training/same/education/caffeine-research/', gated: true, hideTitle: true, type: 'tool', title: 'Caffeine & Energy Drinks: The Research', desc: '', embed: '/embeds/caffeine-research.html', status: 'done', from: ['/caffeine---energy-drinks--research'], legacy: ['content/guides/caffeine-youth-athletes-research.html', 'Project: claude/nsea-research-caffeine-and-youth-athletes.html'] },
 ];
+
+// "See also" links under a tool, so the tools link to each other (jp, Dec 16 2026). Paths only; a gated target gets a
+// lock when shown on a public page. Every meet recap gets the boards a meet changes.
+const RELATED = {
+  '/times/data-hub/': ['/account/swimmer/', '/training/race-planner/', '/times/top-times/new-additions/', '/times/standards/compare-by-age-group/'],
+  '/training/race-planner/': ['/account/swimmer/', '/times/data-hub/', '/training/zones/', '/training/pace-clock/'],
+  '/times/top-times/new-additions/': ['/times/top-times/swimmers/', '/times/top-times/swims/', '/times/records/individual/', '/times/records/relays/', '/meets/recaps/'],
+  '/times/top-times/swimmers/': ['/times/top-times/swims/', '/times/top-times/new-additions/', '/times/records/individual/', '/times/data-hub/'],
+  '/times/top-times/swims/': ['/times/top-times/swimmers/', '/times/top-times/new-additions/', '/times/records/individual/', '/times/data-hub/'],
+  '/times/top-times/relays/': ['/times/records/relays/', '/times/top-times/new-additions/'],
+  '/times/records/individual/': ['/times/records/holders/', '/times/top-times/swimmers/', '/times/top-times/new-additions/', '/times/data-hub/'],
+  '/times/records/relays/': ['/times/top-times/relays/', '/times/top-times/new-additions/'],
+  '/times/records/holders/': ['/times/records/individual/', '/times/top-times/new-additions/'],
+  '/times/imx-imr/': ['/times/data-hub/', '/account/swimmer/'],
+  '/times/standards/compare-by-age-group/': ['/times/standards/compare-all-ages/', '/times/data-hub/', '/training/race-planner/'],
+  '/times/standards/compare-all-ages/': ['/times/standards/compare-by-age-group/', '/times/data-hub/'],
+  '/meets/guide/': ['/meets/calendar/', '/families/carpool/', '/meets/recaps/'],
+  '/training/zones/': ['/training/rpe/', '/training/race-planner/', '/training/pace-clock/'],
+  '/training/rpe/': ['/training/zones/'],
+  '/training/pace-clock/': ['/training/zones/', '/training/race-planner/'],
+};
+for (const p of pages) {
+  if (RELATED[p.path]) p.related = RELATED[p.path];
+  else if (p.path.startsWith('/meets/recaps/') && p.path !== '/meets/recaps/') p.related = ['/times/top-times/new-additions/', '/times/top-times/swimmers/', '/times/records/individual/', '/meets/recaps/'];
+  else if (/^\/times\/achievements\/\d/.test(p.path)) p.related = ['/times/achievements/', '/times/records/holders/', '/times/imx-imr/'];
+}
 
 // Built but deliberately NOT published or in the menu until the owner says so.
 // To release a page, move its line back into `pages` and re-run `npm run report`.

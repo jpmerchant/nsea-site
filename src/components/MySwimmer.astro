@@ -96,6 +96,15 @@
   }
 
   // ---------- best times + next cuts ----------
+  // A race plan for this event in the Race Planner, aimed at the next cut (or the best time at the top level).
+  var RP = { 1: 'FR', 2: 'BK', 3: 'BR', 4: 'FL', 5: 'IM' };
+  function plan(b) {
+    if (!RP[b.stroke] || (b.stroke === 5 && b.distance < 100)) return '';
+    var goal = b.next ? b.next.time_cs : b.time_cs;
+    var q = new URLSearchParams({ course: b.course === 'L' ? 'LCM' : 'SCY', stroke: RP[b.stroke], dist: String(b.distance), goal: (goal / 100).toFixed(2), name: d.name.split(' ')[0] });
+    if (d.sex === 'F' || d.sex === 'M') q.set('sex', d.sex);
+    return el('a', { class: 'ms-plan', href: '/training/race-planner/?' + q, title: 'Plan this race in the Race Planner' + (b.next ? ', aiming at the ' + b.next.level + ' cut' : ''), onclick: function (e) { e.stopPropagation(); } }, 'Plan ›');
+  }
   function bests() {
     var rows = d.bests.filter(function (b) { return b.course === course && b.distance > 25; });
     var courses = ['Y', 'L'].filter(function (c) { return d.bests.some(function (b) { return b.course === c; }); });
@@ -110,14 +119,15 @@
             el('strong', null, ev(c.b.distance, c.b.stroke)), ' ' + (c.b.next.gap_cs / 100).toFixed(2) + 's to ' + c.b.next.level);
         }))) : null,
       rows.length ? el('div', { class: 'ms-tablewrap' }, el('table', { class: 'ms-table' },
-        el('thead', null, el('tr', null, ['Event', 'Best', 'Level', 'Next cut', 'To go', 'Swum'].map(function (h) { return el('th', null, h); }))),
+        el('thead', null, el('tr', null, ['Event', 'Best', 'Level', 'Next cut', 'To go', 'Swum', ''].map(function (h) { return el('th', null, h); }))),
         el('tbody', null, rows.map(function (b) {
           return el('tr', { onclick: function () { chartEv = [b.distance, b.stroke]; render(); } },
             el('td', null, ev(b.distance, b.stroke)), el('td', { class: 'num' }, t(b.time_cs)),
             el('td', null, b.level ? el('span', { class: 'ms-lv lv-' + b.level }, b.level) : '—'),
             el('td', { class: 'num' }, b.next ? b.next.level + ' ' + t(b.next.time_cs) : (b.level === 'AAAA' ? 'Top level' : '')),
             el('td', { class: 'num' }, b.next ? (b.next.gap_cs / 100).toFixed(2) + 's' : ''),
-            el('td', { class: 'ms-when' }, day(b.swim_date)));
+            el('td', { class: 'ms-when' }, day(b.swim_date)),
+            el('td', null, plan(b)));
         })))) : el('p', { class: 'cp-empty' }, 'No times in this course yet.'),
       el('p', { class: 'cp-small' }, 'Levels are USA Swimming motivational times for this swimmer’s age now. Tap an event to see its progress.'));
   }
@@ -171,7 +181,7 @@
       !d.results ? el('p', { class: 'cp-msg info' }, 'We have no meet results for this swimmer yet. Times and patches appear after their first meet.') : null,
       patches(), d.results ? bests() : null, d.results ? chart() : null, meets(),
       panel(el('h2', null, 'Goals and attendance'), el('p', { class: 'cp-small' }, 'Goal times, practice attendance and video from MaKo will show here once the team’s MaKo link is set up in January.'),
-        el('p', { class: 'cp-small' }, 'More: ', el('a', { href: '/times/data-hub/' }, 'Data Hub'), ' · ', el('a', { href: '/times/achievements/' }, 'Achievements by Season'), ' · ', el('a', { href: '/times/imx-imr/' }, 'IMX / IMR')))]
+        el('p', { class: 'cp-small' }, 'More: ', el('a', { href: '/times/data-hub/?q=' + encodeURIComponent(d.name) }, 'All ' + d.name.split(' ')[0] + '’s swims in the Data Hub'), ' · ', el('a', { href: '/training/race-planner/' }, 'Race Planner'), ' · ', el('a', { href: '/times/achievements/' }, 'Achievements by Season'), ' · ', el('a', { href: '/times/imx-imr/' }, 'IMX / IMR')))]
       .filter(function (x) { return x != null; }));
   }
   function load() {

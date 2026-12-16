@@ -12,10 +12,8 @@
      notes on top. Refreshes every minute, and moves on by itself when a new wall opens, so one embed code serves every
      wall. Works in a fixed-height iframe (BUILD) by scrolling inside, and tells a parent page its height
      (message "nsea-embed-height"). */
-  :root{--teal:#008675;--teal-dark:#006A5C;--coral:#ee492f;--gray:#676d70;--line:#E4E7E8;--ink:#1B2325;--amber:#e8892b;--rust:#7a3b12;
-    --grad:linear-gradient(135deg,#00574c,#008675 55%,#2aa594);--soft:#E9F5F3;--soft-line:#C7E4DF;--share-ink:#006A5C;--a1:#008675;--a2:#ee492f;--a3:#e8892b}
-  body.t-thanks{--grad:linear-gradient(135deg,#7a3b12,#b8321d 55%,#e8892b);--soft:#FFF7EC;--soft-line:#F1DCC0;--share-ink:#7a3b12;--a1:#e8892b;--a2:#ee492f;--a3:#008675}
-  body.t-cheer{--grad:linear-gradient(135deg,#b8321d,#ee492f 50%,#e8892b);--soft:#FFF3E8;--soft-line:#F6D3B8;--share-ink:#b8321d;--a1:#ee492f;--a2:#e8892b;--a3:#008675}
+  :root{--teal:#008675;--teal-dark:#006A5C;--coral:#ee492f;--gray:#676d70;--line:#E4E7E8;--ink:#1B2325;
+    --grad:#008675;--soft:#E6F3F1;--soft-line:#C7E4DF;--share-ink:#006A5C;--a1:#008675;--a2:#ee492f;--a3:#006A5C}
   *{box-sizing:border-box;min-width:0}
   [hidden]{display:none!important}
   html,body{margin:0;background:transparent}
@@ -49,7 +47,7 @@
 <div class="wall">
   <div class="head">
     <div><h1 id="title">NSEA family wall</h1><p id="intro">Notes from the NSEA Swim family.</p></div>
-    <a class="share" id="share" href="/embeds/wall-form.html" target="_top" hidden>Send a note</a>
+    <a class="share" id="share" href="/families/newsletter/family-thanks/send/" target="_top" hidden>Send a note</a>
     <span class="closed" id="closed" hidden>Closed for new notes</span>
   </div>
   <div id="notes" class="notes" aria-live="polite"></div>
@@ -85,7 +83,7 @@
     $('intro').hidden = !w.intro;
     const share = $('share');
     share.textContent = SHARE[theme];
-    share.href = '/embeds/wall-form.html' + (asked ? '?wall=' + encodeURIComponent(asked) : '');
+    share.href = '/families/newsletter/family-thanks/send/' + (asked ? '?wall=' + encodeURIComponent(asked) : '');
     share.hidden = !w.open; $('closed').hidden = w.open;
     empty.textContent = w.open ? 'The first notes are on their way. Be the first to share yours!' : 'No notes on this wall.';
   };

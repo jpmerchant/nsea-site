@@ -169,7 +169,20 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('hashchange', () => { if (!$('#sheet').hidden) closeSheet(); render(); window.scrollTo(0, 0); });
 function route() { const p = location.hash.replace(/^#\/?/, '').split('/'); return { v: p[0] || 'meet', a: p[1], b: p[2] }; }
 
+// A way back to the rest of the site (jp, Dec 16 2026): from the Home Screen app it opens in the browser.
+function homeLink(show, href, label) {
+  let a = document.getElementById('home');
+  if (!show) { if (a) a.remove(); return; }
+  if (!a) {
+    a = document.createElement('a'); a.id = 'home'; a.className = 'home';
+    document.querySelector('header.top').insertBefore(a, document.getElementById('sync'));
+  }
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  a.href = href; a.textContent = label;
+  if (standalone) { a.target = '_blank'; a.rel = 'noopener'; } else { a.removeAttribute('target'); }
+}
 function render() {
+  homeLink(!!S.authed, '/admin/', 'Admin Console');
   document.body.classList.remove('wide');
   syncBadge();
   const r = route();

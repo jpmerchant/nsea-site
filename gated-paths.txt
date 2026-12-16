@@ -9,6 +9,7 @@
 /families/how-to/session-opt-out/*
 /families/newsletter/current/*
 /families/newsletter/archive/*
+/families/newsletter/issues/2026-12-11/*
 /families/newsletter/issues/2026-12-04/*
 /families/newsletter/issues/2026-11-27/*
 /families/newsletter/issues/2026-11-20/*
