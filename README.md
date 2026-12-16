@@ -78,7 +78,7 @@ A subdomain is optional. Use the free `workers.dev` address Cloudflare assigns w
 5. **Leave `events.nseaswimteam.com` where it is.** Families subscribe to its calendar feeds; moving it would silently break their calendars.
 6. Apex domain (`nseaswimteam.com`): a bare domain needs Cloudflare DNS. Either move the nameservers to Cloudflare at go-live or keep `www` as the canonical address.
 
-**Gated pages** (carpool board for now) are listed in `gated-paths.txt`; point one Cloudflare Access policy at those paths. Check the free tier's user cap against your ~60 families first.
+**Gated pages** are the `gated: true` pages in `src/data/site.mjs` (also listed in `gated-paths.txt`). The site's own family sign-in covers them (see "Family accounts and the members area" below), not Cloudflare Access.
 
 ## Site map (106 pages)
 
@@ -195,6 +195,19 @@ Editable in the console: Thought of the Month, Fees, prep-program dates, Athlete
 Cloudflare's own Git builds deploy every push to `main`. `.github/workflows/deploy.yml` is a backup you can run by hand from the repo's Actions tab ("Run workflow"). It needs two repository secrets, `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers" token template) and `CLOUDFLARE_ACCOUNT_ID`. Database migrations are still applied by hand.
 
 
+## Family accounts and the members area
+
+Live on beta since Dec 14–16 2026. The agreed page list is in the project files (`site-gating/plan.md`).
+
+- **Gate** (`worker/gate.mjs`). Pages marked `gated: true` in `src/data/site.mjs`, and their embeds, need a signed-in family linked to an Active or Alumni swimmer (or NSEA staff: admins and active coaches). Switch: `FAMILY_GATE` in `wrangler.jsonc` (`"on"` / `"off"`); `/account/?gatetest=on` turns it on in one browser. `run_worker_first` must cover every gated path (`test/gate.test.mjs` checks it). Brag boards (records, Top 10, IMX/IMR) stay public.
+- **Accounts** (`worker/account.mjs`, `/account/` = My Family, migration 0032). People are grouped in households with a role: **guardian** (signs forms, adds people), **helper** (view only) or **swimmer** (13+, own data only). Sign-in is an emailed one-time link that lasts the season; the session cookie is shared with the Carpool Board.
+- **Email** (`worker/mail.mjs`): Cloudflare Email Service, senders `signin@` and `notifications@nseaswimteam.com`, replies to `MAIL_REPLY_TO`.
+- **Forms** (`worker/forms.mjs`, My Family › Forms, console "Opt-Out & Intent Forms", migration 0037): Session Opt-Out, Intent to Return and Season Opt-Out, replacing Jotform. Deadlines come from the events calendar (ids `spring-optout`, `summer-optout`, `intent-deadline`, `optout-2728`); open dates are set in the console. Confirmation to the household's guardians plus a copy to JP; one reminder 7 days before the Intent and Season deadlines.
+- **My Swimmer** (`worker/myswimmer.mjs`, `/account/swimmer/?id=<USA ID>`, migration 0038): profile (school, graduation year, private to family and coaches), best times with levels, every swim, and patches. Results are read from the results database copy (binding `HUB`); `roster_hub` links roster swimmers to hub ids (written by the results-db roster import).
+- **Awards & Patches** (`worker/awards.mjs`, console "Awards & Patches"): digital patches. Automatic ones are computed live from results; JP can add, edit or hide any patch, automatic ones included.
+- **Meet Day relatives link** (My Family › Share Meet Day, migration 0039): a separate view-only link guardians and helpers send to relatives; resetting it never touches the family's own link.
+- Demo swimmers (`usa_id` starting `DEMO-`) are left out of counts and reminders.
+
 ## Meet Day (coaches' meet app)
 
 `/admin/meet/` is an installable, offline-first app for coaches on deck (role `meetday`, `coach` or owner). Code: `public/admin/meet/` (app + `lib/` parsers, flag engine, model), `worker/meetday.mjs` (API), `migrations/0015_meetday.sql`.
@@ -216,7 +229,7 @@ Cloudflare's own Git builds deploy every push to `main`. `.github/workflows/depl
 
 ## Meet setup and coaching
 
-Admin console > Meet Setup (coaches see it as Meet Coaching). Code: `worker/coaching.mjs`, `vCoaching` in `AdminConsole.astro`, `migrations/0018_meet_coaching.sql` and `0033`–`0035`.
+Admin console > Meet Setup (coaches see it as Meet Coaching). Assignments made here show up in Meet Day's own Setup page for the meet. Code: `worker/coaching.mjs`, `vCoaching` in `AdminConsole.astro`, `migrations/0018_meet_coaching.sql` and `0033`–`0035`.
 
 - A meet is picked from the events calendar and keeps that calendar id, which is also how Meet Day finds its coaches. Pools in Wilmington start as home meets.
 - **Home / UNCW** meets ask coaches only which sessions they can coach. **Away** meets can also ask how they travel, hotel nights (from the night before the meet) and JP's own questions, each on or off per meet.
