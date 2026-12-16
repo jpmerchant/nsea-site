@@ -18,6 +18,7 @@ import { handleCoachingAdmin } from './coaching.mjs';
 import { handleCoachSchedAdmin, pendingTimeOff } from './coachsched.mjs';
 import { handleFamiliesAdmin } from './families.mjs';
 import { handleFormsAdmin } from './forms.mjs';
+import { handleAwardsAdmin } from './awards.mjs';
 import { handleThanksAdmin, pendingThanks } from './thanks.mjs';
 
 export const MODULES = ['carpool', 'families', 'events', 'schedule', 'content', 'assessment', 'reports', 'meetday'];
@@ -194,6 +195,13 @@ export async function handleAdmin(req, env, url) {
     if (path === '/forms' || path.startsWith('/forms/')) {
       if (!can(me, 'families')) return fail(403, 'You do not have access to Families & Roster.');
       return handleFormsAdmin(env, me, method, path, body, audit);
+    }
+
+    // ----- digital award patches (Families module): give coach / attendance patches, add new ones -----
+    if (path === '/awards' || path.startsWith('/awards/')) {
+      if (!can(me, 'families')) return fail(403, 'You do not have access to Awards & Patches.');
+      const r = await handleAwardsAdmin(env, me, method, path, body, audit);
+      if (r) return r;
     }
 
     // ----- families & roster module -----

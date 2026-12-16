@@ -163,8 +163,10 @@ import FamilyForms from './FamilyForms.astro';
 
     var swimmers = panel(el('h3', null, me.role === 'swimmer' ? 'Your swimmer record' : 'Swimmers'),
       me.swimmers.length ? el('ul', { class: 'acct-list' }, me.swimmers.map(function (s) {
-        return el('li', null, el('strong', null, s.name), (s.group ? ' · ' + s.group : '') + (s.status === 'alumni' ? ' · Alumni' : s.status === 'inactive' ? ' · not on the active roster' : ''));
-      })) : el('p', { class: 'cp-empty' }, 'No swimmers linked yet. Email ' + CONTACT + ' and we’ll link them.'));
+        return el('li', null, el('a', { href: '/account/swimmer/?id=' + encodeURIComponent(s.usa_id) }, el('strong', null, s.name)),
+          (s.group ? ' · ' + s.group : '') + (s.status === 'alumni' ? ' · Alumni' : s.status === 'inactive' ? ' · not on the active roster' : '') + (s.school ? ' · ' + s.school : '') + (s.grade ? ' · ' + s.grade : ''));
+      })) : el('p', { class: 'cp-empty' }, 'No swimmers linked yet. Email ' + CONTACT + ' and we’ll link them.'),
+      me.swimmers.length ? el('p', { class: 'cp-small' }, 'Open a swimmer for My Swimmer: best times, progress and patches.' + (guardian ? ' You can add their school and grade there.' : '')) : null);
 
     var people = null, add = null;
     if (me.role !== 'swimmer') {

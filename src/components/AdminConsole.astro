@@ -61,7 +61,7 @@
   // The console is split: coaching tools first, club administration second. A heading shows only if its section has something you can open.
   var NAV = [['overview', 'Overview'],
     ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['coaching', 'Meet Coaching', 'coaching'], ['coach', 'Coach’s Corner', 'coach'], ['reports', 'Reports', 'reports'],
-    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
+    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['awards', 'Awards & Patches', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
     ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
   function allowed(n) { return n[0] === '-' || !n[2] || (n[2] === 'owner' ? me.owner : me.modules.indexOf(n[2]) >= 0); }
   function navItems() {
@@ -138,7 +138,7 @@
         el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
     refreshBell();
   }
-  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, awards: vAwards, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -364,6 +364,115 @@
         el('details', { class: 'cp-panel' }, el('summary', null, 'Dates and settings'), edit)].filter(Boolean));
       drawRows();
     }).catch(function (e) { slot.replaceChildren(msg('err', e.message)); });
+  }
+
+  // ---------- awards & patches (digital patches on My Swimmer; worker/awards.mjs) ----------
+  var awQ = '';
+  function vAwards() {
+    var box = el('div', null, loading()); shell(box);
+    api('GET', '/awards').then(function (o) {
+      var FAM = {}; o.families.forEach(function (f) { FAM[f[0]] = f[1]; });
+      var live = o.patches.filter(function (p) { return p.active; });
+      var byUsa = {}; o.swimmers.forEach(function (s) { byUsa[s.usa_id] = s; });
+      function gradeOf(gy) { if (!gy) return ''; var n = new Date(), y = n.getMonth() >= 8 ? n.getFullYear() + 1 : n.getFullYear(), g = 12 - (gy - y); return g > 12 ? 'Graduated' : g === 0 ? 'K' : g < 0 ? '' : 'Grade ' + g; }
+      function label(s) { return s.name + (s.grp ? ' (' + s.grp + ')' : s.status === 'alumni' ? ' (alum)' : ''); }
+      var dl = el('datalist', { id: 'aw-swimmers' }, o.swimmers.map(function (s) { return el('option', { value: label(s) }); }));
+      var today = new Date().toISOString().slice(0, 10);
+      var out = el('div');
+      var give = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault(); var f = e.target;
+        var sw = o.swimmers.filter(function (s) { return label(s) === f.who.value.trim(); })[0];
+        if (!sw) { out.replaceChildren(msg('err', 'Pick a swimmer from the list.')); return; }
+        api('POST', '/awards/give', { usa_id: sw.usa_id, code: f.code.value, earned_on: f.on.value, note: f.note.value }).then(function () { flash = 'Patch given to ' + sw.name + '.'; vAwards(); })
+          .catch(function (err) { out.replaceChildren(msg('err', err.message)); });
+      } },
+        el('label', null, 'Swimmer', el('input', { name: 'who', list: 'aw-swimmers', required: true, placeholder: 'Start typing a name', autocomplete: 'off' })), dl,
+        el('label', null, 'Patch', el('select', { name: 'code' }, ['coach', 'attendance', 'team', 'school'].map(function (fam) {
+          var ps = live.filter(function (p) { return p.family === fam; });
+          return ps.length ? el('optgroup', { label: FAM[fam] || fam }, ps.map(function (p) { return el('option', { value: p.code }, p.name); })) : null;
+        }))),
+        el('label', null, 'Date earned', el('input', { name: 'on', type: 'date', value: today })),
+        el('label', null, 'Note the family sees (optional)', el('input', { name: 'note', maxlength: 200, placeholder: 'e.g. Loudest cheer at the Polar Plunge' })),
+        out, el('button', { class: 'btn', type: 'submit' }, 'Give patch'));
+
+      var q = el('input', { type: 'search', placeholder: 'Find a swimmer', value: awQ, oninput: function (e) { awQ = e.target.value; draw(); } });
+      var list = el('div');
+      function draw() {
+        var n = awQ.trim().toLowerCase();
+        var rows = o.given.filter(function (g) { return !n || (g.swimmer || '').toLowerCase().indexOf(n) >= 0 || (g.name || '').toLowerCase().indexOf(n) >= 0; }).slice(0, 60);
+        list.replaceChildren.apply(list, rows.length ? rows.map(function (g) {
+          return el('div', { class: 'cp-row' },
+            el('div', null, el('strong', null, g.swimmer || g.usa_id), ' · ' + (g.name || g.code) + ' · ' + g.earned_on,
+              el('p', { class: 'cp-small' }, (g.note ? '“' + g.note + '” · ' : '') + 'by ' + (g.given_by || '—'))),
+            el('div', { class: 'cp-btns' },
+              el('a', { class: 'btn small ghost', href: '/account/swimmer/?id=' + encodeURIComponent(g.usa_id), target: '_blank', rel: 'noopener' }, 'My Swimmer'),
+              btn('Remove', function () { if (!confirm('Take this patch back from ' + (g.swimmer || 'this swimmer') + '?')) return; api('POST', '/awards/given/' + g.id + '/remove', {}).then(function () { flash = 'Removed.'; vAwards(); }).catch(function (e) { alert(e.message); }); }, 'ghost')));
+        }) : [el('p', { class: 'cp-empty' }, o.given.length ? 'No match.' : 'No patches given yet.')]);
+      }
+      draw();
+
+      // Patch list: every patch, each with an editor. Coach / attendance patches: name, group, description, patch text.
+      // Automatic patches: name, description, patch text, or hidden (Debut and First <level> keep their event / level names).
+      function editor(p, auto) {
+        var o2 = el('div');
+        var f = el('form', { class: 'cp-form aw-edit', onsubmit: function (e) {
+          e.preventDefault();
+          var req = auto ? api('POST', '/awards/auto/' + p.base, { name: f.pname ? f.pname.value : '', blurb: f.blurb ? f.blurb.value : '', glyph: f.glyph ? f.glyph.value : '', hidden: f.hide.checked })
+            : api('POST', '/awards/patch', { code: p.code, name: f.pname.value, family: f.fam.value, blurb: f.blurb.value, glyph: f.glyph.value }).then(function () {
+              return f.hide.checked === !p.active ? null : api('POST', '/awards/patch/' + p.code + '/hide', { hidden: f.hide.checked }); });
+          req.then(function () { flash = 'Saved ' + (f.pname ? f.pname.value : p.name) + '.'; vAwards(); }).catch(function (err) { o2.replaceChildren(msg('err', err.message)); });
+        } },
+          auto && p.templated ? el('p', { class: 'cp-small' }, 'This patch is made per event or level, so its name and description come from the results. You can hide it.') : [
+            el('label', null, 'Name', el('input', { name: 'pname', maxlength: 50, value: p.name, required: !auto })),
+            !auto ? el('label', null, 'Group', el('select', { name: 'fam' }, ['coach', 'attendance', 'team', 'school'].map(function (k) { return el('option', { value: k, selected: p.family === k ? 'selected' : false }, FAM[k]); }))) : null,
+            el('label', null, 'What it is for (families see this)', el('input', { name: 'blurb', maxlength: 160, value: p.blurb || '' })),
+            el('label', null, 'Text on the patch (up to 5 characters)', el('input', { name: 'glyph', maxlength: 5, value: (p.glyph || '').slice(0, 5) }))],
+          el('label', { class: 'cp-check' }, el('input', { type: 'checkbox', name: 'hide', checked: (auto ? p.hidden : !p.active) ? 'checked' : false }), ' Hidden (not shown on My Swimmer' + (auto ? '' : ', can’t be given') + ')'),
+          o2, el('div', { class: 'cp-btns' }, el('button', { class: 'btn small', type: 'submit' }, 'Save'),
+            auto && p.edited ? btn('Back to the original', function () { api('POST', '/awards/auto/' + p.base, { reset: true }).then(function () { flash = 'Reset.'; vAwards(); }); }, 'ghost') : null));
+        return f;
+      }
+      function row(p, auto) {
+        var slot = el('div');
+        return el('div', { class: 'cp-row aw-row' },
+          el('div', null, el('span', { class: 'aw-glyph fam-' + p.family }, p.glyph || '★'), el('strong', null, p.name),
+            (auto ? (p.hidden ? ' · hidden' : '') + (p.edited ? ' · edited' : '') : (p.active ? '' : ' · hidden')),
+            p.blurb ? el('p', { class: 'cp-small' }, p.blurb) : null, slot),
+          el('div', { class: 'cp-btns' }, btn('Edit', function (e) { if (slot.firstChild) { slot.replaceChildren(); return; } slot.replaceChildren(editor(p, auto)); }, 'ghost')));
+      }
+      var nOut = el('div');
+      var make = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault(); var f = e.target;
+        api('POST', '/awards/patch', { name: f.pname.value, family: f.fam.value, blurb: f.blurb.value, glyph: f.glyph.value }).then(function () { flash = 'Patch added.'; vAwards(); })
+          .catch(function (err) { nOut.replaceChildren(msg('err', err.message)); });
+      } },
+        el('label', null, 'Name', el('input', { name: 'pname', required: true, maxlength: 50, placeholder: 'e.g. Relay Anchor' })),
+        el('label', null, 'Group', el('select', { name: 'fam' }, el('option', { value: 'coach' }, 'From the coaches'), el('option', { value: 'attendance' }, 'Attendance'), el('option', { value: 'team' }, 'Team recognition'), el('option', { value: 'school' }, 'School'))),
+        el('label', null, 'What it is for (families see this)', el('input', { name: 'blurb', maxlength: 160 })),
+        el('label', null, 'Text on the patch (up to 5 characters)', el('input', { name: 'glyph', maxlength: 5, placeholder: '★' })),
+        nOut, el('button', { class: 'btn', type: 'submit' }, 'Add patch'));
+      var cat = el('div', null,
+        el('h3', null, 'Given by coaches (' + o.patches.length + ')'), o.patches.map(function (p) { return row(p, false); }),
+        el('details', { class: 'aw-add' }, el('summary', null, el('strong', null, '+ Add a patch')), make),
+        el('h3', null, 'Automatic (' + o.auto.length + ')'),
+        o.families.filter(function (f) { return o.auto.some(function (p) { return p.family === f[0]; }); }).map(function (f) {
+          return el('div', null, el('p', { class: 'ac-nav-h' }, f[1]), o.auto.filter(function (p) { return p.family === f[0]; }).map(function (p) { return row(p, true); }));
+        }));
+
+      var roster = el('details', { class: 'cp-panel' }, el('summary', null, el('strong', null, 'School and grade by swimmer')),
+        el('p', { class: 'cp-small' }, 'Guardians enter these on My Swimmer. Families and coaches only.'),
+        el('div', { class: 'cs-scroll' }, el('table', { class: 'mc-grid' }, el('thead', null, el('tr', null, el('th', null, 'Swimmer'), el('th', null, 'Group'), el('th', null, 'School'), el('th', null, 'Grade'))),
+          el('tbody', null, o.swimmers.filter(function (s) { return s.status === 'active'; }).map(function (s) {
+            return el('tr', null, el('td', null, el('a', { href: '/account/swimmer/?id=' + encodeURIComponent(s.usa_id), target: '_blank', rel: 'noopener' }, s.name)), el('td', null, s.grp || ''), el('td', null, s.school || ''), el('td', null, gradeOf(s.grad_year)));
+          })))));
+
+      box.replaceChildren(el('h2', null, 'Awards & Patches'),
+        el('p', { class: 'cp-small' }, 'Digital patches show on each swimmer’s My Swimmer page. Firsts, time standards, championships, milestones, IMX / IMR, team records and school patches are worked out from results on their own. Give coach and attendance patches here, and edit, hide or add any patch below.'),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Give a patch'), give),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Given (' + o.given.length + ')'), q, list),
+        roster,
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Patches'), el('p', { class: 'cp-small' }, 'Edit any patch’s name, description or patch text, hide one, or add a new one.'), cat));
+    }).catch(function (e) { box.replaceChildren(msg('err', e.message)); });
   }
 
   // ---------- carpool ----------
@@ -2834,3 +2943,11 @@
   boot();
 })();
 </script>
+<style is:global>
+  .aw-row .aw-glyph { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 15px; margin-right: 8px; background: var(--teal); color: #fff; font: 700 10px/1 var(--f-head); vertical-align: middle; }
+  .aw-row .aw-glyph.fam-standards { background: #1F5F8B; } .aw-row .aw-glyph.fam-champs { background: #C8961E; } .aw-row .aw-glyph.fam-milestones { background: #5B6B73; }
+  .aw-row .aw-glyph.fam-team { background: var(--coral); } .aw-row .aw-glyph.fam-attendance { background: #7A5BA6; } .aw-row .aw-glyph.fam-school { background: #2E3A40; } .aw-row .aw-glyph.fam-coach { background: #E07A2E; }
+  .aw-edit { margin-top: 8px; padding: 10px; background: #F7F9F9; border-radius: 6px; }
+  .aw-add { margin: 8px 0 14px; }
+
+</style>
