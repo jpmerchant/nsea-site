@@ -26,9 +26,12 @@
 //   POST /api/account/people/:id/remove                  guardian: take someone off the family
 //   POST /api/account/people/:id/resend                  guardian: email them a new sign-in link
 //   POST /api/account/meetday                            guardian/helper: the family's Meet Day link (made if missing)
+//   GET  /api/account/swimmer/:usa, POST .../profile, GET /api/account/schools   My Swimmer (worker/myswimmer.mjs)
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
 import { ELIGIBLE, gateOn } from './families.mjs';
 import { sendMail, mailReady } from './mail.mjs';
+import { handleMySwimmer } from './myswimmer.mjs';
+import { gradeOf, gradeLabel } from './awards.mjs';
 
 export const ROLES = ['guardian', 'helper', 'swimmer'];
 export const ROLE_LABEL = { guardian: 'Guardian', helper: 'Helper', swimmer: 'Swimmer' };
@@ -237,6 +240,9 @@ export async function handleAccount(req, env, url) {
     if (!me) return fail(401, 'Not signed in');
     const guardian = me.role === 'guardian';
 
+    const ms = await handleMySwimmer(env, me, method, path, body);   // My Swimmer pages: /swimmer/:usa, /schools
+    if (ms) return ms;
+
     if (method === 'GET' && path === '/me') {
       const access = await accountAccess(env, me);
       const hh = me.household_id ? await env.DB.prepare(`SELECT id, name FROM households WHERE id = ?`).bind(me.household_id).first() : null;
@@ -245,7 +251,7 @@ export async function handleAccount(req, env, url) {
       return json({
         id: me.id, email: me.email, name: me.person_name || '', phone: me.phone || '', role: me.role, alum: me.relation === 'alum', staff: !!access.staff,
         household: hh ? hh.name : me.family_name, eligible: access.eligible, gate: gateOn(env),
-        swimmers: access.swimmers.map((s) => ({ usa_id: s.usa_id, name: s.name, status: s.status, group: s.group })),
+        swimmers: await withProfiles(env, access.swimmers.map((s) => ({ usa_id: s.usa_id, name: s.name, status: s.status, group: s.group }))),
         people: people.map((p) => PERSON(p, guardian)),
         can: { manage: guardian, forms: guardian, carpool: me.role !== 'swimmer', meetday: me.role !== 'swimmer' && access.family },
         mail: mailReady(env),
@@ -340,6 +346,15 @@ export async function handleAccount(req, env, url) {
 }
 
 // Takes a person off their family: no sign-in, no sessions or links, their carpool posts closed.
+// School and grade (swimmer_profile) on each swimmer, for My Family.
+async function withProfiles(env, list) {
+  if (!list.length) return list;
+  const r = await env.DB.prepare(`SELECT usa_id, school, grad_year FROM swimmer_profile WHERE usa_id IN (${list.map(() => '?').join(',')})`).bind(...list.map((s) => s.usa_id)).all();
+  const by = new Map(r.results.map((x) => [x.usa_id, x]));
+  const today = new Date().toISOString().slice(0, 10);
+  return list.map((s) => { const p = by.get(s.usa_id); return p ? { ...s, school: p.school || '', grade: gradeLabel(gradeOf(p.grad_year, today)) } : s; });
+}
+
 export async function removePerson(env, id) {
   await env.DB.batch([
     env.DB.prepare(`UPDATE members SET status = 'disabled', household_id = NULL WHERE id = ?`).bind(id),

@@ -1,0 +1,255 @@
+---
+// My Swimmer (/account/swimmer/?id=<USA ID>): one swimmer's school and grade, digital patches, best times with the next cut,
+// a progress chart per event and recent meets. Data from /api/account/swimmer/:usa (worker/myswimmer.mjs); patches from
+// worker/awards.mjs. All user text is inserted with textContent. Faster is higher on the chart (report kit rule).
+---
+<div id="msw" class="cp ms">
+  <p class="cp-loading">Loading…</p>
+</div>
+<noscript><p>My Swimmer needs JavaScript.</p></noscript>
+
+<script is:inline>
+(function () {
+  var root = document.getElementById('msw');
+  var usa = new URLSearchParams(location.search).get('id') || '';
+  var STROKE = { 1: 'Free', 2: 'Back', 3: 'Breast', 4: 'Fly', 5: 'IM' };
+  var COURSE = { Y: 'SCY', L: 'LCM' };
+  var LV = ['B', 'BB', 'A', 'AA', 'AAA', 'AAAA'];
+  var d = null, course = 'Y', chartEv = null, editing = false, showAll = false;
+
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'class') n.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k]);
+    }
+    (function add(list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (c == null || c === false) continue;
+        if (Array.isArray(c)) add(c); else n.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+      }
+    })(Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+  function svg(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (var k in attrs) n.setAttribute(k, attrs[k]); for (var i = 2; i < arguments.length; i++) if (arguments[i]) n.appendChild(typeof arguments[i] === 'string' ? document.createTextNode(arguments[i]) : arguments[i]); return n; }
+  function api(method, path, body) {
+    return fetch('/api/account' + path, { method: method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (x) { if (!r.ok) { var e = new Error(x.error || 'Something went wrong.'); e.status = r.status; throw e; } return x; }); });
+  }
+  function panel() { return el.apply(null, ['section', { class: 'cp-panel' }].concat(Array.prototype.slice.call(arguments))); }
+  function t(cs) { if (cs == null) return ''; var s = cs / 100, m = Math.floor(s / 60), r = (s - m * 60).toFixed(2); return m ? m + ':' + (r < 10 ? '0' : '') + r : r; }
+  function ev(dist, st) { return dist + ' ' + STROKE[st]; }
+  function day(s, long) { if (!s) return ''; var x = new Date(s + 'T12:00:00'); return x.toLocaleDateString(undefined, long ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', year: 'numeric' }); }
+  function seasonEnd() { var n = new Date(); return n.getMonth() >= 8 ? n.getFullYear() + 1 : n.getFullYear(); }
+
+  // ---------- header + school and grade ----------
+  function header() {
+    var bits = [d.group, d.status === 'alumni' ? 'Alumni' : d.status === 'inactive' ? 'Not on the active roster' : null, d.school, d.grade_label].filter(Boolean);
+    var head = el('div', { class: 'ms-head' },
+      el('div', null, el('p', { class: 'ms-back' }, el('a', { href: '/account/' }, '← My Family')),
+        el('h1', null, d.name), el('p', { class: 'ms-sub' }, bits.join(' · ') || ' ')),
+      d.can.edit && !editing ? el('button', { class: 'btn small', type: 'button', onclick: function () { editing = true; render(); } }, d.school || d.grad_year ? 'Edit school & grade' : 'Add school & grade') : null);
+    if (!editing) return head;
+    var y = seasonEnd(), cur = d.grad_year ? 12 - (d.grad_year - y) : '';
+    var gradeSel = el('select', { name: 'grade' }, el('option', { value: '' }, 'Choose…'),
+      [['-1', 'Pre-K']].concat([['0', 'Kindergarten']], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (g) { return [String(g), 'Grade ' + g]; }), [['13', 'Finished high school']])
+        .map(function (o) { return el('option', { value: o[0], selected: String(cur) === o[0] || (o[0] === '13' && cur > 12) ? 'selected' : false }, o[1]); }));
+    var list = el('datalist', { id: 'ms-schools' });
+    api('GET', '/schools').then(function (r) { r.schools.forEach(function (s) { list.appendChild(el('option', { value: s })); }); }).catch(function () {});
+    var out = el('div');
+    var form = el('form', { class: 'cp-form cp-inline', onsubmit: function (e) {
+      e.preventDefault();
+      var g = gradeSel.value, gy = g === '' ? '' : (g === '13' ? (d.grad_year && cur > 12 ? d.grad_year : y - 1) : y + (12 - +g));
+      api('POST', '/swimmer/' + encodeURIComponent(usa) + '/profile', { school: form.school.value, grad_year: gy }).then(function () { editing = false; load(); })
+        .catch(function (err) { out.replaceChildren(el('p', { class: 'cp-msg err' }, err.message)); });
+    } },
+      el('label', null, 'School', el('input', { name: 'school', maxlength: 80, list: 'ms-schools', value: d.school || '', placeholder: 'e.g. Noble Middle School' })), list,
+      el('label', null, 'Grade this school year', gradeSel),
+      el('button', { class: 'btn small', type: 'submit' }, 'Save'),
+      el('button', { class: 'cp-link', type: 'button', onclick: function () { editing = false; render(); } }, 'Cancel'), out);
+    return el('div', null, head, panel(el('p', { class: 'cp-small' }, 'Only your family and NSEA coaches see this. The grade moves up on its own each September.'), form));
+  }
+
+  // ---------- patches ----------
+  function badge(p, big) {
+    var title = p.name + (p.count ? ' ×' + p.count : '') + ' — ' + p.blurb + (p.meet ? ' (' + p.meet + ')' : '') + (p.notes && p.notes.length ? ' — ' + p.notes.join(' · ') : '');
+    return el('li', { class: 'ms-patch fam-' + p.family + (big ? ' big' : ''), title: title, tabindex: '0' },
+      el('span', { class: 'ms-disc', 'aria-hidden': 'true' }, el('span', { class: 'ms-glyph' + ((p.glyph || '').length > 3 ? ' long' : '') }, p.glyph || '★'), p.sub ? el('span', { class: 'ms-glyph-sub' }, p.sub) : null,
+        p.count && !p.steps ? el('span', { class: 'ms-count' }, '×' + p.count) : null),
+      el('span', { class: 'ms-pname' }, p.name),
+      el('span', { class: 'ms-pdate' }, p.earned_on ? day(p.earned_on) : ''));
+  }
+  function patches() {
+    var list = d.patches.slice();
+    if (!list.length) return panel(el('h2', null, 'Patches'), el('p', { class: 'cp-empty' }, d.results ? 'No patches yet. They come with every first, best time and milestone.' : 'Patches appear once this swimmer has meet results in our database.'));
+    var newest = list.filter(function (p) { return p.earned_on; }).sort(function (a, b) { return b.earned_on.localeCompare(a.earned_on); }).slice(0, 6);
+    var groups = d.families.map(function (f) {
+      var ps = list.filter(function (p) { return p.family === f[0]; }).sort(function (a, b) { return (a.earned_on || '').localeCompare(b.earned_on || ''); });
+      return ps.length ? el('div', { class: 'ms-fam' }, el('h3', null, f[1], el('span', { class: 'ms-n' }, ' ' + ps.length)), el('ul', { class: 'ms-wall' }, ps.map(function (p) { return badge(p); }))) : null;
+    });
+    return panel(el('div', { class: 'ms-row' }, el('h2', null, 'Patches'), el('span', { class: 'ms-total' }, list.length + ' earned')),
+      el('p', { class: 'cp-small' }, 'Newest'), el('ul', { class: 'ms-wall ms-new' }, newest.map(function (p) { return badge(p, true); })),
+      showAll ? groups : el('button', { class: 'btn small', type: 'button', onclick: function () { showAll = true; render(); } }, 'See all ' + list.length + ' patches'),
+      showAll ? el('button', { class: 'cp-link', type: 'button', onclick: function () { showAll = false; render(); } }, 'Show fewer') : null);
+  }
+
+  // ---------- best times + next cuts ----------
+  function bests() {
+    var rows = d.bests.filter(function (b) { return b.course === course && b.distance > 25; });
+    var courses = ['Y', 'L'].filter(function (c) { return d.bests.some(function (b) { return b.course === c; }); });
+    if (courses.length && courses.indexOf(course) < 0) { course = courses[0]; rows = d.bests.filter(function (b) { return b.course === course && b.distance > 25; }); }
+    var close = rows.filter(function (b) { return b.next; }).map(function (b) { return { b: b, pct: b.next.gap_cs / b.time_cs }; })
+      .sort(function (a, b) { return a.pct - b.pct; }).slice(0, 3);
+    return panel(el('div', { class: 'ms-row' }, el('h2', null, 'Best times'),
+        el('div', { class: 'cp-tabs ms-course' }, courses.map(function (c) { return el('button', { type: 'button', 'aria-current': c === course ? 'page' : 'false', onclick: function () { course = c; chartEv = null; render(); } }, COURSE[c]); }))),
+      close.length ? el('div', { class: 'ms-close' }, el('p', { class: 'cp-small' }, 'Closest to the next cut' + (d.age != null ? ' (age ' + d.age + ' standards)' : '')),
+        el('div', { class: 'ms-chips' }, close.map(function (c) {
+          return el('button', { type: 'button', class: 'ms-chip', onclick: function () { chartEv = [c.b.distance, c.b.stroke]; render(); var x = document.getElementById('ms-chart'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'center' }); } },
+            el('strong', null, ev(c.b.distance, c.b.stroke)), ' ' + (c.b.next.gap_cs / 100).toFixed(2) + 's to ' + c.b.next.level);
+        }))) : null,
+      rows.length ? el('div', { class: 'ms-tablewrap' }, el('table', { class: 'ms-table' },
+        el('thead', null, el('tr', null, ['Event', 'Best', 'Level', 'Next cut', 'To go', 'Swum'].map(function (h) { return el('th', null, h); }))),
+        el('tbody', null, rows.map(function (b) {
+          return el('tr', { onclick: function () { chartEv = [b.distance, b.stroke]; render(); } },
+            el('td', null, ev(b.distance, b.stroke)), el('td', { class: 'num' }, t(b.time_cs)),
+            el('td', null, b.level ? el('span', { class: 'ms-lv lv-' + b.level }, b.level) : '—'),
+            el('td', { class: 'num' }, b.next ? b.next.level + ' ' + t(b.next.time_cs) : (b.level === 'AAAA' ? 'Top level' : '')),
+            el('td', { class: 'num' }, b.next ? (b.next.gap_cs / 100).toFixed(2) + 's' : ''),
+            el('td', { class: 'ms-when' }, day(b.swim_date)));
+        })))) : el('p', { class: 'cp-empty' }, 'No times in this course yet.'),
+      el('p', { class: 'cp-small' }, 'Levels are USA Swimming motivational times for this swimmer’s age now. Tap an event to see its progress.'));
+  }
+
+  // ---------- progress chart (faster is higher) ----------
+  function chart() {
+    var swims = d.swims.filter(function (s) { return s[1] === course && s[2] > 25; });
+    var events = []; swims.forEach(function (s) { var k = s[2] + '|' + s[3]; if (events.indexOf(k) < 0) events.push(k); });
+    if (!events.length) return null;
+    events.sort(function (a, b) { var x = a.split('|'), y = b.split('|'); return x[1] - y[1] || x[0] - y[0]; });
+    var counts = {}; swims.forEach(function (s) { var k = s[2] + '|' + s[3]; counts[k] = (counts[k] || 0) + 1; });
+    if (!chartEv || events.indexOf(chartEv.join('|')) < 0) { var top = events.slice().sort(function (a, b) { return counts[b] - counts[a]; })[0].split('|'); chartEv = [+top[0], +top[1]]; }
+    var pts = swims.filter(function (s) { return s[2] === chartEv[0] && s[3] === chartEv[1]; });
+    var sel = el('select', { 'aria-label': 'Event', onchange: function (e) { var p = e.target.value.split('|'); chartEv = [+p[0], +p[1]]; render(); } },
+      events.map(function (k) { var p = k.split('|'); return el('option', { value: k, selected: k === chartEv.join('|') ? 'selected' : false }, ev(+p[0], +p[1]) + ' (' + counts[k] + ')'); }));
+    var W = 640, H = 240, L = 58, R = 16, T = 14, B = 30;
+    var xs = pts.map(function (p) { return Date.parse(p[0]); }), ys = pts.map(function (p) { return p[4]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs); if (x1 === x0) { x0 -= 864e5 * 30; x1 += 864e5 * 30; }
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), pad = Math.max((y1 - y0) * 0.12, 30); y0 -= pad; y1 += pad;
+    function X(v) { return L + (v - x0) / (x1 - x0) * (W - L - R); }
+    function Y(v) { return T + (v - y0) / (y1 - y0) * (H - T - B); }      // smaller time = nearer the top
+    var g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'ms-svg', role: 'img', 'aria-label': ev(chartEv[0], chartEv[1]) + ' times over time, faster is higher' });
+    for (var i = 0; i <= 3; i++) { var v = y0 + (y1 - y0) * i / 3; g.appendChild(svg('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'grid' })); g.appendChild(svg('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', class: 'ax' }, t(Math.round(v)))); }
+    var years = {}; xs.forEach(function (v) { years[new Date(v).getFullYear()] = 1; });
+    Object.keys(years).forEach(function (yv) { var v = Date.parse(yv + '-01-01'); if (v > x0 && v < x1) { g.appendChild(svg('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, class: 'grid' })); g.appendChild(svg('text', { x: X(v), y: H - 10, 'text-anchor': 'middle', class: 'ax' }, yv)); } });
+    if (Object.keys(years).length === 1) g.appendChild(svg('text', { x: (L + W - R) / 2, y: H - 10, 'text-anchor': 'middle', class: 'ax' }, Object.keys(years)[0]));
+    var best = Infinity, line = '', bestLine = '';
+    pts.forEach(function (p, i) { line += (i ? 'L' : 'M') + X(xs[i]).toFixed(1) + ',' + Y(p[4]).toFixed(1); best = Math.min(best, p[4]); bestLine += (i ? 'L' : 'M') + X(xs[i]).toFixed(1) + ',' + Y(best).toFixed(1); });
+    g.appendChild(svg('path', { d: bestLine, class: 'pbline' }));
+    g.appendChild(svg('path', { d: line, class: 'line' }));
+    var bestSoFar = Infinity;
+    pts.forEach(function (p, i) {
+      var pb = p[4] < bestSoFar; bestSoFar = Math.min(bestSoFar, p[4]);
+      g.appendChild(svg('circle', { cx: X(xs[i]), cy: Y(p[4]), r: pb ? 5 : 3.5, class: pb ? 'pt pb' : 'pt' }, svg('title', {}, t(p[4]) + ' · ' + day(p[0], true) + (p[5] ? ' · ' + p[5] : '') + (pb ? ' · best time' : ''))));
+    });
+    return panel(el('div', { class: 'ms-row', id: 'ms-chart' }, el('h2', null, 'Progress'), sel), g,
+      el('p', { class: 'cp-small' }, el('span', { class: 'ms-key pb' }), ' best time   ', el('span', { class: 'ms-key line' }), ' every swim   ', el('span', { class: 'ms-key pbl' }), ' best so far. Faster is higher.'));
+  }
+
+  function meets() {
+    if (!d.meets.length) return null;
+    return panel(el('h2', null, 'Recent meets'), el('ul', { class: 'ms-meets' }, d.meets.map(function (m) {
+      return el('li', null, el('span', { class: 'ms-mdate' }, day(m.date, true)), el('strong', null, m.meet),
+        el('span', { class: 'ms-msub' }, m.swims + ' swim' + (m.swims === 1 ? '' : 's') + (m.bests ? ' · ' + m.bests + ' best time' + (m.bests === 1 ? '' : 's') : '')));
+    })));
+  }
+
+  function render() {
+    if (!d) return;
+    root.replaceChildren.apply(root, [header(),
+      !d.results ? el('p', { class: 'cp-msg info' }, 'We have no meet results for this swimmer yet. Times and patches appear after their first meet.') : null,
+      patches(), d.results ? bests() : null, d.results ? chart() : null, meets(),
+      panel(el('h2', null, 'Goals and attendance'), el('p', { class: 'cp-small' }, 'Goal times, practice attendance and video from MaKo will show here once the team’s MaKo link is set up in January.'),
+        el('p', { class: 'cp-small' }, 'More: ', el('a', { href: '/times/data-hub/' }, 'Data Hub'), ' · ', el('a', { href: '/times/achievements/' }, 'Achievements by Season'), ' · ', el('a', { href: '/times/imx-imr/' }, 'IMX / IMR')))]
+      .filter(function (x) { return x != null; }));
+  }
+  function load() {
+    if (!/^[A-Za-z0-9-]{1,20}$/.test(usa)) { root.replaceChildren(el('p', { class: 'cp-msg err' }, 'No swimmer chosen. '), el('a', { href: '/account/' }, 'Back to My Family')); return; }
+    api('GET', '/swimmer/' + encodeURIComponent(usa)).then(function (x) { d = x; document.title = x.name + ' · My Swimmer'; render(); })
+      .catch(function (e) {
+        if (e.status === 401) { location.replace('/account/?next=' + encodeURIComponent(location.pathname + location.search)); return; }
+        root.replaceChildren(el('p', { class: 'cp-msg err' }, e.message), el('p', null, el('a', { href: '/account/' }, 'Back to My Family')));
+      });
+  }
+  load();
+})();
+</script>
+
+<style is:global>
+  .ms h1 { margin: 0 0 4px; }
+  .ms-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ms-back { margin: 0 0 6px; font-size: 14px; }
+  .ms-sub { margin: 0; color: var(--gray); }
+  .ms .cp-panel { margin-bottom: 18px; }
+  .ms-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ms-row h2 { margin: 0; }
+  .ms-total { color: var(--gray); font-size: 14px; }
+  .ms .cp-msg.info { background: #E6F4F2; border-color: #008675; }
+  /* patches */
+  .ms-wall { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px 10px; }
+  .ms-patch { display: flex; flex-direction: column; align-items: center; text-align: center; outline: none; }
+  .ms-disc { position: relative; width: 64px; height: 64px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--teal); color: #fff; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px var(--teal-dark), 0 3px 8px rgba(0,0,0,.18); }
+  .ms-patch.big .ms-disc { width: 74px; height: 74px; }
+  .ms-patch:focus .ms-disc, .ms-patch:hover .ms-disc { transform: translateY(-2px); }
+  .ms-glyph { font: 700 17px/1 var(--f-head); letter-spacing: .3px; }
+  .ms-glyph.long { font-size: 12px; }
+  .ms-glyph-sub { font: 600 9px/1 var(--f-head); letter-spacing: .6px; opacity: .9; margin-top: 3px; }
+  .ms-count { position: absolute; right: -6px; top: -4px; background: var(--coral); color: #fff; border-radius: 10px; font: 700 11px/1 var(--f-head); padding: 3px 6px; }
+  .ms-pname { margin-top: 8px; font: 600 12.5px/1.25 var(--f-head); color: var(--ink); }
+  .ms-pdate { font-size: 11.5px; color: var(--gray); }
+  .fam-firsts .ms-disc { background: #0E9F8A; }
+  .fam-standards .ms-disc { background: #1F5F8B; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px #164766, 0 3px 8px rgba(0,0,0,.18); }
+  .fam-champs .ms-disc { background: #C8961E; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px #9A7215, 0 3px 8px rgba(0,0,0,.18); }
+  .fam-milestones .ms-disc { background: #5B6B73; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px #424F55, 0 3px 8px rgba(0,0,0,.18); }
+  .fam-team .ms-disc { background: var(--coral); box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px #B8361F, 0 3px 8px rgba(0,0,0,.18); }
+  .fam-attendance .ms-disc { background: #7A5BA6; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px #5C4480, 0 3px 8px rgba(0,0,0,.18); }
+  .fam-school .ms-disc { background: #2E3A40; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px #161D20, 0 3px 8px rgba(0,0,0,.18); }
+  .fam-coach .ms-disc { background: #E07A2E; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 0 0 3px #B25E1E, 0 3px 8px rgba(0,0,0,.18); }
+  .ms-fam h3 { margin: 10px 0 0; }
+  .ms-n { color: var(--gray); font-weight: 400; }
+  /* best times */
+  .ms-course { margin: 0; }
+  .ms-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .ms-chip { border: 1px solid var(--line); background: #F4F8F8; border-radius: 18px; padding: 6px 12px; font: 14px/1.2 var(--f-body); cursor: pointer; }
+  .ms-chip:hover { border-color: var(--teal); }
+  .ms-tablewrap { overflow-x: auto; }
+  .ms-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .ms-table th { text-align: left; font: 600 12px/1 var(--f-head); letter-spacing: .5px; text-transform: uppercase; color: var(--gray); padding: 8px 8px; border-bottom: 2px solid var(--line); }
+  .ms-table td { padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .ms-table tbody tr { cursor: pointer; }
+  .ms-table tbody tr:hover { background: #F4F8F8; }
+  .ms-table .num { font-variant-numeric: tabular-nums; }
+  .ms-when { color: var(--gray); }
+  .ms-lv { display: inline-block; min-width: 34px; text-align: center; border-radius: 4px; padding: 2px 6px; font: 700 12px/1.3 var(--f-head); background: #E4E7E8; color: var(--ink); }
+  .ms-lv.lv-A, .ms-lv.lv-AA { background: #D7ECEA; color: var(--teal-dark); }
+  .ms-lv.lv-AAA, .ms-lv.lv-AAAA { background: var(--teal); color: #fff; }
+  /* chart */
+  .ms-svg { width: 100%; height: auto; display: block; margin-top: 6px; }
+  .ms-svg .grid { stroke: #E4E7E8; stroke-width: 1; }
+  .ms-svg .ax { font: 11px var(--f-body); fill: #676d70; }
+  .ms-svg .line { fill: none; stroke: #9BA0A3; stroke-width: 1.5; }
+  .ms-svg .pbline { fill: none; stroke: var(--teal); stroke-width: 2.5; }
+  .ms-svg .pt { fill: #fff; stroke: #676d70; stroke-width: 1.5; }
+  .ms-svg .pt.pb { fill: var(--teal); stroke: #fff; stroke-width: 1.5; }
+  .ms-key { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .ms-key.pb { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); }
+  .ms-key.line { background: #9BA0A3; }
+  .ms-key.pbl { background: var(--teal); }
+  /* meets */
+  .ms-meets { list-style: none; margin: 0; padding: 0; }
+  .ms-meets li { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .ms-mdate, .ms-msub { color: var(--gray); font-size: 13.5px; }
+  @media (max-width: 560px) { .ms-meets li { grid-template-columns: 1fr; gap: 0; } .ms-wall { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } }
+</style>
