@@ -43,12 +43,14 @@ const first = variants ? variants[keys[0]] : src;
       }, true);
     } catch (e) { /* cross-origin: nothing to do */ }
   };
+  // The frame's own border counts toward its height, so add it, or the page is a couple of pixels short and scrolls inside.
+  const edge = () => (frame ? frame.offsetHeight - frame.clientHeight : 0);
   // Cross-origin embeds (the events calendar) report their height with postMessage ({ type: '...-height', height }).
   window.addEventListener('message', (ev) => {
     const m = ev.data;
     if (!frame || ev.source !== frame.contentWindow || !m || typeof m.type !== 'string' || !/-height$/.test(m.type)) return;
     const h = Number(m.height);
-    if (h > 100 && h < 40000) frame.style.height = Math.ceil(h) + 'px';
+    if (h > 100 && h < 40000) frame.style.height = Math.ceil(h) + edge() + 'px';
   });
   // Same-origin embeds (/embeds/*, /newsletters/*) size themselves to their content.
   const src0 = frame?.getAttribute('src') || '';
@@ -56,7 +58,7 @@ const first = variants ? variants[keys[0]] : src;
     const fit = () => {
       try {
         const d = frame.contentDocument;
-        if (d && d.documentElement) frame.style.height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight) + 'px';
+        if (d && d.documentElement) frame.style.height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight) + edge() + 'px';
       } catch (e) { /* cross-origin: keep the fixed height */ }
     };
     if (frame.contentDocument && frame.contentDocument.readyState === 'complete') { prepare(); fit(); }
