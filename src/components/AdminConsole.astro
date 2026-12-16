@@ -882,7 +882,7 @@
     function fit() {
       try {
         var d = f.contentDocument; if (!d || !d.body) return;
-        f.style.height = Math.max(400, Math.ceil(d.documentElement.scrollHeight)) + 'px';
+        f.style.height = Math.max(400, Math.ceil(d.documentElement.scrollHeight) + (f.offsetHeight - f.clientHeight)) + 'px';
         if (!ro && window.ResizeObserver) { ro = new ResizeObserver(fit); ro.observe(d.body); }
       } catch (e) { /* not same-origin: keep the CSS height */ }
     }
