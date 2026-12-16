@@ -47,6 +47,8 @@ async function api(method, path, body) {
   if (!r.ok) { const e = new Error(j.error || `Error ${r.status}`); e.status = r.status; throw e; }
   return j;
 }
+// A relatives link (My Family › Share Meet Day) only looks: no follow settings, teammates, day wrap-up or feedback.
+const guest = () => !!(S.me && S.me.guest);
 const route = () => { const p = location.hash.replace(/^#\/?/, '').replace(/^k=[^/]*/, '').split('/').filter(Boolean); return { v: p[0] || 'today', a: p[1] }; };
 const go = (h) => { location.hash = h; };
 
@@ -87,7 +89,7 @@ function syncBadge() {
 function render() {
   const r = route();
   if (!KEY || (S.err && S.err.status === 401)) return renderNoKey();
-  if (r.v === 'follow') { tabs(r); return renderFollow(); }
+  if (r.v === 'follow' && !guest()) { tabs(r); return renderFollow(); }
   const V = S.view;
   if (!V) { tabs(r); app.innerHTML = S.me ? noMeet() : '<p class="empty">Loading…</p>'; return; }
   tabs(r);
@@ -121,7 +123,7 @@ function renderNoKey() {
 function noMeet() {
   return `<div class="hello"><p class="kicker">${esc(S.me.family ? S.me.family + ' family' : 'Your family')}</p><h1>No meet open yet</h1></div>
     <div class="card"><p>Meet Day opens for families when the coaches turn it on for a meet your swimmer${S.me.swimmers.length > 1 ? 's are' : ' is'} entered in.</p>
-    <p class="small muted">Linked swimmers: ${esc(S.me.swimmers.join(', ') || 'none yet')}.</p><p class="small"><a href="#/follow">Choose the standards to follow ›</a></p></div>${feedbackCard()}`;
+    <p class="small muted">${guest() ? 'Following' : 'Linked swimmers'}: ${esc(S.me.swimmers.join(', ') || 'none yet')}.</p>${guest() ? '' : '<p class="small"><a href="#/follow">Choose the standards to follow ›</a></p>'}</div>${guest() ? '' : feedbackCard()}`;
 }
 const meetChips = () => (S.me && S.me.meets.length > 1 ? `<div class="chips" style="margin-bottom:10px">${S.me.meets.map((m) => `<button class="chip" data-act="meet" data-id="${esc(m.id)}" aria-pressed="${m.id === S.meetId}">${esc(m.short || m.name)}</button>`).join('')}</div>` : '');
 const meetDays = (V) => V.days.map((d) => d.day);
@@ -219,7 +221,7 @@ function renderToday(V, dayArg) {
       <div class="big">${next.heat ? `Heat ${next.heat}` : 'Heat TBD'}${next.lane ? ` · Lane ${next.lane}` : ''}</div>
       <div class="sub">${next.pool ? esc(next.pool) + ' · ' : ''}${next.start ? `about ${hm(next.start)}${m > 0 ? ` (in ~${m < 90 ? m + ' min' : Math.round(m / 60) + ' h'})` : ' (any minute)'}` : 'time TBD'}${next.est ? ' · estimated' : ''}</div></div>`; })() : '';
   app.innerHTML = `${meetChips()}<div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>${isToday ? 'Today' : esc(dayName(day))}</h1>
-    <p class="small muted" style="margin:2px 0 0">${esc((V.swimmers.length ? V.swimmers : V.mates || []).map((s) => s.name).join(' · '))} · ${followLine(V)}${V.standards ? ' · <a class="small" href="#/standards">Time standards ›</a>' : ''}</p></div>
+    <p class="small muted" style="margin:2px 0 0">${esc((V.swimmers.length ? V.swimmers : V.mates || []).map((s) => s.name).join(' · '))}${guest() ? '' : ' · ' + followLine(V)}${V.standards ? ' · <a class="small" href="#/standards">Time standards ›</a>' : ''}</p></div>
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
     ${wrapped ? recap(V, day) : ''}
@@ -347,19 +349,19 @@ function renderInfo(V) {
     ${beforeCard(V, curDay(V), { open: false })}
     ${V.days.map((d) => `<details class="info" ${d.day === curDay(V) ? 'open' : ''}><summary>${esc(dayName(d.day))}: warm-ups &amp; sessions</summary><ul>${d.blocks.map((b) => `<li><b>${esc(b.name)}</b>${b.label ? ' · ' + esc(b.label) : ''}${b.owu ? owuInfo(b) : ''}${b.warmup ? `<br>Warm-up ${esc(b.warmup.time)}${b.warmup.group ? ' · ' + esc(b.warmup.group) : ''}${b.warmup.pool ? ' · ' + esc(b.warmup.pool) : ''}${b.warmup.lanes ? ' · lanes ' + esc(b.warmup.lanes) : ''}` : ''}${b.start ? `<br>Events ${esc(hm(b.start))}${b.finish ? ' to about ' + esc(hm(b.finish)) : ''}` : ''}</li>`).join('')}</ul></details>`).join('')}
     ${V.info.map((g) => `<details class="info"><summary>${esc(g.title)}</summary><ul>${g.items.map((x) => `<li>${linkify(x)}</li>`).join('')}</ul></details>`).join('')}
-    <div class="card"><h3>What we follow</h3><p class="small muted">Pick the time standards, team records and Top 10 you want to follow for each swimmer. Before each swim you'll see the targets; after it, any new ones reached. Saved for the whole season.</p>
-      <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>
+    ${guest() ? '' : `<div class="card"><h3>What we follow</h3><p class="small muted">Pick the time standards, team records and Top 10 you want to follow for each swimmer. Before each swim you'll see the targets; after it, any new ones reached. Saved for the whole season.</p>
+      <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>`}
     ${V.standards ? `<div class="card"><h3>Time standards</h3><p class="small muted">See how close your swimmers are to the next time standard in each event.</p>
       <div class="btns"><a class="btn" href="#/standards">Open</a></div></div>` : ''}
-    <div class="card"><h3>Follow a teammate</h3><p class="small muted">See the heats, lanes and times of a teammate whose family shares them, or share your own swimmer.</p>
-      <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>
+    ${guest() ? '' : `<div class="card"><h3>Follow a teammate</h3><p class="small muted">See the heats, lanes and times of a teammate whose family shares them, or share your own swimmer.</p>
+      <div class="btns"><a class="btn" href="#/follow">Choose</a></div></div>`}
     <div class="card"><h3>Phone alerts</h3><p class="small muted">A notification when your swimmer is about 15 minutes from swimming, when a time comes in, and when they make finals. This is new; tell us how it goes.</p>
       ${!pushOk ? `<p class="small">${ios && !standalone ? 'On iPhone, first add Meet Day to your Home Screen (Share › Add to Home Screen), open it from there, then turn alerts on.' : 'This browser can’t show alerts.'}</p>`
       : Notification.permission === 'denied' ? '<p class="small">Alerts are blocked for this site in your phone’s settings.</p>'
       : `<div class="btns"><button class="btn ${S.pushOn ? '' : 'solid'}" data-act="push" data-on="${S.pushOn ? 0 : 1}">${S.pushOn ? 'Turn alerts off on this phone' : 'Turn on alerts'}</button></div>`}
-      ${S.pushOn || V.dayWrap ? `<label class="tick"><input type="checkbox" data-act="day-wrap" ${V.dayWrap ? 'checked' : ''}> Also send one wrap-up alert when our swimmers are done for the day</label>` : ''}</div>
-    <div class="card"><h3>Keep it on your phone</h3><p class="small muted">${ios ? 'In Safari: Share › Add to Home Screen.' : 'In Chrome: ⋮ › Add to Home screen (or Install app).'} It opens without signal once it has loaded here. This link is private to your family; please don’t pass it on.</p></div>
-    ${feedbackCard()}`;
+      ${!guest() && (S.pushOn || V.dayWrap) ? `<label class="tick"><input type="checkbox" data-act="day-wrap" ${V.dayWrap ? 'checked' : ''}> Also send one wrap-up alert when our swimmers are done for the day</label>` : ''}</div>
+    <div class="card"><h3>Keep it on your phone</h3><p class="small muted">${ios ? 'In Safari: Share › Add to Home Screen.' : 'In Chrome: ⋮ › Add to Home screen (or Install app).'} It opens without signal once it has loaded here. ${guest() ? 'The family shared this view-only link with you; they can reset it at any time.' : 'This link is private to your family; please don’t pass it on. To share Meet Day with grandparents and friends, use Share Meet Day on your My Family page: it gives them a view-only link.'}</p></div>
+    ${guest() ? '' : feedbackCard()}`;
   checkPush();
 }
 // ---------- what to follow, per child ----------

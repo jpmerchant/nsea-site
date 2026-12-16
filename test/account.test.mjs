@@ -161,6 +161,48 @@ test('the Meet Day button reuses the family link, or makes one for a Captyn guar
   assert.equal(env.db.prepare(`SELECT COUNT(*) n FROM meetday_family_link`).get().n, 1);
 });
 
+test('Share Meet Day: a separate view-only relatives link; reset makes a new one and leaves the family link alone', { skip: !DatabaseSync }, async () => {
+  const { handleMeetdayFamily } = await import('../worker/meetday-family.mjs');
+  const env = d1();
+  const mom = await signIn(env, 'mom@x.com');
+  const own = (await acct(env, 'POST', '/meetday', {}, mom)).json.url;
+  const a = await acct(env, 'POST', '/meetday/share', {}, mom);
+  assert.equal(a.status, 200);
+  assert.match(a.json.url, /^https:\/\/x\.test\/meetday\/f\/[A-Za-z0-9_-]{20,}\/$/);
+  assert.notEqual(a.json.url, own, 'not the family’s own link');
+  assert.equal((await acct(env, 'POST', '/meetday/share', {}, mom)).json.url, a.json.url, 'the same relatives link each time');
+  assert.equal((await acct(env, 'POST', '/meetday', {}, mom)).json.url, own, 'the Meet Day button still opens the family’s own link');
+
+  // A helper gets the same relatives link; a swimmer account can't.
+  assert.equal((await acct(env, 'POST', '/people', { name: 'Grandma', email: 'gma@x.com', role: 'helper' }, mom)).status, 200);
+  const gma = await signIn(env, 'gma@x.com');
+  assert.equal((await acct(env, 'POST', '/meetday/share', {}, gma)).json.url, a.json.url);
+
+  const key = (u) => u.match(/\/meetday\/f\/([^/]+)\/$/)[1];
+  const fam = async (k, method, path, body) => {
+    const u = new URL('https://x.test/api/meetday/family' + path);
+    const r = await handleMeetdayFamily(new Request(u, { method, headers: { 'x-family-key': k, ...(body ? { origin: 'https://x.test', 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), env, u);
+    return { status: r.status, json: await r.json() };
+  };
+  const g = await fam(key(a.json.url), 'GET', '/me');
+  assert.equal(g.status, 200);
+  assert.equal(g.json.guest, true);
+  assert.deepEqual(g.json.swimmers.sort(), ['Ada Active', 'Dee Active']);
+  assert.equal((await fam(key(own), 'GET', '/me')).json.guest, false);
+  for (const [m, p, b] of [['GET', '/follow'], ['POST', '/follow', { usaId: 'AAA1', cuts: [] }], ['GET', '/mates'], ['POST', '/mates', { usaId: 'X', on: true }], ['POST', '/share', { usaId: 'AAA1', on: true }], ['POST', '/day-wrap', { on: true }], ['POST', '/feedback', { text: 'hi' }]]) {
+    assert.equal((await fam(key(a.json.url), m, p, b)).status, 403, `${m} ${p} is family-only`);
+  }
+  assert.equal((await fam(key(own), 'GET', '/follow')).status, 200, 'the family link still can');
+
+  // Reset: a new relatives link, the old one stops, the family's own link keeps working.
+  const b = await acct(env, 'POST', '/meetday/share', { reset: true }, mom);
+  assert.notEqual(b.json.url, a.json.url);
+  assert.equal((await fam(key(a.json.url), 'GET', '/me')).status, 401);
+  assert.equal((await fam(key(b.json.url), 'GET', '/me')).json.guest, true);
+  assert.equal((await fam(key(own), 'GET', '/me')).status, 200);
+  assert.equal((await acct(env, 'POST', '/meetday', {}, mom)).json.url, own);
+});
+
 test('admins and active coaches with no swimmers can sign in and see the members area; former coaches cannot', { skip: !DatabaseSync }, async () => {
   const env = d1();
   env.db.exec(`INSERT INTO admin_users (email, name, roles) VALUES ('boss@x.com','Boss Admin','owner');

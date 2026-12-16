@@ -150,7 +150,9 @@ import FamilyForms from './FamilyForms.astro';
           var b = e.target; b.disabled = true;
           api('POST', '/meetday', {}).then(function (r) { location.href = r.url; }).catch(function (err) { b.disabled = false; b.after(msg('err', err.message)); });
         } }, 'Meet Day') : null),
-      me.can.meetday ? el('p', { class: 'cp-small' }, 'Meet Day opens your family’s private Meet Day link. Swimmers can share that link with relatives so they can follow meets; it opens Meet Day only.') : null);
+      me.can.meetday ? el('p', { class: 'cp-small' }, 'Meet Day opens your family’s own Meet Day link. To let grandparents and friends follow along, use Share Meet Day below instead of passing that link on.') : null);
+
+    var share = me.can.meetday ? shareMeetDay() : null;
 
     var details = el('form', { class: 'cp-form cp-inline', onsubmit: function (e) {
       e.preventDefault();
@@ -223,9 +225,61 @@ import FamilyForms from './FamilyForms.astro';
       forms = el('section', { id: 'forms', class: 'acct-forms' }, el('h2', null, 'Forms'), el('div'));
       window.nseaForms(forms.lastChild);
     }
-    mount(top, msg('ok', flash), notice, links, swimmers, forms, people, add, panel(el('h3', null, 'Your details'), details));
+    mount(top, msg('ok', flash), notice, links, share, swimmers, forms, people, add, panel(el('h3', null, 'Your details'), details));
     flash = '';
   }
+  // Share Meet Day: a view-only link for relatives and friends who aren't in the family account (JP, Dec 16 2026).
+  // The link is made the first time someone asks for it; Reset makes a new one and the old one stops working.
+  function shareMeetDay() {
+    var kids = me.swimmers.filter(function (s) { return s.status !== 'alumni' && s.status !== 'inactive'; });
+    if (!kids.length) kids = me.swimmers;
+    var first = kids.map(function (s) { return String(s.name).trim().split(/\s+/)[0]; });
+    var who = first.length > 1 ? first.slice(0, -1).join(', ') + ' and ' + first[first.length - 1] : first[0] || 'our swimmer';
+    var url = '';
+    var note = function () { return 'Follow ' + who + ' at swim meets with NSEA Meet Day: heats, lanes and times as they come in. Open this link on your phone (and add it to your Home Screen to keep it handy): ' + url; };
+    var out = el('div', { class: 'cp-out' });
+    var body = el('div');
+    function done(text) { out.replaceChildren(msg('ok', text)); setTimeout(function () { out.replaceChildren(); }, 4000); }
+    function copy(text, what) {
+      var ok = function () { done(what + ' copied. Paste it into a text or email.'); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, function () { fallback(text) ? ok() : out.replaceChildren(msg('err', 'Couldn’t copy. Press and hold the link to copy it.')); });
+      else if (fallback(text)) ok(); else out.replaceChildren(msg('err', 'Couldn’t copy. Press and hold the link to copy it.'));
+    }
+    function fallback(text) {
+      var t = el('textarea', { readonly: true, style: 'position:fixed;top:0;left:0;opacity:0' }); t.value = text; document.body.appendChild(t); t.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      t.remove(); return ok;
+    }
+    function show() {
+      var box = el('input', { class: 'acct-share-url', type: 'text', readonly: true, value: url, 'aria-label': 'Share link', onfocus: function (e) { e.target.select(); } });
+      var preview = el('p', { class: 'acct-share-note' }, note());
+      body.replaceChildren(box,
+        el('div', { class: 'acct-links' },
+          navigator.share ? el('button', { class: 'btn solid', type: 'button', onclick: function () {
+            navigator.share({ title: 'NSEA Meet Day', text: note().replace(' ' + url, ''), url: url }).catch(function () { /* cancelled */ });
+          } }, 'Share…') : null,
+          el('button', { class: navigator.share ? 'btn' : 'btn solid', type: 'button', onclick: function () { copy(url, 'Link'); } }, 'Copy link'),
+          el('button', { class: 'btn', type: 'button', onclick: function () { copy(note(), 'Message'); } }, 'Copy message')),
+        el('p', { class: 'cp-small' }, 'Ready-to-send message:'), preview, out,
+        el('p', { class: 'cp-small' }, 'Sent it to more people than you meant to? ',
+          el('button', { class: 'cp-link', type: 'button', onclick: function (e) {
+            if (!confirm('Make a new share link? The old one stops working for everyone you sent it to. Your family’s own Meet Day link keeps working.')) return;
+            e.target.disabled = true;
+            api('POST', '/meetday/share', { reset: true }).then(function (r) { url = r.url; show(); done('New link made. The old one no longer works.'); })
+              .catch(function (err) { e.target.disabled = false; out.replaceChildren(msg('err', err.message)); });
+          } }, 'Reset link'), ' and the old one stops working.'));
+    }
+    var get = el('button', { class: 'btn solid', type: 'button', onclick: function () {
+      get.disabled = true;
+      api('POST', '/meetday/share', {}).then(function (r) { url = r.url; show(); })
+        .catch(function (err) { get.disabled = false; out.replaceChildren(msg('err', err.message)); });
+    } }, 'Get share link');
+    body.replaceChildren(el('div', { class: 'acct-links' }, get), out);
+    return panel(el('h3', null, 'Share Meet Day'),
+      el('p', null, 'Send grandparents, relatives and friends a link to follow ' + who + ' at meets. They see heats, lanes, times and meet info, and can turn on alerts. It’s view only: they can’t change what your family follows or your other settings, and they don’t need an account.'),
+      body);
+  }
+
   function render() { viewFamily(); }
 
   function load() {
@@ -246,6 +300,8 @@ import FamilyForms from './FamilyForms.astro';
   .acct-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
   .acct-links .btn:not(.solid) { background: #fff; color: var(--teal-dark); border: 2px solid var(--teal); }
   .acct-list { margin: 0; padding-left: 18px; }
+  .acct-share-url { width: 100%; font: inherit; padding: 10px; border: 1px solid #ccd; border-radius: 8px; margin: 4px 0 6px; background: #FAFBFB; }
+  .acct-share-note { margin: 0 0 8px; padding: 10px 12px; border-left: 3px solid var(--teal); background: #F4F8F8; font-size: .95em; }
   .acct details summary { cursor: pointer; }
   .acct .cp-msg.info { background: #E6F4F2; border-color: #008675; }
   .acct .cp-check { display: flex; gap: 8px; align-items: center; font-weight: 400; }

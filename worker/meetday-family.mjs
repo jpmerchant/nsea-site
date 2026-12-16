@@ -97,7 +97,7 @@ const lastName = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0];
 async function linkOf(env, req, url) {
   const k = String(req.headers.get('x-family-key') || url.searchParams.get('k') || '');
   if (!TOKEN.test(k)) return null;
-  const l = await env.DB.prepare(`SELECT id, email, label, revoked_at, last_seen_at, day_wrap FROM meetday_family_link WHERE token = ?`).bind(k).first();
+  const l = await env.DB.prepare(`SELECT id, email, label, revoked_at, last_seen_at, day_wrap, guest FROM meetday_family_link WHERE token = ?`).bind(k).first();
   if (!l || l.revoked_at) return null;
   return l;
 }
@@ -162,6 +162,10 @@ export async function handleMeetdayFamily(req, env, url) {
     await env.DB.prepare(`UPDATE meetday_family_link SET last_seen_at = datetime('now'), views = views + 1 WHERE id = ?`).bind(link.id).run();
   }
   const roster = await familySwimmers(env, link.email);
+  // A relatives link (guest) only looks: the family's own settings and feedback stay with the family's link.
+  if (link.guest && (path === '/follow' || path === '/mates' || ['/share', '/day-wrap', '/feedback'].includes(path))) {
+    return fail(403, 'This is a view-only Meet Day link for relatives. The family can change these settings from their own link.');
+  }
 
   // Home-screen install (older pages asked here; the page at /meetday/f/<key>/ links its own manifest).
   if (req.method === 'GET' && path === '/manifest') {
@@ -170,7 +174,7 @@ export async function handleMeetdayFamily(req, env, url) {
   }
   if (req.method === 'GET' && path === '/me') {
     const meets = await familyMeets(env, roster, link.email);
-    return json({ family: link.label || '', swimmers: roster.map((s) => s.name), meets: meets.map(({ st, mine, ...m }) => m) });
+    return json({ family: link.label || '', guest: !!link.guest, swimmers: roster.map((s) => s.name), meets: meets.map(({ st, mine, ...m }) => m) });
   }
   if (req.method === 'GET' && path === '/meet') {
     const id = String(url.searchParams.get('id') || '');
@@ -272,7 +276,7 @@ export async function handleMeetdayFamily(req, env, url) {
 export async function handleFamilyAdmin(env, me, method, path, body, audit, url) {
   if (method === 'GET' && path === '/meetday/families') {
     const meet = String(url.searchParams.get('meet') || '');
-    const links = (await env.DB.prepare(`SELECT l.id, l.token, l.email, l.label, l.created_at, l.created_by, l.revoked_at, l.last_seen_at, l.views,
+    const links = (await env.DB.prepare(`SELECT l.id, l.token, l.email, l.label, l.guest, l.created_at, l.created_by, l.revoked_at, l.last_seen_at, l.views,
         (SELECT COUNT(*) FROM meetday_push p WHERE p.link_id = l.id) AS phones, r.family_name
         FROM meetday_family_link l LEFT JOIN roster_family r ON r.email = l.email ORDER BY l.revoked_at IS NOT NULL, coalesce(l.label, r.family_name)`).all()).results;
     const st = MEET.test(meet) ? await meetState(env, meet) : null;
@@ -283,11 +287,11 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     for (const l of links) {
       const sw = roster.filter((x) => x.email.toLowerCase() === l.email.toLowerCase());
       const mine = st ? findSwimmers(st.pkg, sw) : new Set();
-      out.push({ id: l.id, url: familyUrl(url.origin, l.token), email: l.email, label: l.label || l.family_name || l.email, swimmers: sw.map((x) => x.name),
+      out.push({ id: l.id, url: familyUrl(url.origin, l.token), email: l.email, label: (l.label || l.family_name || l.email) + (l.guest ? ' (relatives, view only)' : ''), guest: !!l.guest, swimmers: sw.map((x) => x.name),
         inMeet: st ? st.model.rows.filter((x) => mine.has(x.swimmerId) && !x.scratched).length : null, created: l.created_at, by: l.created_by, revoked: l.revoked_at, seen: l.last_seen_at, views: l.views, phones: l.phones });
     }
     const swimmers = st ? st.pkg.swimmers.map((s) => {
-      const fams = [...new Map(roster.filter((x) => findSwimmers({ swimmers: [s] }, [x]).size).map((x) => [x.email.toLowerCase(), { email: x.email, family: x.family_name || x.email, hasLink: links.some((l) => !l.revoked_at && l.email.toLowerCase() === x.email.toLowerCase()) }])).values()];
+      const fams = [...new Map(roster.filter((x) => findSwimmers({ swimmers: [s] }, [x]).size).map((x) => [x.email.toLowerCase(), { email: x.email, family: x.family_name || x.email, hasLink: links.some((l) => !l.revoked_at && !l.guest && l.email.toLowerCase() === x.email.toLowerCase()) }])).values()];
       const rid = (roster.find((x) => findSwimmers({ swimmers: [s] }, [x]).size) || {}).usa_id || null;
       return { id: s.id, name: s.name, usaId: s.usaId || null, rosterId: rid, families: fams };
     }).sort((a, b) => a.name.localeCompare(b.name)) : [];
@@ -361,7 +365,7 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     else {
       const st = await meetState(env, meet);
       if (!st || !sw || !findSwimmers(st.pkg, [{ usa_id: usaId, name: sw.name }]).size) return fail(404, 'That swimmer is not in this meet.');
-      if (!(await env.DB.prepare(`SELECT 1 AS x FROM meetday_family_link WHERE lower(email) = ? AND revoked_at IS NULL`).bind(email).first())) return fail(404, 'That family has no Meet Day link yet. Make one first.');
+      if (!(await env.DB.prepare(`SELECT 1 AS x FROM meetday_family_link WHERE lower(email) = ? AND revoked_at IS NULL AND guest = 0`).bind(email).first())) return fail(404, 'That family has no Meet Day link yet. Make one first.');
       if (await env.DB.prepare(`SELECT 1 AS x FROM family_swimmer WHERE lower(email) = ? AND usa_id = ?`).bind(email, usaId).first()) return fail(409, `${sw.name} is already that family's own swimmer.`);
       await env.DB.prepare(`INSERT OR IGNORE INTO meetday_family_mate (email, usa_id, meet_id, added_by) VALUES (?, ?, ?, ?)`).bind(email, usaId, meet, me.email).run();
     }
