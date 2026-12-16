@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSEA Swim — Weekly Newsletter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal:#008675; --teal-dark:#006A5C; --coral:#ee492f; --coral-light:#FCE7E3;
+    --gray:#676d70; --gray-light:#9BA0A3; --line:#E4E7E8; --ink:#1B2325; --panel:#FAFBFB; --white:#FFFFFF;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:#EEF1F1;font-family:'Inter',sans-serif;color:var(--ink);}
+  .page{max-width:800px;margin:0 auto;padding:32px 16px;}
+  .sheet{background:var(--white);border-radius:10px;padding:40px 44px 32px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .header{display:flex;gap:20px;align-items:flex-start;}
+  .logo{width:76px;height:76px;flex-shrink:0;}
+  .eyebrow{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:4px;}
+  h1{font-family:'Oswald',sans-serif;font-weight:600;font-size:34px;margin:0 0 4px;color:var(--ink);}
+  .date{font-size:14px;color:var(--gray);margin-bottom:14px;}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;}
+  .pill-link{font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--teal);border:1px solid var(--teal);border-radius:20px;padding:5px 14px;text-decoration:none;background:var(--white);}
+  hr.divider{border:none;border-top:2px solid var(--coral);margin:22px 0 26px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:28px;}
+  .label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray);font-weight:700;margin-bottom:10px;}
+  .doc-pills{display:flex;flex-wrap:wrap;gap:10px;}
+  .doc-pill{font-size:13px;font-weight:500;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 12px;background:var(--white);}
+  h2{font-family:'Oswald',sans-serif;font-weight:600;font-size:24px;text-transform:uppercase;letter-spacing:.01em;margin:0 0 14px;padding-left:12px;border-left:4px solid var(--coral);color:var(--ink);}
+  .section{margin-bottom:30px;}
+  .cat-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray);font-weight:700;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line);}
+  .cat-label:first-of-type{margin-top:0;}
+  .tent{font-family:'Space Mono',monospace;font-size:10px;font-weight:700;color:var(--gray);background:var(--line);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle;}
+  .event-row{display:flex;align-items:center;gap:18px;border-left:3px solid var(--teal);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:4px;padding:12px 16px;margin-bottom:8px;background:var(--white);}
+  .event-date{font-family:'Space Mono',monospace;font-weight:700;font-size:13px;color:var(--teal);width:100px;flex-shrink:0;letter-spacing:.02em;}
+  .event-desc{flex:1;font-size:14.5px;color:var(--ink);}
+  .badge{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;color:var(--coral);background:var(--coral-light);border-radius:14px;padding:4px 10px;white-space:nowrap;}
+  .cal-row{display:flex;gap:18px;padding:10px 2px;border-bottom:1px solid var(--line);}
+  .cal-row:last-child{border-bottom:none;}
+  .cal-date{font-family:'Space Mono',monospace;font-weight:700;font-size:13px;color:var(--teal);width:100px;flex-shrink:0;}
+  .cal-desc{font-size:14.5px;color:var(--ink);}
+  .cal-list{margin:6px 0 2px;padding-left:18px;font-size:13.5px;color:var(--gray);line-height:1.6;}
+  .cal-list a{color:var(--teal);font-weight:600;}
+  .event-links{margin-top:6px;font-size:12px;}
+  .event-links a{color:var(--teal);font-weight:600;text-decoration:none;margin-right:14px;}
+  .event-links a:hover{text-decoration:underline;}
+  .event-main{flex:1;}
+  .cal-link-row{display:flex;align-items:center;gap:18px;padding:11px 2px;border-bottom:1px solid var(--line);}
+  .cal-link-row:last-child{border-bottom:none;}
+  .cal-link-label{font-family:'Space Mono',monospace;font-weight:700;font-size:13px;color:var(--teal);width:100px;flex-shrink:0;}
+  .cal-link-row a{color:var(--ink);font-weight:600;}
+  .pgm-note{font-size:12.5px;color:var(--gray);font-style:italic;margin:0 0 10px;}
+  .event-loc{font-size:12px;color:var(--gray);margin-top:2px;}
+  .sched-footnote{font-size:12px;color:var(--gray);margin-top:10px;padding-top:10px;border-top:1px solid var(--line);line-height:1.5;}
+  .bday-pills{display:flex;flex-wrap:wrap;gap:10px;}
+  .bday-pill{font-size:13px;font-weight:600;color:var(--coral);background:var(--coral-light);border-radius:20px;padding:6px 14px;}
+  table.sched{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table.sched th{background:var(--teal);color:var(--white);font-family:'Space Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:9px 6px;text-align:center;font-weight:700;}
+  table.sched th.group-h{text-align:left;padding-left:12px;}
+  table.sched td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);}
+  table.sched td.group{text-align:left;padding-left:12px;font-family:'Oswald',sans-serif;font-weight:600;color:var(--teal);text-transform:uppercase;font-size:13px;}
+  table.sched td.ampm{font-family:'Space Mono',monospace;font-size:11px;color:var(--gray);text-transform:uppercase;}
+  table.sched td.off{color:var(--gray-light);font-style:italic;}
+  table.sched td.event-hl{color:var(--coral);font-weight:700;}
+  table.sched tr:nth-child(even) td{background:var(--panel);}
+  .reminders{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .card{border:1px solid var(--line);border-radius:8px;padding:16px 18px;background:var(--white);}
+  .card h3{font-family:'Oswald',sans-serif;font-weight:600;font-size:17px;text-transform:uppercase;margin:0 0 8px;color:var(--ink);}
+  .card p{font-size:13.5px;color:var(--gray);line-height:1.5;margin:0;}
+  .card a{color:var(--teal);font-weight:600;}
+  .card.full{grid-column:1 / -1;}
+  .card ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--gray);line-height:1.7;}
+  .footer-sponsors{text-align:center;border-top:1px solid var(--line);padding-top:20px;margin-top:6px;}
+  .footer-label{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray-light);margin-bottom:10px;}
+  .sponsor-links{font-size:13px;}
+  .sponsor-links a{color:var(--ink);text-decoration:none;font-weight:600;}
+  .sponsor-links span{color:var(--line);margin:0 8px;}
+  .quick-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;}
+  .qt{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:10px;background:var(--teal);color:var(--white);text-decoration:none;}
+  .qt:nth-child(2){background:var(--teal-dark);}
+  .qt-icon{flex-shrink:0;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;color:var(--white);}
+  .qt-text{flex:1;display:flex;flex-direction:column;gap:2px;}
+  .qt-label{font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#CFEAE6;}
+  .qt-title{font-family:'Oswald',sans-serif;font-weight:600;font-size:17px;text-transform:uppercase;letter-spacing:.01em;line-height:1.2;}
+  .qt-arrow{font-size:18px;opacity:.8;}
+  .sched-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .foot-line{text-align:center;font-size:11.5px;color:var(--gray-light);margin-top:16px;}
+  @media (max-width:520px){
+    .sheet{padding:26px 18px;}
+    .reminders{grid-template-columns:1fr;}
+    .header{flex-direction:column;}
+    h1{font-size:26px;}
+    .event-row{flex-wrap:wrap;}
+  }
+  @media print{
+    @page{size:letter;margin:0.4in;}
+    body{background:var(--white);}
+    .page{max-width:none;padding:0;margin:0;}
+    .sheet{box-shadow:none;border-radius:0;padding:0;}
+    .section,.panel,.header,.card,table.sched,.bday-pills,.footer-sponsors{break-inside:avoid;page-break-inside:avoid;}
+    .event-row,.cal-row,.cal-link-row{break-inside:avoid;page-break-inside:avoid;}
+    h2,.cat-label{break-after:avoid;page-break-after:avoid;}
+    a{color:inherit;text-decoration:none;}
+    .pill-link,.event-links a,.cal-link-row a,.card a{text-decoration:underline;}
+    .qt{-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid;}
+    /* a long Meet Recap must be allowed to flow across pages (overrides .section break-avoid) */
+    .section.nsea-recap,.nsea-recap .rc-card{break-inside:auto;page-break-inside:auto;}
+  }
+
+  @media print{
+    .section.flow{break-inside:auto;page-break-inside:auto;}
+    .section{margin-bottom:20px;}
+    hr.divider{margin:16px 0 18px;}
+    .panel{padding:12px 16px;margin-bottom:18px;}
+    .event-row{padding:8px 14px;margin-bottom:6px;}
+    table.sched td{padding:5px 6px;}
+    table.sched th{padding:6px 6px;}
+    .card{padding:12px 16px;}
+    table.sched td{padding:3px 6px;}
+    .nsea-news .sn-item{padding:8px 12px;margin-bottom:6px;}
+    .nsea-att .na-card{padding:8px 12px;margin-bottom:8px;}
+    .nsea-road .rd-card{padding:10px 14px;}
+    h2{margin-bottom:10px;}
+    .qt{padding:10px 16px;}
+    .qt-icon{width:38px;height:38px;}
+    .footer-sponsors{padding-top:12px;margin-top:0;}
+    .foot-line{margin-top:8px;}
+    .sched-footnote{margin-top:6px;padding-top:6px;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="sheet">
+
+    <!-- HEADER -->
+    <div class="header">
+      <img class="logo" src="/assets/cdn/img/NEW_NSEA_Swim_Logo_-_Alex_Mojaverian-3-1920w.png" alt="NSEA Swim Sea Devils logo" onerror="this.style.display='none'">
+      <div class="header-text">
+        <div class="eyebrow">Weekly Newsletter</div>
+        <h1>NSEA Swim — Sea Devils</h1>
+        <div class="date">2026 – 2027 Season · Week of 12/11/2026</div>
+        <div class="pills">
+          <a class="pill-link" href="/" target="_blank">Website ↗</a>
+          <a class="pill-link" href="https://nseaswim.captyn.com" target="_blank">Captyn ↗</a>
+          <a class="pill-link" href="/families/newsletter/archive/" target="_blank">Newsletter Archive ↗</a>
+          <a class="pill-link" href="https://canva.link/yfffkdlhkd508pn" target="_blank">Foundation Newsletter ↗</a>
+        </div>
+      </div>
+    </div>
+    <hr class="divider">
+
+    <!-- ATTACHED DOCUMENTS (omit panel entirely if nothing attached that week) -->
+    <div class="panel">
+      <div class="label">Attached Documents</div>
+      <div class="doc-pills">
+        <div class="doc-pill">Full Newsletter</div>
+      </div>
+    </div>
+
+
+    <!-- MEET WEEK: STAR TRIAD TROPIC (per-issue) -->
+    <style>
+    .nsea-mw .mw-card{border-radius:10px;background:#008675;color:#fff;padding:18px 22px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+    .nsea-mw .mw-main{flex:1;min-width:240px}
+    .nsea-mw .mw-eyebrow{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#CFEAE6;margin-bottom:2px}
+    .nsea-mw .mw-title{font-family:'Oswald',sans-serif;font-weight:600;font-size:28px;text-transform:uppercase;letter-spacing:.01em;line-height:1.1;margin:0 0 4px}
+    .nsea-mw .mw-loc{font-size:13px;color:#E6F4F2;margin:0 0 6px}
+    .nsea-mw .mw-text{font-size:13.5px;line-height:1.5;margin:0;color:#fff}
+    .nsea-mw .mw-links{margin-top:8px;font-size:12.5px}
+    .nsea-mw .mw-links a{color:#fff;font-weight:600;margin-right:14px}
+    .nsea-mw .mw-cta{margin-top:12px;border-radius:8px;background:#FCE7E3;border-left:5px solid #ee492f;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+    .nsea-mw .mw-cta-h{font-family:'Oswald',sans-serif;font-weight:600;font-size:18px;text-transform:uppercase;color:#ee492f;margin:0 0 2px}
+    .nsea-mw .mw-cta-t{font-size:13.5px;color:#1B2325;margin:0;line-height:1.45}
+    .nsea-mw .mw-btn{background:#ee492f;color:#fff;text-decoration:none;font-family:'Space Mono',monospace;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:20px;padding:9px 18px;white-space:nowrap}
+    @media print{.nsea-mw .mw-card,.nsea-mw .mw-cta,.nsea-mw .mw-btn{-webkit-print-color-adjust:exact;print-color-adjust:exact}.nsea-mw .mw-card,.nsea-mw .mw-cta{break-inside:avoid;page-break-inside:avoid}}
+    </style>
+    <div class="section nsea-mw">
+      <div class="mw-card">
+        <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" style="flex-shrink:0"><circle cx="32" cy="32" r="30" fill="rgba(255,255,255,.16)"/><path d="M10 40c4-4 8-4 12 0s8 4 12 0 8-4 12 0 6 3 8 2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M10 48c4-4 8-4 12 0s8 4 12 0 8-4 12 0 6 3 8 2" fill="none" stroke="#CFEAE6" stroke-width="3" stroke-linecap="round"/><path d="M32 12l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L32 28.5l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z" fill="#ee492f"/></svg>
+        <div class="mw-main">
+          <div class="mw-eyebrow">Meet Week · Fri–Sun, Dec 11–13</div>
+          <div class="mw-title">STAR Triad Tropic</div>
+          <div class="mw-loc">Greensboro Aquatic Center · Greensboro, NC · All groups</div>
+          <p class="mw-text">Good luck to every Sea Devil racing in Greensboro this weekend! Warm-up times, caps by day, parking and the meet GroupMe are in this week's Family Meet Info email. Heat sheets and meet documents are on the Captyn meet page.</p>
+          <div class="mw-links"><a href="https://nseaswim.captyn.com/account/meets/cmv2s7b5e019y1cohyltqk0mt" target="_blank">Meet Page in Captyn</a><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=STAR+Triad+Tropic&amp;dates=20261211%2F20261214&amp;details=NSEA+Swim+meet.+Meet+details+in+Captyn%3A+https%3A%2F%2Fnseaswim.captyn.com%2Faccount%2Fmeets%2Fcmv2s7b5e019y1cohyltqk0mt&amp;location=Greensboro+Aquatic+Center%2C+Greensboro%2C+NC" target="_blank">+ Add to Calendar</a></div>
+        </div>
+      </div>
+      <div class="mw-cta">
+        <div style="flex:1;min-width:220px">
+          <div class="mw-cta-h">Send a Good Luck Note</div>
+          <p class="mw-cta-t">Cheer on the team, a group or your swimmer! Notes go up on the Good Luck Wall and show in the Meet Day app during the meet. The wall closes Sunday, Dec 13.</p>
+        </div>
+        <a class="mw-btn" href="https://beta.nseaswimteam.com/embeds/wall-form" target="_blank">Send a Note &#8599;</a>
+      </div>
+    </div>
+
+    <!-- WELCOME COACH SOPHIE (per-issue) -->
+    <style>
+    .nsea-wel .wl-card{display:flex;gap:20px;border:1px solid #E4E7E8;border-top:4px solid #008675;border-radius:8px;padding:18px 20px;background:#fff}
+    .nsea-wel .wl-photo{width:150px;flex-shrink:0}
+    .nsea-wel .wl-photo img{width:150px;height:auto;border-radius:8px;display:block}
+    .nsea-wel .wl-tag{margin-top:8px;font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#006A5C;text-align:center}
+    .nsea-wel .wl-groups{display:flex;gap:6px;justify-content:center;margin-top:5px;flex-wrap:wrap}
+    .nsea-wel .wl-groups span{font-size:11.5px;font-weight:600;color:#008675;border:1px solid #008675;border-radius:12px;padding:2px 9px}
+    .nsea-wel .wl-body{flex:1;min-width:0}
+    .nsea-wel .wl-name{font-family:'Oswald',sans-serif;font-weight:600;font-size:20px;text-transform:uppercase;margin:0 0 6px;color:#1B2325}
+    .nsea-wel .wl-body p{font-size:13.5px;color:#676d70;line-height:1.55;margin:0 0 8px}
+    .nsea-wel .wl-body p:last-child{margin-bottom:0}
+    @media (max-width:520px){.nsea-wel .wl-card{flex-direction:column;align-items:center}.nsea-wel .wl-photo{width:170px}.nsea-wel .wl-photo img{width:170px}}
+    @media print{.section.nsea-wel,.nsea-wel .wl-card{break-inside:auto;page-break-inside:auto}.nsea-wel .wl-card{padding:12px 16px}.nsea-wel .wl-photo,.nsea-wel .wl-photo img{width:120px}.nsea-wel .wl-body p{font-size:12.5px;line-height:1.42;margin-bottom:5px}}
+    </style>
+    <div class="section nsea-wel">
+      <h2>Welcome, Coach Sophie!</h2>
+      <div class="wl-card">
+        <div class="wl-photo">
+          <img src="data:image/jpeg;base64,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" alt="Coach Sophie Monica">
+          <div class="wl-tag">Coaching</div>
+          <div class="wl-groups"><span>Tidepool</span><span>Riptide</span></div>
+        </div>
+        <div class="wl-body">
+          <div class="wl-name">Sophie Monica</div>
+          <p>Please help us welcome Coach Sophie to the NSEA Swim staff! She'll be working primarily with our Tidepool and Riptide groups, so be sure to say hello on deck.</p>
+          <p>Sophie is an undergraduate student at UNCW finishing her B.S. in Exercise Science. She was in the pool at 8 and continued to advance through her club swim team in New York. After her family's move to Emerald Isle, NC, she competed for both Croatan High School and Crystal Coast Aquatics, where she won conference titles and earned many podium finishes. She went on to swim collegiately for William Peace University, where she holds a school record. While in Raleigh, she coached age groups ranging from learn-to-swim to Junior National cut high school seniors with the Marlins of Raleigh Swim Team. At UNCW she competed for the club swim team and has since moved to the Hawk Masters team to focus on academics. She plans to pursue several certifications, including Certified Strength and Conditioning Specialist, and a doctorate in Physical Therapy. Between 100+ PT observation hours, 3 years of ocean lifeguarding and 12+ years on the pool deck herself, Sophie has a true passion for sports science and for athletes' long-term performance and mental well-being.</p>
+          <p>Off the deck, you'll mostly find her outdoors. She loves to line dance, play pickleball, do crafts, spend a day at the beach, cook, bake, weightlift, hike and camp. She is a student leader for UNCW Fellowship of Christian Athletes and loves helping athletes through their struggles and giving them tools to support their mental and physical well-being.</p>
+        </div>
+      </div>
+    </div>
+
+        <!-- UPCOMING EVENTS & DEADLINES -->
+    <div class="section flow">
+      <h2>Upcoming Events &amp; Deadlines</h2>
+      <div class="cat-label">Meets</div>
+      <div class="event-row">
+        <div class="event-date">DEC 11–13</div>
+        <div class="event-main">
+          <div class="event-desc"><strong>STAR Triad Tropic</strong></div>
+          <div class="event-loc">Greensboro Aquatic Center · Greensboro, NC · All groups</div>
+          <div class="event-loc">Tech suits: allowed for Breakers, Surge, Senior; ask your coach: Riptide</div>
+          <div class="event-links">
+            <a href="https://nseaswim.captyn.com/account/meets/cmv2s7b5e019y1cohyltqk0mt" target="_blank">Meet Page in Captyn</a>
+            <a href="https://beta.nseaswimteam.com/embeds/wall-form" target="_blank">Send a Good Luck Note</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=STAR+Triad+Tropic&amp;dates=20261211%2F20261214&amp;details=NSEA+Swim+meet.+Meet+details+in+Captyn%3A+https%3A%2F%2Fnseaswim.captyn.com%2Faccount%2Fmeets%2Fcmv2s7b5e019y1cohyltqk0mt&amp;location=Greensboro+Aquatic+Center%2C+Greensboro%2C+NC" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+        <div class="badge">Meet week</div>
+      </div>
+      <div class="cat-label">Schedule</div>
+      <div class="event-row">
+        <div class="event-date">DEC 18–JAN 3</div>
+        <div class="event-main">
+          <div class="event-desc"><strong>Christmas / New Year's Practice Schedule &amp; Break</strong> <span class="tent">Tentative</span></div>
+          <div class="event-loc">All groups</div>
+          <div class="event-loc">See the holiday practice schedule sheet.</div>
+          <div class="event-links">
+            <a href="https://docs.google.com/spreadsheets/d/1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y/edit?usp=sharing" target="_blank">Holiday Practice Schedule</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Christmas+%2F+New+Year%27s+Practice+Schedule+%26+Break&amp;dates=20261218%2F20270104&amp;details=See+the+holiday+practice+schedule+sheet%3A+https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y%2Fedit%3Fusp%3Dsharing&amp;location=" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+      <div class="event-row">
+        <div class="event-date">MON, JAN 4</div>
+        <div class="event-main">
+          <div class="event-desc"><strong>Regular Practice Schedule Resumes</strong></div>
+          <div class="event-loc">All groups</div>
+          <div class="event-links">
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=NSEA+Swim%3A+Regular+Practice+Schedule+Resumes&amp;dates=20270104%2F20270105&amp;details=Regular+practice+schedule+resumes+for+all+groups.&amp;location=" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+      <p class="pgm-note" style="margin-top:10px;break-before:avoid;page-break-before:avoid">Events are pulled from events.nseaswimteam.com (next 30 days).</p>
+    </div>
+
+    <!-- SWIMMING NEWS (approved items, Dec 11) -->
+<style>
+.nsea-news{font-family:'Inter',system-ui,sans-serif;color:#1B2325}
+.nsea-news *{box-sizing:border-box}
+.nsea-news .sn-lead{font-size:13px;color:#676d70;margin:0 0 12px}
+.nsea-news .sn-item{display:flex;gap:16px;padding:12px 14px;border:1px solid #E4E7E8;border-left:3px solid #008675;border-radius:4px;margin-bottom:8px;background:#fff}
+.nsea-news .sn-item.hl{border-left-color:#ee492f;background:#FFF8F6}
+.nsea-news .sn-when{font-family:'Space Mono',monospace;font-weight:700;font-size:12.5px;color:#008675;width:96px;flex-shrink:0;letter-spacing:.02em}
+.nsea-news .sn-item.hl .sn-when{color:#ee492f}
+.nsea-news .sn-body{flex:1;min-width:0}
+.nsea-news .sn-head{font-size:14.5px;font-weight:600;margin:0 0 3px}
+.nsea-news .sn-text{font-size:13.5px;color:#676d70;line-height:1.5;margin:0}
+.nsea-news .sn-text b{color:#1B2325}
+.nsea-news .sn-links{margin-top:6px;font-size:12px}
+.nsea-news .sn-links a{color:#008675;font-weight:600;text-decoration:none;margin-right:14px;display:inline-block}
+.nsea-news .sn-io{display:block;margin-top:4px;font-size:12px;color:#9BA0A3;font-style:italic}
+.nsea-news .sn-src{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#9BA0A3;margin-top:5px}
+@media (max-width:520px){.nsea-news .sn-item{flex-direction:column;gap:4px}.nsea-news .sn-when{width:auto}}
+@media print{
+  .section.nsea-news{break-inside:auto;page-break-inside:auto}
+  .nsea-news .sn-item{break-inside:avoid;page-break-inside:avoid}
+  .nsea-news .sn-links a{text-decoration:underline}
+}
+</style>
+<div class="section nsea-news">
+  <h2>Swimming News</h2>
+  <p class="sn-lead">What's happening around NC Swimming and USA Swimming this week.</p>
+
+  <div class="sn-item hl">
+    <div class="sn-when">2027 CHAMPS</div>
+    <div class="sn-body">
+      <div class="sn-head">2027 NC Swimming Championships: "Color Wars"</div>
+      <p class="sn-text">This year's NCS Championship theme is <b>Color Wars</b>. Meet files and details for Age Group and Senior Champs are posted and will keep being updated as they're released.</p>
+      <div class="sn-links"><a href="https://www.swimnc.com/2027-ncs-ag-champs/" target="_blank">2027 AG Champs</a><a href="https://www.swimnc.com/2027-ncs-scy-senior-champs/" target="_blank">2027 Senior Champs</a></div>
+      <div class="sn-src">Source: NC Swimming · Talk It Up Tuesday</div>
+    </div>
+  </div>
+
+  <div class="sn-item">
+    <div class="sn-when">DEC 9–12</div>
+    <div class="sn-body">
+      <div class="sn-head">Speedo Winter Junior Championships – East · Indianapolis, IN</div>
+      <p class="sn-text">The nation's top 18 &amp; under swimmers are racing at the IU Natatorium this week. <span class="sn-io">Info only: NSEA is not entering swimmers.</span></p>
+      <div class="sn-links">
+        <a href="https://www.usaswimming.org/event/2026/12/09/default-calendar/speedo-winter-junior-championships---east" target="_blank">Event Info</a>
+        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Speedo+Winter+Junior+Championships+-+East&amp;dates=20261209%2F20261213&amp;details=Info+only%3A+NSEA+is+not+entering+swimmers.&amp;location=IU+Natatorium%2C+Indianapolis%2C+IN" target="_blank">+ Add to Calendar</a>
+      </div>
+      <div class="sn-src">Source: USA Swimming · NC Swimming</div>
+    </div>
+  </div>
+
+  <div class="sn-item">
+    <div class="sn-when">2026–27</div>
+    <div class="sn-body">
+      <div class="sn-head">New NC Swimming Athlete Reps</div>
+      <p class="sn-text">The 2026–27 NCS Senior, Junior and At-Large Athlete Reps were elected at last week's athlete meeting. Congratulations to all, and thank you to the outgoing Senior Rep.</p>
+      <div class="sn-links"><a href="https://canva.link/suix7vqg2atbjh4" target="_blank">Meet the Athlete Reps</a></div>
+      <div class="sn-src">Source: NC Swimming · Talk It Up Tuesday</div>
+    </div>
+  </div>
+</div>
+
+    <!-- VOLUNTEER OPPORTUNITIES -->
+    <div class="section flow">
+      <h2>Volunteer Opportunities</h2>
+      <div class="cal-row">
+        <div class="cal-date">JAN–MAY</div>
+        <div class="event-main">
+          <div class="cal-desc"><strong>Volunteer Swim Coaches</strong> <span style="color:var(--gray);">· Special Olympics New Hanover County</span>
+            <ul class="cal-list"><li>Thursdays, 6:30–7:30 PM, early January through the end of May</li><li>YWCA Lower Cape Fear pool</li><li>In-water role helping beginner and intermediate swimmers build skills and confidence</li></ul></div>
+          <div class="event-links">
+            <a href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=hUQ6Ym-1YUKUYG4c8OYxXcfyyPcksl1PruQ6WCMRlndUNU1XUjNMTDJCQ09WRkVWREZPUkk3OVRGMSQlQCNjPTEu" target="_blank">Volunteer Registration</a>
+          </div>
+        </div>
+      </div>
+      <div class="cal-row">
+        <div class="cal-date">SAT, FEB 20</div>
+        <div class="event-main">
+          <div class="cal-desc"><strong>23rd Annual Special Olympics Polar Plunge</strong> <span style="color:var(--gray);">· Kure Beach Pavilion</span>
+            <ul class="cal-list"><li>Take the plunge, run the 5K or one-mile fun run/walk, or fundraise as a team</li><li>Event volunteers are also needed</li></ul></div>
+          <div class="event-links">
+            <a href="https://specialolympicsnorthcarolina.volunteerlocal.com/volunteer/?id=118890" target="_blank">Register to Volunteer</a>
+            <a href="https://runsignup.com/Race/NC/KureBeach/PolarPlungeNC" target="_blank">Register to Participate</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Special+Olympics+Polar+Plunge&amp;dates=20270220%2F20270221&amp;details=23rd+Annual+Special+Olympics+Polar+Plunge.&amp;location=Kure+Beach+Pavilion%2C+105+Atlantic+Ave%2C+Kure+Beach%2C+NC+28449" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+      <div class="cal-row">
+        <div class="cal-date">SAT, FEB 27</div>
+        <div class="event-main">
+          <div class="cal-desc"><strong>Marathon Aid Station #5</strong> <span style="color:var(--gray);">· NSEA Swim Foundation</span>
+            <ul class="cal-list"><li>6:30–10:30 AM on McRae Street near the Boys &amp; Girls Club and DC Virgo</li><li>Help us host the aid station for the marathon and half marathon</li><li>Task password: <strong>water</strong></li></ul></div>
+          <div class="event-links">
+            <a href="https://runsignup.com/Race/Volunteer/NC/Wilmington/WilmingtonMarathon#76173" target="_blank">Volunteer Sign Up</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Marathon+Aid+Station+%235+%28NSEA+volunteers%29&amp;dates=20270227T063000%2F20270227T103000&amp;details=Help+host+aid+station+%235+for+the+marathon+and+half+marathon.+Task+password%3A+water.+Sign+up%3A+https%3A%2F%2Frunsignup.com%2FRace%2FVolunteer%2FNC%2FWilmington%2FWilmingtonMarathon%2376173&amp;location=McRae+St+near+the+Boys+and+Girls+Club%2C+Wilmington%2C+NC" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AMERICAN RED CROSS TRAINING -->
+    <div class="section flow">
+      <h2>American Red Cross Training</h2>
+      <div class="reminders">
+        <div class="card full">
+          <h3>February Lifeguard Training</h3>
+          <ul class="cal-list">
+            <li><strong>Dates:</strong> February 26th–28th</li>
+            <li><strong>Times:</strong> Friday 4:30–8PM, Saturday and Sunday 8:30AM–6PM</li>
+            <li><strong>Cost:</strong> $250</li>
+          </ul>
+          <div class="event-links">
+            <a href="https://www.signupgenius.com/go/4090A4AACAA29ABF94-68050587-february#/" target="_blank">Register Here</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=American+Red+Cross+Lifeguard+Training&amp;dates=20270226%2F20270301&amp;details=Friday+4%3A30-8PM%2C+Saturday+and+Sunday+8%3A30AM-6PM.+Cost+%24250.+Register%3A+https%3A%2F%2Fwww.signupgenius.com%2Fgo%2F4090A4AACAA29ABF94-68050587-february%23%2F&amp;location=" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WEEKLY SCHEDULE (two weeks, from the Practice Schedule module, approved changes) -->
+    <style>.wk-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray);font-weight:700;margin:14px 0 6px}.wk-note{font-size:12px;color:var(--gray);margin:6px 0 0;line-height:1.45}
+    @media print{.sched-week{break-inside:avoid;page-break-inside:avoid}.wk-label{margin:8px 0 4px}}</style>
+    <div class="section flow">
+      <h2>Practice Schedule — Next Two Weeks</h2>
+      <div class="sched-week">
+      <div class="wk-label" style="margin-top:0">Week 1 · Dec 14 – Dec 20</div>
+      <div class="sched-wrap"><table class="sched">
+        <tr>
+          <th class="group-h">Group</th><th></th>
+          <th>MON<br>12/14</th><th>TUE<br>12/15</th><th>WED<br>12/16</th><th>THU<br>12/17</th><th>FRI<br>12/18</th><th>SAT<br>12/19</th><th>SUN<br>12/20</th>
+        </tr>
+        <tr><td class="group">Splash</td><td class="ampm">PM</td><td class="off">Off</td><td>4:30 - 5:15</td><td>4:30 - 5:15</td><td>4:30 - 5:15</td><td>4:30 - 5:30</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Tidepool</td><td class="ampm">PM</td><td class="event-hl">Off</td><td>4:30 - 6:00</td><td>4:30 - 5:30</td><td>4:30 - 6:00</td><td>4:30 - 5:30</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Riptide</td><td class="ampm">PM</td><td class="event-hl">Off</td><td>5:15 - 6:45</td><td>5:15 - 6:15</td><td>5:15 - 6:45</td><td>5:30 - 7:00</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Breakers</td><td class="ampm">AM</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td>8:30 - 10:00</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td class="event-hl">Off</td><td>5:15 - 6:45</td><td>6:15 - 8:15</td><td>5:15 - 6:45</td><td>5:30 - 7:00</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Surge</td><td class="ampm">AM</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td>5:30 - 7:00</td><td>6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td class="event-hl">Off</td><td>6:15 - 8:15</td><td>6:15 - 8:15</td><td>6:15 - 8:15</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Senior</td><td class="ampm">AM</td><td class="off">Off</td><td class="event-hl">Off</td><td class="off">Off</td><td class="event-hl">Off</td><td>5:30 - 7:00</td><td>6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td class="event-hl">Off</td><td>6:15 - 8:15</td><td class="event-hl">6:15 - 8:15pm</td><td>6:15 - 8:15</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+      </table></div>
+      <p class="wk-note"><strong style="color:var(--coral)">Changes:</strong> No practice for any group on Monday 12/14. Senior morning practice is off Tuesday 12/15 and Thursday 12/17, and Senior swims 6:15–8:15 PM on Wednesday 12/16. Surge and Senior have a holiday-schedule practice Sunday 12/20, 6:30–8:30 AM.</p>
+      </div>
+      <div class="sched-week">
+      <div class="wk-label">Week 2 · Dec 21 – Dec 27 · Christmas / New Year holiday schedule</div>
+      <div class="sched-wrap"><table class="sched">
+        <tr>
+          <th class="group-h">Group</th><th></th>
+          <th>MON<br>12/21</th><th>TUE<br>12/22</th><th>WED<br>12/23</th><th>THU<br>12/24</th><th>FRI<br>12/25</th><th>SAT<br>12/26</th><th>SUN<br>12/27</th>
+        </tr>
+        <tr><td class="group">Splash</td><td class="ampm">PM</td><td class="off">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Tidepool</td><td class="ampm">PM</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Riptide</td><td class="ampm">PM</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Breakers</td><td class="ampm">AM</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="event-hl">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td class="event-hl">4:00 - 5:30</td><td class="event-hl">4:00 - 5:30</td><td class="event-hl">4:00 - 5:30</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Surge</td><td class="ampm">AM</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td class="event-hl">5:30 - 7:00</td><td class="event-hl">5:30 - 7:00</td><td class="event-hl">5:30 - 7:00</td><td class="event-hl">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Senior</td><td class="ampm">AM</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">6:30 - 8:30</td><td class="event-hl">Off</td><td class="event-hl">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td class="event-hl">5:30 - 7:00</td><td class="event-hl">5:30 - 7:00</td><td class="event-hl">5:30 - 7:00</td><td class="event-hl">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+      </table></div>
+      <p class="wk-note"><strong style="color:var(--coral)">Holiday schedule:</strong> No practice for Splash, Tidepool or Riptide this week. Breakers swim 4:00–5:30 PM Monday to Wednesday. Surge and Senior swim 6:30–8:30 AM Monday to Thursday and 5:30–7:00 PM Monday to Wednesday. Everyone is off Christmas Day through Sunday 12/27. Full break details are on the <a href="https://docs.google.com/spreadsheets/d/1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y/edit?usp=sharing" target="_blank" style="color:var(--teal);font-weight:600">Holiday Break Practice Schedules</a> sheet.</p>
+      </div>
+      <p class="sched-footnote">
+        This schedule is unofficial — Captyn is the source of truth for practice times. If the Newsletter and Captyn conflict, go with Captyn, or ask your child's group coach. Times in coral are changes from the usual schedule.
+      </p>
+      <style>
+      .nsea-pcal{margin-top:12px;border:1px solid #E4E7E8;border-left:4px solid #008675;border-radius:6px;background:#FAFBFB;padding:10px 14px}
+      .nsea-pcal .pc-h{font-size:13.5px;font-weight:600;color:#1B2325;margin:0 0 2px}
+      .nsea-pcal .pc-t{font-size:12.5px;color:#676d70;margin:0 0 8px;line-height:1.45}
+      .nsea-pcal .pc-links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}
+      .nsea-pcal .pc-g{white-space:nowrap}
+      .nsea-pcal .pc-g b{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#006A5C;margin-right:4px}
+      .nsea-pcal a{color:#008675;font-weight:600;text-decoration:none;margin-right:6px}
+      @media print{.nsea-pcal{break-inside:avoid;page-break-inside:avoid}.nsea-pcal a{text-decoration:underline}}
+      </style>
+      <div class="nsea-pcal">
+        <div class="pc-h">&#128197; Add practices to your calendar</div>
+        <p class="pc-t">Subscribe once to your group's practice schedule and it stays up to date on its own, including cancellations and time changes (this week plus the next four). Captyn is still the source of truth.</p>
+        <div class="pc-links">
+<span class="pc-g"><b>All groups</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dall" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=all" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Splash</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dsplash" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=splash" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Tidepool</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dtidepool" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=tidepool" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Riptide</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Driptide" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=riptide" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Breakers</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dbreakers" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=breakers" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Surge</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dsurge" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=surge" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Senior</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dsenior" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=senior" target="_blank">iPhone / Outlook</a></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEAM WEBSITE UPDATES & ADDITIONS (permanent block, no section header; bullets from the doc; swapped for the call-to-action banner above on issues where JP asks) -->
+    <div class="section">
+      <div class="card full">
+        <h3>Team Website Updates &amp; Additions</h3>
+        <ul>
+          <li>There are new tools and resources in development, so stay tuned. If you are interested in testing these tools and resources, please email Coach JP (<a href="mailto:jp@nseaswim.com">jp@nseaswim.com</a>).</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- PARKING (permanent full-width tile, every week — its own .quick-tiles so it spans the full width) -->
+    <div class="section quick-tiles" style="margin-bottom:12px">
+      <a class="qt" href="/about/practice-locations/parking/" target="_blank">
+        <span class="qt-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.5 17V7.5h3.2a2.7 2.7 0 0 1 0 5.4H9.5"/></svg></span>
+        <span class="qt-text"><span class="qt-label">Earl Jackson Pool</span><span class="qt-title">Parking Guidelines</span></span>
+        <span class="qt-arrow">↗</span>
+      </a>
+    </div>
+
+    <!-- TEAM CALENDARS & HOLIDAY PRACTICE SCHEDULE (persistent every week, static links — link tiles directly above sponsors) -->
+    <div class="section quick-tiles">
+      <a class="qt" href="/meets/calendar/" target="_blank">
+        <span class="qt-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg></span>
+        <span class="qt-text"><span class="qt-label">2026–2027</span><span class="qt-title">Calendar of Meets &amp; Team Events</span></span>
+        <span class="qt-arrow">↗</span>
+      </a>
+      <a class="qt" href="https://docs.google.com/spreadsheets/d/1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y/edit?usp=sharing" target="_blank">
+        <span class="qt-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4.2 7l15.6 10M4.2 17L19.8 7"/><path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></svg></span>
+        <span class="qt-text"><span class="qt-label">Holidays</span><span class="qt-title">Holiday Break Practice Schedules</span></span>
+        <span class="qt-arrow">↗</span>
+      </a>
+    </div>
+
+    <!-- SPONSORS / FOOTER (static, don't change unless JP says a sponsor changed) -->
+    <div class="footer-sponsors">
+      <div class="footer-label">Sponsors &amp; Friends of NSEA Swim</div>
+      <div class="sponsor-links">
+        <a href="https://www.finisswim.com/" target="_blank">FINIS</a><span>·</span>
+        <a href="https://www.swimmersbest.com/nsea-swim/" target="_blank">SwimmersBest</a><span>·</span>
+        <a href="https://www.tritonwear.com/" target="_blank">TritonWear</a><span>·</span>
+        <a href="http://elementallabs.refr.cc/jpmerchant" target="_blank">LMNT</a><span>·</span>
+        <a href="https://www.swimintel.com" target="_blank">SwimIntel</a><span>·</span>
+        <a href="https://time-drops.com/" target="_blank">Time-Drops</a><span>·</span>
+        <a href="https://www.myswimio.com/" target="_blank">MySwimIO</a><span>·</span>
+        <a href="https://makoswim.io/" target="_blank">MaKoSwim</a>
+      </div>
+      <div class="foot-line">NSEA Swim · Sea Devils — Northside Elite Aquatics — jp@nseaswim.com</div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>
