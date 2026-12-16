@@ -26,6 +26,7 @@
 //   POST /api/account/people/:id/remove                  guardian: take someone off the family
 //   POST /api/account/people/:id/resend                  guardian: email them a new sign-in link
 //   POST /api/account/meetday                            guardian/helper: the family's Meet Day link (made if missing)
+//   POST /api/account/meetday/share   { reset? }         guardian/helper: the view-only relatives link (made if missing; reset = new one)
 //   GET  /api/account/swimmer/:usa, POST .../profile, GET /api/account/schools   My Swimmer (worker/myswimmer.mjs)
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
 import { ELIGIBLE, gateOn } from './families.mjs';
@@ -263,21 +264,34 @@ export async function handleAccount(req, env, url) {
       return json({ ok: true });
     }
 
-    if (method === 'POST' && path === '/meetday') {
+    // The family's own Meet Day link (guest = 0), and the view-only relatives link (guest = 1) from Share Meet Day.
+    if (method === 'POST' && (path === '/meetday' || path === '/meetday/share')) {
       if (me.role === 'swimmer') return fail(403, 'Ask a parent or guardian for the family’s Meet Day link.');
       if (!(await accountAccess(env, me)).family) return fail(403, 'Your family is not linked to an Active or Alumni swimmer yet.');
-      // The family link belongs to a roster family (Captyn email). Use a guardian's, preferring one that already has a link.
+      const guest = path === '/meetday/share' ? 1 : 0;
+      // The link belongs to a roster family (Captyn email). Use a guardian's, preferring one whose family already has a link.
       const r = await env.DB.prepare(
-        `SELECT m.email, rf.family_name, (SELECT token FROM meetday_family_link l WHERE l.email = m.email AND l.revoked_at IS NULL ORDER BY l.id DESC LIMIT 1) AS token
+        `SELECT m.email, rf.family_name, (SELECT token FROM meetday_family_link l WHERE l.email = m.email AND l.revoked_at IS NULL AND l.guest = 0 ORDER BY l.id DESC LIMIT 1) AS token
            FROM members m JOIN roster_family rf ON rf.email = m.email
           WHERE m.household_id = ? AND m.role = 'guardian' AND m.status = 'active' ORDER BY token IS NULL, m.id LIMIT 1`).bind(me.household_id).first();
       if (!r) return fail(404, 'Your family’s Meet Day link has to be made by a coach. Please ask at the pool or email jp@nseaswim.com.');
-      let token = r.token;
+      let token = guest ? null : r.token;
+      if (guest) {
+        const old = (await env.DB.prepare(`SELECT id, token FROM meetday_family_link WHERE email = ? AND revoked_at IS NULL AND guest = 1 ORDER BY id DESC`).bind(r.email).all()).results;
+        if (body.reset && old.length) {
+          // A new relatives link: the old one stops working (and its phones stop getting alerts). The family's own link is untouched.
+          const ids = old.map((x) => x.id);
+          await env.DB.batch(ids.flatMap((id) => [
+            env.DB.prepare(`UPDATE meetday_family_link SET revoked_at = datetime('now') WHERE id = ?`).bind(id),
+            env.DB.prepare(`DELETE FROM meetday_push WHERE link_id = ?`).bind(id),
+          ]));
+        } else if (old.length) token = old[0].token;
+      }
       if (!token) {
         token = rand(24);
-        await env.DB.prepare(`INSERT INTO meetday_family_link (token, email, label, created_by) VALUES (?, ?, ?, ?)`).bind(token, r.email, r.family_name || null, 'account:' + me.email).run();
+        await env.DB.prepare(`INSERT INTO meetday_family_link (token, email, label, created_by, guest) VALUES (?, ?, ?, ?, ?)`).bind(token, r.email, r.family_name || null, 'account:' + me.email, guest).run();
       }
-      return json({ ok: true, url: `${url.origin}/meetday/f/${token}/` });
+      return json({ ok: true, url: `${url.origin}/meetday/f/${token}/`, ...(guest ? { family: r.family_name || '' } : {}) });
     }
 
     // ----- guardians manage their family -----
