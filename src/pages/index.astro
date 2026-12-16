@@ -22,7 +22,7 @@ const featured = ['/times/data-hub/', '/meets/calendar/', '/times/top-times/swim
   <div class="two">
     <div>
       <h2>Upcoming deadlines</h2>
-      <iframe class="embed" src="https://events.nseaswimteam.com/widget/" title="Upcoming deadlines" style="height:420px" loading="lazy"></iframe>
+      <iframe class="embed" id="deadlines-frame" src="https://events.nseaswimteam.com/widget/" title="Upcoming deadlines" style="height:420px" loading="lazy"></iframe>
     </div>
     <div>
       <h2>About NSEA Swim</h2>
@@ -41,9 +41,14 @@ const featured = ['/times/data-hub/', '/meets/calendar/', '/times/top-times/swim
   <iframe class="embed" id="thought-frame" src="/embeds/thought-of-the-month.html?view=current&archive=%2Ffamilies%2Fnewsletter%2Fthought-of-the-month%2F" title="Thought of the Month" style="height:340px" loading="lazy"></iframe>
   <script>
     // The widget reports its own height so the tile never clips or leaves a gap (phones stack it taller).
+    // The deadlines widget does the same, so it never scrolls inside its own box.
     const tf = document.getElementById('thought-frame');
+    const df = document.getElementById('deadlines-frame');
     window.addEventListener('message', (e) => {
-      if (e.source === tf?.contentWindow && e.data && e.data.type === 'nsea-thoughts-height') tf.style.height = Math.ceil(e.data.height) + 8 + 'px';
+      const d = e.data;
+      if (!d || typeof d.height !== 'number') return;
+      if (e.source === tf?.contentWindow && d.type === 'nsea-thoughts-height') tf.style.height = Math.ceil(d.height) + 8 + 'px';
+      if (e.source === df?.contentWindow && d.type === 'nsea-widget-height') df.style.height = Math.min(4000, Math.ceil(d.height) + 4) + 'px';
     });
   </script>
 
