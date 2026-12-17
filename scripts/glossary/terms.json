@@ -71,7 +71,7 @@
   "slug": "aaaa",
   "term": "\"AAAA\"",
   "aka": [],
-  "body": "An \"AAAA\" time, the fastest of USA Swimming's Age Group Motivational Times (2024–2028 set). NSEA’s [Check My Time](/times/standards/check-my-time/) shows how close a swim is. See NSEA’s [Time Standards](/times/standards/) pages.",
+  "body": "An \"AAAA\" time, the fastest of USA Swimming's Age Group Motivational Times (2024–2028 set). NSEA’s [Check My Time](/times/data-hub/?tab=compare) shows how close a swim is. See NSEA’s [Time Standards](/times/standards/) pages.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -276,7 +276,7 @@
   "slug": "backstroke",
   "term": "Backstroke",
   "aka": [],
-  "body": "One of the 4 competitive strokes, swum on the back. Backstroke is the first stroke in the medley relay and the second in the IM. Races are 50, 100 and 200 (25 for some 8 & under events). Backstroke starts in the water. See NSEA’s [Backstroke biomechanics](/training/biomechanics/backstroke/).",
+  "body": "One of the 4 competitive strokes, swum on the back. Backstroke is the first stroke in the medley relay and the second in the IM. Races are 50, 100 and 200 (25 for some 8 & under events). Backstroke starts in the water.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -405,7 +405,7 @@
   "slug": "breaststroke",
   "term": "Breaststroke",
   "aka": [],
-  "body": "One of the 4 competitive strokes. Breaststroke is the second stroke in the medley relay and the third in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall. See NSEA’s [Breaststroke biomechanics](/training/biomechanics/breaststroke/).",
+  "body": "One of the 4 competitive strokes. Breaststroke is the second stroke in the medley relay and the third in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -435,7 +435,7 @@
   "aka": [
    "Fly"
   ],
-  "body": "One of the 4 competitive strokes, nicknamed fly. Butterfly is the third stroke in the medley relay and the first in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall. See NSEA’s [Butterfly biomechanics](/training/biomechanics/butterfly/).",
+  "body": "One of the 4 competitive strokes, nicknamed fly. Butterfly is the third stroke in the medley relay and the first in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -547,7 +547,7 @@
   "slug": "check-my-time",
   "term": "Check My Time",
   "aka": [],
-  "body": "An NSEA tool: enter a time and see which standards it meets and how far it is from the next. See [Check My Time](/times/standards/check-my-time/).",
+  "body": "An NSEA tool, now the Compare tab of the Data Hub: enter or pick a time and see which standards it meets and how far it is from the next. See [Check My Time](/times/data-hub/?tab=compare).",
   "url": "",
   "url_label": "",
   "tags": [
@@ -1225,7 +1225,7 @@
   "aka": [
    "Free"
   ],
-  "body": "One of the 4 competitive strokes, nicknamed free. Any stroke is allowed, but nearly everyone swims front crawl. Freestyle is the last stroke in the medley relay and the IM. Races are 50, 100, 200, 500/400, 1000/800 and 1650/1500 (yards/meters). See NSEA’s [Freestyle biomechanics](/training/biomechanics/freestyle/).",
+  "body": "One of the 4 competitive strokes, nicknamed free. Any stroke is allowed, but nearly everyone swims front crawl. Freestyle is the last stroke in the medley relay and the IM. Races are 50, 100, 200, 500/400, 1000/800 and 1650/1500 (yards/meters). ",
   "url": "",
   "url_label": "",
   "tags": [
@@ -1280,7 +1280,7 @@
   "slug": "goals",
   "term": "Goals",
   "aka": [],
-  "body": "The short- and long-term targets a swimmer works toward, often goal times. NSEA’s [Race Planner](/training/race-planner/) and [Check My Time](/times/standards/check-my-time/) help set them.",
+  "body": "The short- and long-term targets a swimmer works toward, often goal times. NSEA’s [Race Planner](/training/race-planner/) and [Check My Time](/times/data-hub/?tab=compare) help set them.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -1416,7 +1416,7 @@
   "aka": [
    "Individual Medley"
   ],
-  "body": "Individual Medley: one swimmer swims all 4 strokes in the order butterfly, backstroke, breaststroke, freestyle. Races are 100 (short course), 200 and 400. See NSEA’s [IMX / IMR](/times/standards/imx-imr/about/).",
+  "body": "Individual Medley: one swimmer swims all 4 strokes in the order butterfly, backstroke, breaststroke, freestyle. Races are 100 (short course), 200 and 400. See NSEA’s [IMX / IMR](/times/imx-imr/) page.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -1434,7 +1434,7 @@
    "IM Xtreme",
    "IM Ready"
   ],
-  "body": "USA Swimming's IMX (IM Xtreme) challenge scores a set of 5 events across all strokes; IMR (IM Ready) is the version for younger swimmers. See NSEA’s [About IMX / IMR](/times/standards/imx-imr/about/) and the [IMX / IMR Progress Board](/times/imx-imr/).",
+  "body": "USA Swimming's IMX (IM Xtreme) challenge scores a set of 5 events across all strokes; IMR (IM Ready) is the version for younger swimmers. See NSEA’s [IMX / IMR](/times/imx-imr/) page and progress board.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -2007,7 +2007,7 @@
   "slug": "negative-split",
   "term": "Negative Split",
   "aka": [],
-  "body": "Swimming the second half of a race (or set) faster than the first. See NSEA’s [Race Pacing](/training/same/education/race-pacing/).",
+  "body": "Swimming the second half of a race (or set) faster than the first. NSEA’s [Race Planner](/training/race-planner/) can plan it.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -2479,7 +2479,7 @@
    "Cuts",
    "Time cuts"
   ],
-  "body": "The times a swimmer must have swum to enter a meet or an event. See NSEA’s [Time Standards](/times/standards/) and [Check My Time](/times/standards/check-my-time/).",
+  "body": "The times a swimmer must have swum to enter a meet or an event. See NSEA’s [Time Standards](/times/standards/) and [Check My Time](/times/data-hub/?tab=compare).",
   "url": "",
   "url_label": "",
   "tags": [
@@ -2929,7 +2929,7 @@
    "Short Course States",
    "Long Course States"
   ],
-  "body": "The North Carolina Swimming championship meets. NC Swimming holds an Age Group Championships and a Senior Championships for both short course (late winter) and long course (summer). Qualifying times are required. See NSEA’s [NC Age Group](/times/standards/nc-age-group/) and [NC Senior](/times/standards/nc-senior/) standards.",
+  "body": "The North Carolina Swimming championship meets. NC Swimming holds an Age Group Championships and a Senior Championships for both short course (late winter) and long course (summer). Qualifying times are required. See NSEA’s [NC Age Group](/times/data-hub/?tab=compare&series=NC_SC_AG&age=12) and [NC Senior](/times/data-hub/?tab=compare&series=NC_SC_SR&age=16) standards.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -2984,7 +2984,7 @@
   "slug": "stroke",
   "term": "Stroke",
   "aka": [],
-  "body": "There are 4 competitive strokes: butterfly, backstroke, breaststroke and freestyle. Also one arm cycle, as in \"stroke count\". See NSEA’s [Biomechanics](/training/biomechanics/) pages.",
+  "body": "There are 4 competitive strokes: butterfly, backstroke, breaststroke and freestyle. Also one arm cycle, as in \"stroke count\".",
   "url": "",
   "url_label": "",
   "tags": [
@@ -3015,7 +3015,7 @@
    "Distance per stroke",
    "DPS"
   ],
-  "body": "How many stroke cycles a swimmer takes per minute (tempo). With stroke count and distance per stroke, it explains where speed comes from. See NSEA’s [Reading the Metrics](/training/biomechanics/metrics/).",
+  "body": "How many stroke cycles a swimmer takes per minute (tempo). With stroke count and distance per stroke, it explains where speed comes from.",
   "url": "",
   "url_label": "",
   "tags": [
@@ -3104,7 +3104,7 @@
   "slug": "team-records",
   "term": "Team Records",
   "aka": [],
-  "body": "The fastest times in team history for each age group and event. See NSEA’s [Team Records](/times/records/) and [Records Set This Season](/times/records/this-season/).",
+  "body": "The fastest times in team history for each age group and event. See NSEA’s [Team Records](/times/records/) and [Records Set This Season](/times/achievements/).",
   "url": "",
   "url_label": "",
   "tags": [

@@ -52,7 +52,7 @@ INSERT INTO glossary_terms (slug, term, aka, body, url, url_label, tags, related
 Championship Finals', 'In a prelims & finals meet, the fastest 8 (or 10) swimmers from prelims, racing for places 1–8. Swum after the B final. See NSEA’s [Prelims & Finals Guide](/meets/prelims-finals/).', '', '', 'prelims-finals', 'b-final,c-final,prelims-finals', 'seed', 'seed'),
   ('aa', '"AA"', '', 'A "AA" time. One of USA Swimming''s Age Group Motivational Times. The current set covers 2024–2028 and runs, slowest to fastest, B, BB, A, AA, AAA, AAAA, by age group, gender, event and course. See NSEA’s [Time Standards](/times/standards/) pages.', '', '', 'times', 'nagms,time-standard,check-my-time', 'seed', 'seed'),
   ('aaa', '"AAA"', '', 'A "AAA" time. One of USA Swimming''s Age Group Motivational Times. The current set covers 2024–2028 and runs, slowest to fastest, B, BB, A, AA, AAA, AAAA, by age group, gender, event and course. See NSEA’s [Time Standards](/times/standards/) pages.', '', '', 'times', 'nagms,time-standard,check-my-time', 'seed', 'seed'),
-  ('aaaa', '"AAAA"', '', 'An "AAAA" time, the fastest of USA Swimming''s Age Group Motivational Times (2024–2028 set). NSEA’s [Check My Time](/times/standards/check-my-time/) shows how close a swim is. See NSEA’s [Time Standards](/times/standards/) pages.', '', '', 'times', 'nagms,time-standard,check-my-time', 'seed', 'seed'),
+  ('aaaa', '"AAAA"', '', 'An "AAAA" time, the fastest of USA Swimming''s Age Group Motivational Times (2024–2028 set). NSEA’s [Check My Time](/times/data-hub/?tab=compare) shows how close a swim is. See NSEA’s [Time Standards](/times/standards/) pages.', '', '', 'times', 'nagms,time-standard,check-my-time', 'seed', 'seed'),
   ('achievements-by-season', 'Achievements by Season', '', 'NSEA''s season-by-season record of qualifiers, finishes, records and team honors. See [Achievements by Season](/times/achievements/).', '', '', 'times,nsea', '', 'seed', 'seed'),
   ('add-up-or-aggregate-time', 'Add Up or Aggregate Time', '', 'Times achieved by 4 swimmers in individual events, which are added together to arrive at a provable relay entry time.', '', '', 'times', '', 'seed', 'seed'),
   ('age-group', 'Age Group', '', 'Swimmers are grouped by age for racing and awards. USA Swimming''s national age groups are 10 & under, 11–12, 13–14, 15–16 and 17–18. North Carolina meets often add an 8 & under group. A swimmer''s age for a meet is their age on the first day of the meet. See NSEA’s [Time Standards](/times/standards/) for age-group standards.', '', '', 'times', '', 'seed', 'seed'),
@@ -70,7 +70,7 @@ Badges', 'Digital patches NSEA swimmers earn for milestones, such as first meets
   ('b', '"B"', '', 'A "B" time. One of USA Swimming''s Age Group Motivational Times. The current set covers 2024–2028 and runs, slowest to fastest, B, BB, A, AA, AAA, AAAA, by age group, gender, event and course. See NSEA’s [Time Standards](/times/standards/) pages.', '', '', 'start-here,times', 'nagms,time-standard,check-my-time', 'seed', 'seed'),
   ('b-final', 'B Final', 'Consolation Final
 Consolation Finals', 'In a prelims & finals meet, the next 8 swimmers after the A final, racing for places 9–16. A B finalist cannot place higher than 9th, whatever the time. See NSEA’s [Prelims & Finals Guide](/meets/prelims-finals/).', '', '', 'prelims-finals', 'a-final,c-final,prelims-finals', 'seed', 'seed'),
-  ('backstroke', 'Backstroke', '', 'One of the 4 competitive strokes, swum on the back. Backstroke is the first stroke in the medley relay and the second in the IM. Races are 50, 100 and 200 (25 for some 8 & under events). Backstroke starts in the water. See NSEA’s [Backstroke biomechanics](/training/biomechanics/backstroke/).', '', '', 'start-here,rules', '', 'seed', 'seed'),
+  ('backstroke', 'Backstroke', '', 'One of the 4 competitive strokes, swum on the back. Backstroke is the first stroke in the medley relay and the second in the IM. Races are 50, 100 and 200 (25 for some 8 & under events). Backstroke starts in the water.', '', '', 'start-here,rules', '', 'seed', 'seed'),
   ('bb', '"BB"', '', 'A "BB" time. One of USA Swimming''s Age Group Motivational Times. The current set covers 2024–2028 and runs, slowest to fastest, B, BB, A, AA, AAA, AAAA, by age group, gender, event and course. See NSEA’s [Time Standards](/times/standards/) pages.', '', '', 'times', 'nagms,time-standard,check-my-time', 'seed', 'seed'),
   ('beep', 'Beep', '', 'The starting sound from an electronic computerized timing system.', '', '', 'rules', '', 'seed', 'seed'),
   ('bell-lap', 'Bell Lap', '', 'In distance freestyle, the bell rung when the leading swimmer has 2 lengths plus 5 to go.', '', '', 'rules', '', 'seed', 'seed'),
@@ -80,10 +80,10 @@ Consolation Finals', 'In a prelims & finals meet, the next 8 swimmers after the 
   ('bonus-event', 'Bonus Event', 'Bonus Event Swim', 'An extra event some meets let a swimmer enter without the usual qualifying time, once they have qualified in another event.', '', '', 'times', '', 'seed', 'seed'),
   ('bonus-time-standard', 'Bonus Time Standard', '', 'The time a meet sets for its bonus events.', '', '', 'times', '', 'seed', 'seed'),
   ('bottom', 'Bottom', '', 'The floor of the pool. Depths are marked on the deck and walls.', '', '', 'training', '', 'seed', 'seed'),
-  ('breaststroke', 'Breaststroke', '', 'One of the 4 competitive strokes. Breaststroke is the second stroke in the medley relay and the third in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall. See NSEA’s [Breaststroke biomechanics](/training/biomechanics/breaststroke/).', '', '', 'start-here,rules', '', 'seed', 'seed'),
+  ('breaststroke', 'Breaststroke', '', 'One of the 4 competitive strokes. Breaststroke is the second stroke in the medley relay and the third in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall.', '', '', 'start-here,rules', '', 'seed', 'seed'),
   ('bullpen', 'Bullpen', 'Bull Pen
 Staging area', 'The area where swimmers wait to be lined up in heat and lane order before their race. Common at meets for younger swimmers.', '', '', 'meet-day', '', 'seed', 'seed'),
-  ('butterfly', 'Butterfly', 'Fly', 'One of the 4 competitive strokes, nicknamed fly. Butterfly is the third stroke in the medley relay and the first in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall. See NSEA’s [Butterfly biomechanics](/training/biomechanics/butterfly/).', '', '', 'start-here,rules', '', 'seed', 'seed'),
+  ('butterfly', 'Butterfly', 'Fly', 'One of the 4 competitive strokes, nicknamed fly. Butterfly is the third stroke in the medley relay and the first in the IM. Races are 50, 100 and 200. Both hands must touch together at each wall.', '', '', 'start-here,rules', '', 'seed', 'seed'),
   ('button', 'Button', '', 'The backup timing button timers press when their swimmer finishes, in case the touch pad misses the touch.', '', '', 'officials', '', 'seed', 'seed'),
   ('c-final', 'C Final', 'Bonus Heat
 Bonus Final
@@ -94,7 +94,7 @@ Hat', 'The latex or silicone cap swimmers wear. NSEA swimmers wear team caps at 
   ('captyn', 'Captyn', '', 'The registration and billing system NSEA uses: membership, fees, meet opt-ins and team messages. See NSEA’s [How-To Guides](/families/how-to/).', '', '', 'start-here,nsea', 'opt-in', 'seed', 'seed'),
   ('carpool-board', 'Carpool Board', '', 'NSEA''s members-only board for sharing rides to practice and meets. See the [Carpool Board](/families/carpool/).', '', '', 'nsea', '', 'seed', 'seed'),
   ('championship-meet', 'Championship Meet', '', 'The big meet at the end of a season. Qualifying times are usually required.', '', '', 'meet-types', '', 'seed', 'seed'),
-  ('check-my-time', 'Check My Time', '', 'An NSEA tool: enter a time and see which standards it meets and how far it is from the next. See [Check My Time](/times/standards/check-my-time/).', '', '', 'times,nsea', 'time-standard,nagms', 'seed', 'seed'),
+  ('check-my-time', 'Check My Time', '', 'An NSEA tool, now the Compare tab of the Data Hub: enter or pick a time and see which standards it meets and how far it is from the next. See [Check My Time](/times/data-hub/?tab=compare).', '', '', 'times,nsea', 'time-standard,nagms', 'seed', 'seed'),
   ('chlorine', 'Chlorine', '', 'The chemical most pools use to keep the water clean. Rinse off after practice and use a swim shampoo to protect hair and skin.', '', '', 'training', '', 'seed', 'seed');
 
 INSERT INTO glossary_terms (slug, term, aka, body, url, url_label, tags, related, created_by, updated_by) VALUES
@@ -159,13 +159,13 @@ INSERT INTO glossary_terms (slug, term, aka, body, url, url_label, tags, related
   ('flip-turn', 'Flip Turn', 'Open turn', 'The somersault turn used in freestyle and backstroke. Breaststroke and butterfly use an open (two-hand touch) turn.', '', '', 'rules,training', '', 'seed', 'seed'),
   ('format', 'Format', '', 'How a meet is run: the order of events and whether it is timed finals or prelims & finals.', '', '', 'meet-types', '', 'seed', 'seed'),
   ('free-assessment', 'Free Assessment', '', 'How new swimmers join NSEA: a short, free in-water assessment so coaches can place them in the right group. See [Free Assessment](/programs/join/).', '', '', 'start-here,nsea', 'practice-groups', 'seed', 'seed'),
-  ('freestyle', 'Freestyle', 'Free', 'One of the 4 competitive strokes, nicknamed free. Any stroke is allowed, but nearly everyone swims front crawl. Freestyle is the last stroke in the medley relay and the IM. Races are 50, 100, 200, 500/400, 1000/800 and 1650/1500 (yards/meters). See NSEA’s [Freestyle biomechanics](/training/biomechanics/freestyle/).', '', '', 'start-here,rules', '', 'seed', 'seed'),
+  ('freestyle', 'Freestyle', 'Free', 'One of the 4 competitive strokes, nicknamed free. Any stroke is allowed, but nearly everyone swims front crawl. Freestyle is the last stroke in the medley relay and the IM. Races are 50, 100, 200, 500/400, 1000/800 and 1650/1500 (yards/meters). ', '', '', 'start-here,rules', '', 'seed', 'seed'),
   ('fundraiser', 'Fundraiser', '', 'A team activity to raise money, involving swimmers and families.', '', '', 'orgs', '', 'seed', 'seed'),
   ('futures-championships', 'Futures', 'TYR Futures Championships
 Futures Championships', 'A USA Swimming summer championship, held at several sites at once in late July, between Sectionals and Junior Nationals. Qualifying times are required. The 2027 meet includes a site in Cary, NC. See NSEA’s [National Meet Qualifiers](/times/standards/national-qualifiers/).', 'https://www.usaswimming.org/times/time-standards', 'USA Swimming time standards', 'meet-types', '', 'seed', 'seed'),
   ('gallery', 'Gallery', 'Stands
 Bleachers', 'The spectator seating at a pool.', '', '', 'meet-day', '', 'seed', 'seed'),
-  ('goals', 'Goals', '', 'The short- and long-term targets a swimmer works toward, often goal times. NSEA’s [Race Planner](/training/race-planner/) and [Check My Time](/times/standards/check-my-time/) help set them.', '', '', 'training', '', 'seed', 'seed'),
+  ('goals', 'Goals', '', 'The short- and long-term targets a swimmer works toward, often goal times. NSEA’s [Race Planner](/training/race-planner/) and [Check My Time](/times/data-hub/?tab=compare) help set them.', '', '', 'training', '', 'seed', 'seed'),
   ('goggles', 'Goggles', '', 'Eye protection that keeps water out and lets swimmers see underwater. Always bring a spare pair to meets.', '', '', 'start-here,gear', '', 'seed', 'seed'),
   ('heat-award', 'Heat Award', '', 'A ribbon or prize for winning a heat. Some age group meets give them.', '', '', 'meet-day', '', 'seed', 'seed'),
   ('heat-sheet', 'Heat Sheet', 'Meet program', 'The list of every event, heat and lane for a session, published just before or at the meet (often in the Meet Mobile app). NSEA’s [Meet Day](/account/) shows our swimmers'' heats and lanes. For a full walkthrough, see the [Guide to Swim Meets](/meets/guide/).', '', '', 'start-here,meet-day', 'psych-sheet,meet-day,meet-mobile', 'seed', 'seed'),
@@ -175,11 +175,11 @@ Bleachers', 'The spectator seating at a pool.', '', '', 'meet-day', '', 'seed', 
   ('horn', 'Horn', '', 'The electronic start signal (beep and strobe) used with automatic timing.', '', '', 'rules', '', 'seed', 'seed'),
   ('hy-tek', 'Hy-Tek', 'Meet Manager', 'The meet software most U.S. meets run on (Meet Manager) and team software. Event files and results files come from it.', '', '', 'meet-day,officials', '', 'seed', 'seed'),
   ('illegal', 'Illegal', '', 'Against the rules; an illegal stroke, turn or finish leads to a disqualification.', '', '', 'rules', '', 'seed', 'seed'),
-  ('im', 'IM', 'Individual Medley', 'Individual Medley: one swimmer swims all 4 strokes in the order butterfly, backstroke, breaststroke, freestyle. Races are 100 (short course), 200 and 400. See NSEA’s [IMX / IMR](/times/standards/imx-imr/about/).', '', '', 'start-here,rules', '', 'seed', 'seed'),
+  ('im', 'IM', 'Individual Medley', 'Individual Medley: one swimmer swims all 4 strokes in the order butterfly, backstroke, breaststroke, freestyle. Races are 100 (short course), 200 and 400. See NSEA’s [IMX / IMR](/times/imx-imr/) page.', '', '', 'start-here,rules', '', 'seed', 'seed'),
   ('imx-imr', 'IMX / IMR', 'IMX
 IMR
 IM Xtreme
-IM Ready', 'USA Swimming''s IMX (IM Xtreme) challenge scores a set of 5 events across all strokes; IMR (IM Ready) is the version for younger swimmers. See NSEA’s [About IMX / IMR](/times/standards/imx-imr/about/) and the [IMX / IMR Progress Board](/times/imx-imr/).', '', '', 'times,nsea', '', 'seed', 'seed'),
+IM Ready', 'USA Swimming''s IMX (IM Xtreme) challenge scores a set of 5 events across all strokes; IMR (IM Ready) is the version for younger swimmers. See NSEA’s [IMX / IMR](/times/imx-imr/) page and progress board.', '', '', 'times,nsea', '', 'seed', 'seed'),
   ('intersquad-meet', 'Intersquad Meet', 'Intrasquad meet', 'A meet among swimmers from the same team, such as NSEA''s Polar Plunge.', '', '', 'meet-types', '', 'seed', 'seed'),
   ('interval', 'Interval', 'Send-off', 'The time allowed for each swim in a practice set, including rest. "10 x 100 on 1:30" means start a new 100 every 90 seconds. See [How to Read the Pace Clock](/training/pace-clock/).', '', '', 'start-here,training', '', 'seed', 'seed'),
   ('invitational', 'Invitational', '', 'A meet the host team invites other teams to. Most NSEA meets are invitationals.', '', '', 'meet-types', '', 'seed', 'seed'),
@@ -234,7 +234,7 @@ National Championships', 'USA Swimming''s top summer long course championship (2
   ('nc-swimming', 'NC Swimming', 'NCS
 North Carolina Swimming', 'North Carolina Swimming (NCS): the USA Swimming LSC for most of North Carolina, and NSEA''s LSC. It sanctions meets and runs the state championships.', 'https://www.ncswim.org', 'NC Swimming', 'orgs', 'lsc,states', 'seed', 'seed'),
   ('ncaa', 'NCAA', '', 'National Collegiate Athletic Association: the main college sports body. College swimming is short course yards, in Division I, II and III. See NSEA’s [College Swimmers](/about/alumni/college-swimmers/).', 'https://www.ncaa.com/sports/swimming-diving-men', 'NCAA swimming', 'orgs', '', 'seed', 'seed'),
-  ('negative-split', 'Negative Split', '', 'Swimming the second half of a race (or set) faster than the first. See NSEA’s [Race Pacing](/training/same/education/race-pacing/).', '', '', 'times,training', 'split,race-planner', 'seed', 'seed'),
+  ('negative-split', 'Negative Split', '', 'Swimming the second half of a race (or set) faster than the first. NSEA’s [Race Planner](/training/race-planner/) can plan it.', '', '', 'times,training', 'split,race-planner', 'seed', 'seed'),
   ('newsletter', 'Newsletter', '', 'NSEA''s weekly family newsletter: schedule changes, events and deadlines, recaps and swimming news. See the [Current Issue](/families/newsletter/current/).', '', '', 'start-here,nsea', '', 'seed', 'seed'),
   ('ngb', 'NGB', 'National Governing Body', 'National Governing Body. USA Swimming is the NGB for swimming in the United States.', '', '', 'orgs', '', 'seed', 'seed'),
   ('non-conforming-time', 'Non-Conforming Time', '', 'A time from a different course (for example a yards time used to enter a meters meet). Some meets accept them, some don''t.', '', '', 'times', '', 'seed', 'seed'),
@@ -281,7 +281,7 @@ P/F', 'A meet with two sessions a day. Everyone swims prelims in the morning; th
   ('pull-buoy', 'Pull Buoy', '', 'A foam float held between the legs so a swimmer can practice the pull (arms) without kicking.', '', '', 'training,gear', '', 'seed', 'seed'),
   ('pullout', 'Pullout', '', 'The single underwater arm pull, dolphin kick and breaststroke kick allowed after each start and turn in breaststroke.', '', '', 'rules', '', 'seed', 'seed'),
   ('qualifying-times', 'Qualifying Times', 'Cuts
-Time cuts', 'The times a swimmer must have swum to enter a meet or an event. See NSEA’s [Time Standards](/times/standards/) and [Check My Time](/times/standards/check-my-time/).', '', '', 'times', '', 'seed', 'seed'),
+Time cuts', 'The times a swimmer must have swum to enter a meet or an event. See NSEA’s [Time Standards](/times/standards/) and [Check My Time](/times/data-hub/?tab=compare).', '', '', 'times', '', 'seed', 'seed'),
   ('race', 'Race', '', 'One swim in competition: a prelim, a final or a timed final.', '', '', 'meet-day', '', 'seed', 'seed'),
   ('race-planner', 'Race Planner', '', 'An NSEA tool that turns a goal time into target splits for each part of the race. See the [Race Planner](/training/race-planner/).', '', '', 'training,nsea', 'split,negative-split,goals', 'seed', 'seed'),
   ('ready-room', 'Ready Room', '', 'A room near the pool where finalists gather before being marched out for a final.', '', '', 'meet-day,prelims-finals', '', 'seed', 'seed'),
@@ -327,23 +327,23 @@ Age Group Championships
 LSC Championships
 State Championships
 Short Course States
-Long Course States', 'The North Carolina Swimming championship meets. NC Swimming holds an Age Group Championships and a Senior Championships for both short course (late winter) and long course (summer). Qualifying times are required. See NSEA’s [NC Age Group](/times/standards/nc-age-group/) and [NC Senior](/times/standards/nc-senior/) standards.', '', '', 'meet-types', 'lsc,nc-swimming,qualifying-times,zones', 'seed', 'seed'),
+Long Course States', 'The North Carolina Swimming championship meets. NC Swimming holds an Age Group Championships and a Senior Championships for both short course (late winter) and long course (summer). Qualifying times are required. See NSEA’s [NC Age Group](/times/data-hub/?tab=compare&series=NC_SC_AG&age=12) and [NC Senior](/times/data-hub/?tab=compare&series=NC_SC_SR&age=16) standards.', '', '', 'meet-types', 'lsc,nc-swimming,qualifying-times,zones', 'seed', 'seed'),
   ('step-down', 'Step-Down', '', 'The command for swimmers to step off the blocks, usually because something needs fixing before the start.', '', '', 'rules', '', 'seed', 'seed'),
   ('still-water', 'Still Water', '', 'Calm water with no waves or current.', '', '', 'training', '', 'seed', 'seed'),
   ('streamline', 'Streamline', '', 'The tight, arms-overhead body position used off every start and wall: the fastest shape in the water.', '', '', 'start-here,rules,training', '', 'seed', 'seed'),
-  ('stroke', 'Stroke', '', 'There are 4 competitive strokes: butterfly, backstroke, breaststroke and freestyle. Also one arm cycle, as in "stroke count". See NSEA’s [Biomechanics](/training/biomechanics/) pages.', '', '', 'rules', '', 'seed', 'seed'),
+  ('stroke', 'Stroke', '', 'There are 4 competitive strokes: butterfly, backstroke, breaststroke and freestyle. Also one arm cycle, as in "stroke count".', '', '', 'rules', '', 'seed', 'seed'),
   ('stroke-judge', 'Stroke Judge', 'Stroke and turn judge', 'The official who walks the side of the pool (or watches the turns) to check strokes, turns and finishes are legal, and reports any infraction to the referee.', '', '', 'officials', '', 'seed', 'seed'),
   ('stroke-rate', 'Stroke Rate', 'Tempo
 Stroke count
 Distance per stroke
-DPS', 'How many stroke cycles a swimmer takes per minute (tempo). With stroke count and distance per stroke, it explains where speed comes from. See NSEA’s [Reading the Metrics](/training/biomechanics/metrics/).', '', '', 'training', '', 'seed', 'seed'),
+DPS', 'How many stroke cycles a swimmer takes per minute (tempo). With stroke count and distance per stroke, it explains where speed comes from.', '', '', 'training', '', 'seed', 'seed'),
   ('submitted-time', 'Submitted Time', 'Entry time', 'The time used to enter a meet. It must be a time the swimmer has actually swum in an official meet.', '', '', 'times', '', 'seed', 'seed'),
   ('suit', 'Suit', 'Swimsuit', 'What a swimmer races in. Practice suits are tougher; racing suits are tighter, and "tech suits" are high-end racing suits with rules of their own. See [Tech Suit](#tech-suit).', '', '', 'gear', '', 'seed', 'seed'),
   ('swim-a-thon', 'Swim-A-Thon', '', 'A pledge-based fundraiser where swimmers swim as many lengths as they can, run by clubs under a USA Swimming program.', '', '', 'orgs', '', 'seed', 'seed'),
   ('swim-off', 'Swim-off', '', 'A race to break a tie for the last spot in a final (or for an alternate spot). It is an official swim, so it counts as a time.', '', '', 'prelims-finals', '', 'seed', 'seed'),
   ('taper', 'Taper', '', 'Cutting back training in the days or weeks before a championship meet so swimmers race rested. Older swimmers taper for their end-of-season meet.', '', '', 'start-here,training', '', 'seed', 'seed'),
   ('team', 'Team', '', 'A USA Swimming club that competes for team points at meets.', '', '', 'orgs', '', 'seed', 'seed'),
-  ('team-records', 'Team Records', '', 'The fastest times in team history for each age group and event. See NSEA’s [Team Records](/times/records/) and [Records Set This Season](/times/records/this-season/).', '', '', 'times', '', 'seed', 'seed'),
+  ('team-records', 'Team Records', '', 'The fastest times in team history for each age group and event. See NSEA’s [Team Records](/times/records/) and [Records Set This Season](/times/achievements/).', '', '', 'times', '', 'seed', 'seed'),
   ('tech-suit', 'Tech Suit', 'Technical suit
 Racing suit', 'A high-end racing suit made of special fabric, worn for championship meets. USA Swimming does not allow swimmers 12 & under to wear tech suits at its meets (since September 2020), apart from a short list of exceptions. See NSEA’s [Tech Suit Guide](/families/team-store/tech-suit-guide/) before buying.', 'https://www.usaswimming.org/docs/default-source/rules-regulations/tech-suit-restrictions/12-under-restricted-suits-12-2-20.pdf', 'USA Swimming 12 & under suit rule', 'gear', '', 'seed', 'seed'),
   ('technique-change', 'Technique Change Tank', 'Technique change', 'NSEA''s model of how long it takes a new skill to stick, shown as a tank that fills with good repetitions. See [How Long Does a Technique Change Take?](/training/technique-change/).', '', '', 'training,nsea', '', 'seed', 'seed'),

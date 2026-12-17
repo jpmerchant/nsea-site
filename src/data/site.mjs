@@ -220,7 +220,7 @@ const RELATED = {
   '/meets/guide/': ['/meets/prelims-finals/', '/meets/calendar/', '/families/carpool/', '/meets/recaps/', '/families/new-families/glossary/'],
   '/meets/prelims-finals/': ['/meets/guide/', '/meets/calendar/', '/meets/uniform/', '/families/new-families/glossary/'],
   '/families/new-families/glossary/': ['/meets/guide/', '/meets/prelims-finals/', '/times/standards/understanding/', '/families/new-families/faq/'],
-  '/times/standards/understanding/': ['/times/standards/check-my-time/', '/times/standards/compare-by-age-group/', '/families/new-families/glossary/'],
+  '/times/standards/understanding/': ['/times/data-hub/', '/times/standards/compare-by-age-group/', '/families/new-families/glossary/'],
   '/training/zones/': ['/training/rpe/', '/training/race-planner/', '/training/pace-clock/'],
   '/training/rpe/': ['/training/zones/'],
   '/training/pace-clock/': ['/training/zones/', '/training/race-planner/'],
