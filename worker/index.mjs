@@ -16,12 +16,16 @@ import { runCheck } from './schedule.mjs';
 import { handleThanksPublic } from './thanks.mjs';
 import { handleRoads } from './roads.mjs';
 import { runMeetReminders } from './coaching.mjs';
+import { handleAlerts, handleAppPage, runAlertWatch } from './alerts.mjs';
 import { runDaily as coachDaily, runChatTick, runReminders, coachFeed } from './coachsched.mjs';
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/account/')) return handleAccount(req, env, url);
+    if (url.pathname.startsWith('/api/alerts/')) return handleAlerts(req, env, url);
+    // The NSEA Swim Home Screen app's set-up page (/app/<token>/, worker/alerts.mjs); /app/ icons are static files.
+    if (url.pathname.startsWith('/app/')) return handleAppPage(req, env, url);
     if (url.pathname === '/api/forms' || url.pathname.startsWith('/api/forms/')) return handleForms(req, env, url);
     if (url.pathname.startsWith('/api/carpool/')) return handleCarpool(req, env, url);
     if (url.pathname.startsWith('/api/assessment/')) return handleAssessmentPublic(req, env, url);
@@ -53,6 +57,8 @@ export default {
       if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 15 === 7) {
         ctx.waitUntil(runReminders(env).catch((e) => console.error('coach reminders', e && e.message)));
         ctx.waitUntil(runMeetReminders(env).catch((e) => console.error('meet reminders', e && e.message)));
+        // Member alerts: approved practice changes in the coming week, a new newsletter (worker/alerts.mjs)
+        ctx.waitUntil(runAlertWatch(env).catch((e) => console.error('alert watch', e && e.message)));
       }
     }
     else if (event.cron === '0 2 * * 4') ctx.waitUntil(runCheck(env, 'cron').catch((e) => console.error('schedule check', e && e.message)));

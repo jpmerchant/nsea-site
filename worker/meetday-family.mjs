@@ -391,7 +391,7 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
 // So only VAPID signing is needed (no payload encryption). The key pair is made on first use and kept in meetday_setting.
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
-async function vapidKeys(env) {
+export async function vapidKeys(env) {
   const row = await env.DB.prepare(`SELECT v FROM meetday_setting WHERE k = 'vapid'`).first();
   if (row) return JSON.parse(row.v);
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
@@ -399,7 +399,7 @@ async function vapidKeys(env) {
   await env.DB.prepare(`INSERT OR IGNORE INTO meetday_setting (k, v) VALUES ('vapid', ?)`).bind(JSON.stringify(keys)).run();
   return JSON.parse((await env.DB.prepare(`SELECT v FROM meetday_setting WHERE k = 'vapid'`).first()).v);
 }
-async function vapidAuth(keys, endpoint) {
+export async function vapidAuth(keys, endpoint) {
   const enc = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
   const unsigned = `${enc({ typ: 'JWT', alg: 'ES256' })}.${enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:team@nseaswim.com' })}`;
   const key = await crypto.subtle.importKey('jwk', keys.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);

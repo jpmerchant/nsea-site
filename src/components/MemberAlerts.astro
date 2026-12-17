@@ -1,0 +1,171 @@
+---
+// Alerts, shown as a section of My Family (/account/#alerts; JP, Dec 17 2026). Account.astro calls
+// window.nseaAlerts(box) once signed in. Turns web push on for this device (the site's service worker, /sw.js), lets each
+// person choose which kinds of alert they get, lists their devices and recent alerts. iPhone: push works only from the
+// Home Screen app, so Safari shows "Set up on this iPhone" (a sign-in link the app keeps in its own address).
+// Talks to /api/alerts (worker/alerts.mjs). All user text goes in with textContent.
+---
+<script is:inline>
+window.nseaAlerts = function (root) {
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'class') n.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), attrs[k]);
+      else if (k === 'checked') n.checked = !!attrs[k];
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k]);
+    }
+    (function add(list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (c == null || c === false) continue;
+        if (Array.isArray(c)) add(c);
+        else n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      }
+    })(Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+  function api(method, path, body) {
+    return fetch('/api/alerts' + path, { method: method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(d.error || 'Something went wrong.'); e.status = r.status; throw e; } return d; }); });
+  }
+  function msg(kind, text) { return text ? el('p', { class: 'cp-msg ' + kind, role: kind === 'err' ? 'alert' : 'status' }, text) : null; }
+  function when(t) { return t ? new Date(t.replace(' ', 'T') + 'Z').toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  var data = null, sub = null, flash = '', flashKind = 'ok';
+
+  function b64ToBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '==='.slice((s.length + 3) % 4); var raw = atob(s), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+  function keepKey(k) { return caches.open('nsea-alerts').then(function (c) { return c.put('/__key', new Response(k)); }); }
+  function hasKey() { return caches.open('nsea-alerts').then(function (c) { return c.match('/__key'); }).then(function (r) { return !!r; }).catch(function () { return false; }); }
+  function registration() { return navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () { return navigator.serviceWorker.ready; }); }
+  function currentSub() {
+    if (!canPush) return Promise.resolve(null);
+    return navigator.serviceWorker.getRegistration('/').then(function (r) { return r && r.scope === location.origin + '/' ? r.pushManager.getSubscription() : null; }).catch(function () { return null; });
+  }
+  function mine() { return sub && data && data.devices.some(function (d) { return d.endpoint === sub.endpoint; }); }
+
+  function turnOn(btn) {
+    btn.disabled = true;
+    Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') throw new Error(ios ? 'Alerts are blocked for the NSEA Swim app. Open Settings › Notifications › NSEA Swim and turn on Allow Notifications, then try again.' : 'Alerts are blocked for this site in your browser. Allow notifications for this site in the browser’s site settings (the icon left of the address), then try again.');
+      return Promise.all([registration(), api('GET', '/key')]);
+    }).then(function (x) {
+      var reg = x[0], key = x[1].key;
+      return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }); });
+    }).then(function (s) {
+      sub = s;
+      return api('POST', '/device', { sub: s.toJSON() });
+    }).then(function (r) { return keepKey(r.key); })
+      .then(function () { flash = 'Alerts are on for this device. Send a test to check.'; flashKind = 'ok'; load(); })
+      .catch(function (e) { btn.disabled = false; flash = e.message || 'Alerts could not be turned on.'; flashKind = 'err'; draw(); });
+  }
+  function turnOff(btn) {
+    btn.disabled = true;
+    var ep = sub && sub.endpoint;
+    (sub ? sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return api('POST', '/device/off', { endpoint: ep }); })
+      .then(function () { sub = null; flash = 'Alerts are off for this device.'; flashKind = 'ok'; load(); })
+      .catch(function (e) { btn.disabled = false; flash = e.message; flashKind = 'err'; draw(); });
+  }
+
+  function thisDevice() {
+    if (ios && !standalone) {
+      return el('div', { class: 'al-step' },
+        el('p', null, el('strong', null, 'On iPhone, alerts come through the NSEA Swim app on your Home Screen.'), ' It takes a minute: tap below, then follow the steps (Share › Add to Home Screen). The app signs you in by itself.'),
+        el('button', { class: 'btn solid', type: 'button', onclick: function (e) {
+          var b = e.target; b.disabled = true;
+          api('POST', '/app-link', {}).then(function (r) { location.href = r.url; }).catch(function (err) { b.disabled = false; b.after(msg('err', err.message)); });
+        } }, 'Set up on this iPhone'),
+        el('p', { class: 'cp-small' }, 'Needs iOS 16.4 or newer. Already added it? Open NSEA Swim from your Home Screen and turn alerts on there.'));
+    }
+    if (!canPush) {
+      return el('p', null, ios ? 'This iPhone can’t show web alerts yet. Updating to iOS 16.4 or newer turns them on.' : 'This browser can’t show alerts. Try Chrome, Edge, Firefox or Safari.',
+        data.mail ? ' Until alerts are on somewhere, we’ll email practice, Meet Day and team alerts to ' + data.email + '.' : '');
+    }
+    if (mine()) {
+      return el('div', { class: 'al-on' },
+        el('p', null, el('span', { class: 'al-dot', 'aria-hidden': 'true' }), el('strong', null, 'Alerts are on for this device.')),
+        el('div', { class: 'cp-btns' },
+          el('button', { class: 'btn small', type: 'button', onclick: function (e) {
+            var b = e.target; b.disabled = true;
+            api('POST', '/test', {}).then(function (r) { b.disabled = false; flash = r.sent ? 'Test sent. It should show up in a few seconds.' : 'The test could not reach this device. Turn alerts off and on again.'; flashKind = r.sent ? 'ok' : 'err'; draw(); })
+              .catch(function (err) { b.disabled = false; flash = err.message; flashKind = 'err'; draw(); });
+          } }, 'Send a test'),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: function (e) { turnOff(e.target); } }, 'Turn off on this device')));
+    }
+    if (Notification.permission === 'denied') {
+      return el('p', null, ios ? 'Alerts are blocked for this app. Open Settings › Notifications › NSEA Swim and turn on Allow Notifications, then come back here.' : 'Alerts are blocked for this site in your browser. Allow notifications for this site in the browser’s site settings, then come back here.');
+    }
+    return el('div', null,
+      el('p', null, 'Get practice changes, Meet Day news and team announcements as alerts on this ' + (ios ? 'iPhone' : /Android/.test(ua) ? 'phone' : 'device') + '.'),
+      el('button', { class: 'btn solid', type: 'button', onclick: function (e) { turnOn(e.target); } }, 'Turn on alerts'));
+  }
+
+  function draw() {
+    if (!data) return;
+    var noDevice = !data.devices.some(function (d) { return d.working; });
+    var kinds = el('div', { class: 'al-kinds' }, data.topics.map(function (t) {
+      return el('label', { class: 'al-kind' },
+        el('input', { type: 'checkbox', checked: t.on, onchange: function (e) {
+          var box = e.target; box.disabled = true;
+          api('POST', '/prefs', { topic: t.id, on: box.checked }).then(function () { t.on = box.checked; box.disabled = false; })
+            .catch(function (err) { box.checked = !box.checked; box.disabled = false; alert(err.message); });
+        } }),
+        el('span', null, el('strong', null, t.label), el('span', { class: 'cp-small' }, t.help)));
+    }));
+    var others = data.devices.filter(function (d) { return !(sub && d.endpoint === sub.endpoint); });
+    var devices = others.length ? el('div', null, el('h4', null, 'Your other devices'), others.map(function (d) {
+      return el('div', { class: 'cp-row' },
+        el('div', null, el('strong', null, d.label), el('span', { class: 'cp-small' }, ' · since ' + when(d.since).split(',').slice(0, 2).join(',') + (d.working ? '' : ' · not reachable lately'))),
+        el('button', { class: 'btn small ghost', type: 'button', onclick: function () {
+          api('POST', '/device/off', { id: d.id }).then(load).catch(function (err) { alert(err.message); });
+        } }, 'Remove'));
+    })) : null;
+    var recent = data.recent.length ? el('details', { class: 'al-recent', open: data.unread ? true : null },
+      el('summary', null, el('strong', null, 'Recent alerts'), data.unread ? ' · ' + data.unread + ' new' : ''),
+      el('ul', { class: 'al-list' }, data.recent.slice(0, 10).map(function (a) {
+        return el('li', { class: a.read_at ? '' : 'new' },
+          el('a', { href: a.url || '#alerts' }, el('strong', null, a.title)),
+          a.body ? el('span', { class: 'al-body' }, a.body) : null,
+          el('span', { class: 'cp-small' }, when(a.created_at) + (a.via === 'email' ? ' · emailed' : '')));
+      }))) : null;
+    root.replaceChildren.apply(root, [
+      msg(flashKind, flash),
+      el('div', { class: 'cp-panel' }, el('h3', null, 'This device'), thisDevice()),
+      el('div', { class: 'cp-panel' }, el('h3', null, 'Which alerts you get'), kinds,
+        noDevice && data.mail ? el('p', { class: 'cp-small' }, 'Until alerts are on for one of your devices, we’ll email the ones marked for email (practice changes, Meet Day news, team announcements) to ' + data.email + '.') : null,
+        devices),
+      recent].filter(function (x) { return x != null; }));
+    if (data.unread) api('POST', '/read', {}).catch(function () {});
+  }
+
+  function load() {
+    Promise.all([api('GET', '/me'), currentSub()]).then(function (x) {
+      data = x[0]; sub = x[1];
+      draw();
+      // A device that is subscribed but lost its key (e.g. storage cleared) quietly gets a new one.
+      if (sub && mine()) hasKey().then(function (has) { if (!has) api('POST', '/device', { sub: sub.toJSON() }).then(function (r) { return keepKey(r.key); }).catch(function () {}); });
+      if (location.hash === '#alerts') setTimeout(function () { var s = document.getElementById('alerts'); if (s) s.scrollIntoView(); }, 50);
+    }).catch(function (e) { root.replaceChildren(msg('err', e.status === 401 ? 'Please sign in again to set up alerts.' : e.message)); });
+  }
+  load();
+};
+</script>
+
+<style is:global>
+  .acct-alerts .al-kinds { display: grid; gap: 10px; margin: 4px 0 8px; }
+  .acct-alerts .al-kind { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
+  .acct-alerts .al-kind input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+  .acct-alerts .al-kind span { display: flex; flex-direction: column; }
+  .acct-alerts .al-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #1f9d55; margin-right: 8px; }
+  .acct-alerts .al-step { border-left: 3px solid var(--teal); padding: 2px 0 2px 12px; }
+  .acct-alerts h4 { margin: 14px 0 6px; }
+  .acct-alerts .al-recent { margin: 0 0 16px; }
+  .acct-alerts .al-list { list-style: none; margin: 8px 0 0; padding: 0; }
+  .acct-alerts .al-list li { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid #E4E7E8; }
+  .acct-alerts .al-list li.new strong::before { content: '● '; color: #ee492f; }
+  .acct-alerts .al-body { white-space: pre-line; }
+</style>

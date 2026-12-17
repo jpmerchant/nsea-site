@@ -1,10 +1,12 @@
 ---
 // Family account page (/account/): sign in by emailed link, then My Family (people, roles, swimmers).
 // Talks to the Worker at /api/account/* (worker/account.mjs). All user text is inserted with textContent.
-// The Forms section (opt-out and intent forms) comes from FamilyForms.astro.
+// The Forms section (opt-out and intent forms) comes from FamilyForms.astro; the Alerts section from MemberAlerts.astro.
 import FamilyForms from './FamilyForms.astro';
+import MemberAlerts from './MemberAlerts.astro';
 ---
 <FamilyForms />
+<MemberAlerts />
 <div id="acct" class="cp acct">
   <p class="cp-loading">Loading…</p>
 </div>
@@ -22,6 +24,8 @@ import FamilyForms from './FamilyForms.astro';
   var CONTACT = 'jp@nseaswim.com';
   var qs = new URLSearchParams(location.search);
   var next = safeNext(qs.get('next')), why = qs.get('why'), me = null, flash = '';
+  // Opened as the NSEA Swim Home Screen app (or its start page): sign-in is by the emailed code.
+  var app = qs.get('app') === '1' || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
   function safeNext(v) { return v && /^\/(?!\/)[A-Za-z0-9\/_\-.?=&%]*$/.test(v) && v.length <= 200 ? v : ''; }
   function el(tag, attrs) {
@@ -76,6 +80,7 @@ import FamilyForms from './FamilyForms.astro';
           el('p', null, 'If ', el('strong', null, f.email.value.trim()), ' is on our team list, a sign-in link is on its way from signin@nseaswimteam.com. It works once, for an hour.'),
           el('p', { class: 'cp-small' }, 'Nothing after a few minutes? Check spam or promotions, and make sure you used the email you gave Captyn. Still nothing? Email ', mail(), ' or ',
             el('a', { href: '#request', onclick: function () { signedOut(); setTimeout(function () { var d = document.getElementById('request'); if (d) { d.open = true; d.scrollIntoView(); } }, 0); } }, 'ask for access'), '.'),
+          codeForm(f.email.value.trim()),
           el('p', null, el('button', { class: 'cp-link', type: 'button', onclick: function () { signedOut(); } }, 'Use a different email'))));
       }).catch(function (err) { out.replaceChildren(msg('err', err.message)); f.querySelector('button').disabled = false; });
     } },
@@ -85,6 +90,19 @@ import FamilyForms from './FamilyForms.astro';
     return panel(el('h2', null, 'Sign in'), msg('err', note),
       el('p', null, 'NSEA families, swimmers and alumni sign in with their email. We’ll send a link; open it on this device and you’ll stay signed in for the season. No password needed.'),
       form);
+  }
+  // The 6-letter code from the sign-in email (the iPhone Home Screen app can't open the emailed link inside itself).
+  function codeForm(email) {
+    var out = el('div');
+    return el('form', { class: 'cp-form cp-inline acct-code', onsubmit: function (e) {
+      e.preventDefault();
+      var f = e.target; f.querySelector('button').disabled = true;
+      api('POST', '/code', { email: email, code: f.code.value }).then(function () { location.replace(next || (app ? '/account/#alerts' : '/account/')); })
+        .catch(function (err) { out.replaceChildren(msg('err', err.message)); f.querySelector('button').disabled = false; });
+    } },
+      el('p', { class: 'cp-small' }, app ? 'In the NSEA Swim app? Don’t tap the link in the email. Type the 6-letter code from it here:' : 'Or type the 6-letter code from the email:'),
+      el('label', null, 'Code', el('input', { name: 'code', required: true, maxlength: 8, autocomplete: 'one-time-code', autocapitalize: 'characters', inputmode: 'text', placeholder: 'ABCDEF', style: 'text-transform:uppercase;letter-spacing:3px' })),
+      el('button', { class: 'btn small', type: 'submit' }, 'Sign in'), out);
   }
   function requestForm() {
     var form = el('form', { class: 'cp-form', onsubmit: function (e) {
@@ -111,6 +129,7 @@ import FamilyForms from './FamilyForms.astro';
   function signedOut(note) {
     mount(msg('ok', flash),
       next ? msg('info', 'That page is for NSEA families. Sign in and we’ll take you straight there.') : null,
+      app && !next ? msg('info', 'Signing in to the NSEA Swim app: enter your email and we’ll send a 6-letter code. Type the code here (don’t tap the link in the email).') : null,
       signinForm(note), requestForm());
   }
 
@@ -153,6 +172,13 @@ import FamilyForms from './FamilyForms.astro';
       me.can.meetday ? el('p', { class: 'cp-small' }, 'Meet Day opens your family’s own Meet Day link. To let grandparents and friends follow along, use Share Meet Day below instead of passing that link on.') : null);
 
     var share = me.can.meetday ? shareMeetDay() : null;
+
+    // Alerts: in-app (web push) alerts and which kinds each person gets (MemberAlerts.astro)
+    var alerts = null;
+    if (me.eligible && window.nseaAlerts) {
+      alerts = el('section', { id: 'alerts', class: 'acct-alerts' }, el('h2', null, 'Alerts'), el('div'));
+      window.nseaAlerts(alerts.lastChild);
+    }
 
     var details = el('form', { class: 'cp-form cp-inline', onsubmit: function (e) {
       e.preventDefault();
@@ -225,7 +251,7 @@ import FamilyForms from './FamilyForms.astro';
       forms = el('section', { id: 'forms', class: 'acct-forms' }, el('h2', null, 'Forms'), el('div'));
       window.nseaForms(forms.lastChild);
     }
-    mount(top, msg('ok', flash), notice, links, share, swimmers, forms, people, add, panel(el('h3', null, 'Your details'), details));
+    mount(top, msg('ok', flash), notice, links, alerts, share, swimmers, forms, people, add, panel(el('h3', null, 'Your details'), details));
     flash = '';
   }
   // Share Meet Day: a view-only link for relatives and friends who aren't in the family account (JP, Dec 16 2026).
