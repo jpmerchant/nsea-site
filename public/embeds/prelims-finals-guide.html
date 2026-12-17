@@ -51,6 +51,7 @@ a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .figcap{font-size:14px;color:var(--muted);margin:6px 2px 0}
 table.cmp{min-width:640px}
 @media (max-width:600px){table.cmp{min-width:0}table.cmp thead{display:none}table.cmp tr{display:block;border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin:0 0 10px}table.cmp td{display:block;border:0;padding:5px 0}table.cmp td:first-child{width:auto!important;font-family:Oswald,"Arial Narrow",sans-serif;font-size:18px;color:var(--teal-d)}table.cmp td[data-l]::before{content:attr(data-l);display:block;font:700 11px/1.4 'Space Mono',monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}}table.cmp td:first-child{white-space:normal;width:22%}
+details.rule{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0 16px;background:var(--panel)}details.rule summary{cursor:pointer;font-weight:600;color:var(--teal-d)}details.rule p{font-size:15px;margin:10px 0 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin:12px 0 16px}
 .card{border:1px solid var(--line);border-radius:12px;padding:12px 15px;background:#fff}
 .card b{display:block;font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;font-size:18px;color:var(--teal-d);margin-bottom:2px}
@@ -99,7 +100,7 @@ dl.gloss dt{font-weight:600}
     <ul>
       <li>Morning <b>prelims</b> rank everyone in an event. The fastest come back for evening <b>finals</b>.</li>
       <li>Finals are usually heats of 8: <b>A</b> (places 1–8), <b>B</b> (9–16), sometimes <b>C</b> (17–24) and <b>D</b>. Your final sets the places you can earn.</li>
-      <li>If you make a final and won't swim it, you must <b>scratch within about 30 minutes</b> of the results being announced. Skipping a final without scratching can bar you from later events.</li>
+      <li>If you make a final and won't swim it, you have <b>30 minutes</b> from the announcement to scratch, or to <b>declare your intent</b> to scratch if you're not sure (then give a final answer by the next deadline). Skipping a final without doing either can bar you from later events.</li>
       <li>NSEA swimmers <b>talk it over with a coach first, then scratch themselves</b> at the clerk of course.</li>
       <li>At national meets (Futures, Juniors, Nationals) the rules are stricter: scratches are due the night before, and skipping a prelim swim you didn't scratch costs you the rest of that day or a $200 fine.</li>
       <li>Families: don't lock in evening plans until finals qualifiers are posted.</li>
@@ -159,14 +160,30 @@ dl.gloss dt{font-weight:600}
   </div>
   <h3>Prelims</h3>
   <p>Missing a pre-seeded prelim swim usually carries no penalty, but some meets still count it toward your events-per-day limit. If you know you won't swim, tell your coach so it can be scratched by the deadline.</p>
-  <h3>After you make a final</h3>
+  <h3>After you make a final: the 30 minutes to declare your intent</h3>
+  <p>When the qualifiers for an event's finals are announced, a 30-minute clock starts. If you're named in a final (an A final, or a scored B final) and you're <b>sure you'll swim it</b>, you don't need to do anything. If there's <b>any chance you won't</b>, you have to act inside those 30 minutes in one of two ways:</p>
+  <div class="cards">
+    <div class="card"><b>1. Scratch</b><p>You're sure you won't swim the final. Go to the clerk of course and scratch it. That's the end of it, and an alternate gets your lane.</p></div>
+    <div class="card"><b>2. Declare your intent to scratch</b><p>You're not sure yet. Tell the clerk of course that you <i>may</i> not swim the final. This is not a scratch: it holds your choice open while you finish your other morning swims and talk it over with your coach.</p></div>
+  </div>
+  <p><b>Declaring your intent</b> usually means filling in a short form at the clerk of course (USA Swimming's is called "Declaration of Intent to Scratch from Finals"). It asks for your name and team, the event you may scratch, and your last event of the session. Then there's a second deadline to give your <b>final answer</b>: under North Carolina Swimming's rule, within 30 minutes after your last individual prelim swim of the session (a swim-off counts). Go back to the clerk and either scratch, or confirm you're swimming.</p>
+  <div class="callout">
+    <p><b>The catch:</b> if you declare your intent and then don't come back, you are <b>not</b> scratched. You stay in the final, and if you don't swim it you get the no-show penalty. Declaring buys you time; it doesn't take you out.</p>
+  </div>
+  <p>If you do nothing in the 30 minutes and then don't swim the final, that's a no-show too.</p>
+  <h3>The penalty, and the exceptions</h3>
   <ul>
-    <li><b>The 30-minute window.</b> Once the finals qualifiers for an event are announced, a swimmer who might not swim the final has about 30 minutes to scratch, or to declare that they may scratch and then confirm by the deadline.</li>
-    <li><b>The penalty.</b> A swimmer named in a final who doesn't swim it and didn't scratch in time can be barred from their next individual event, or, under the North Carolina Swimming rule at championship meets, from the rest of the meet.</li>
-    <li><b>No "false start on purpose."</b> At NCS championships, a deliberate false start in a final counts as not competing, with the same penalty.</li>
+    <li><b>The penalty.</b> A finalist who doesn't swim and didn't scratch in time is barred from their next individual event at STAR invitationals, and from the rest of the meet at NC Swimming championships.</li>
+    <li><b>No "false start on purpose."</b> A deliberate false start in a final counts as not competing, with the same penalty.</li>
     <li><b>Illness or injury.</b> The referee can excuse a swimmer who's sick or hurt. Tell your coach right away.</li>
+    <li><b>Who's exempt.</b> Alternates, and swimmers in finals that aren't scored, aren't penalized if they can't swim. Neither is a swimmer who wasn't named in a final when the qualifiers were first announced.</li>
     <li><b>Please scratch if you're not coming back,</b> even if you finished far from a final. It keeps the alternates list accurate.</li>
   </ul>
+  <details class="rule"><summary>The rule, word for word</summary>
+    <p><b>NC Swimming scratch rule 208.3.4 B</b> (no penalty if): "The swimmers qualifying for an A final or B final race based upon the results of the preliminaries notifies the Referee within thirty (30) minutes after announcement of the qualifiers of that final race that they may not intend to compete and also declares his final decision whether or not to scratch within thirty (30) minutes following his last individual preliminary heat, swim-off, or re-swim."</p>
+    <p><b>STAR invitationals (modified rule):</b> "Swimmers in announced A or B finals must either scratch or declare their intent to scratch within 30 minutes of announcement. If a swimmer declares intent and does not return to scratch, they will be seeded in the final event. A swimmer who then fails to compete in said final shall be barred from his/her next individual event."</p>
+    <p><b>USA Swimming form:</b> "If you declare that you may want to scratch an event but do not return to confirm that scratch, you will be seeded into the event and will be penalized if you do not appear for finals."</p>
+  </details>
   <h3>Why a swimmer might scratch a final</h3>
   <p>It's normal and sometimes smart. A swimmer might have a bigger event later the same night, be sick, or be looking at a long drive home. It's a decision for the swimmer and coach together, with the family in the loop, and it's best talked through before prelims so nobody is deciding in a rush on deck.</p>
 
@@ -178,7 +195,7 @@ dl.gloss dt{font-weight:600}
     <tbody>
       <tr><td>Early morning</td><td>Prelims warm-up. Team warm-up lanes are assigned, so be on time.</td></tr>
       <tr><td>Morning to midday</td><td>Prelims. Results post as each event finishes.</td></tr>
-      <tr><td>Soon after each event</td><td>Finals qualifiers announced. The 30-minute scratch window starts.</td></tr>
+      <tr><td>Soon after each event</td><td>Finals qualifiers announced. The 30 minutes to scratch or declare your intent start.</td></tr>
       <tr><td>Afternoon</td><td>The break: eat, rest, regroup. Younger age groups may have timed-final sessions now.</td></tr>
       <tr><td>Late afternoon</td><td>Finals warm-up, often open and crowded, and shorter than the morning's.</td></tr>
       <tr><td>Evening</td><td>Finals, slowest final first and A final last, sometimes with a parade of A finalists and awards.</td></tr>
@@ -216,7 +233,7 @@ dl.gloss dt{font-weight:600}
       <tr><td>Finals order</td><td data-l="North Carolina meets">Slowest final first, A final last.</td><td data-l="National meets">Usually slowest first, but Nationals swims B then A, then C then D.</td></tr>
       <tr><td>Scratching prelims</td><td data-l="North Carolina meets">Up to the session, or a set deadline. Missing a pre-seeded prelim swim usually has no penalty.</td><td data-l="National meets"><b>Due the night before:</b> about 30 minutes after the previous evening's finals start (day one: 15 minutes after the coaches' technical meeting).</td></tr>
       <tr><td>Missing a prelim swim you didn't scratch</td><td data-l="North Carolina meets">No penalty in most cases.</td><td data-l="National meets">Barred from <b>all your other events that day</b>, relays included, or a <b>$200 fine</b>.</td></tr>
-      <tr><td>Missing a final</td><td data-l="North Carolina meets">The 30-minute window applies. Penalty: barred from your next individual event (STAR invitationals) or from the rest of the meet (NCS championships).</td><td data-l="National meets">The same 30-minute window. Penalty: barred from the rest of the meet.</td></tr>
+      <tr><td>Missing a final</td><td data-l="North Carolina meets">30 minutes to scratch or declare your intent, then a final answer. Penalty: barred from your next individual event (STAR invitationals) or from the rest of the meet (NCS championships).</td><td data-l="National meets">The same idea, using USA Swimming's Declaration of Intent to Scratch from Finals form; a finalist who declares and doesn't confirm is seeded and penalized under rule 207.11.6. Check the meet information for the exact deadlines.</td></tr>
       <tr><td>Who scratches</td><td data-l="North Carolina meets">The swimmer, at the clerk of course, after talking with a coach.</td><td data-l="National meets">The coach turns scratches in to the referee's scratch box. Swimmers decide with the coach in time to meet the deadline.</td></tr>
       <tr><td>Distance events</td><td data-l="North Carolina meets">Positive check-in at the clerk of course on the day; deck seeded.</td><td data-l="National meets">Check-in by the scratch deadline. The fastest heat swims at night, the rest after prelims, slowest to fastest. At Futures a swimmer can ask for the morning.</td></tr>
       <tr><td>Entry times</td><td data-l="North Carolina meets">Times must meet the cut; NCS championships ask for proof of some times.</td><td data-l="National meets">Every entry time must be proven in USA Swimming's times database before the scratch deadline, or the swimmer is scratched (and the coach fined).</td></tr>
@@ -253,6 +270,7 @@ dl.gloss dt{font-weight:600}
     <dt>Circle seeding</dt><dd>How the fastest prelim heats are filled: the top swimmers are spread across the last few heats so each fast heat is evenly matched.</dd>
     <dt>Clerk of course</dt><dd>The table where swimmers check in and scratch.</dd>
     <dt>Deck seeding</dt><dd>Heats drawn up on the day from swimmers who checked in.</dd>
+    <dt>Declare your intent (to scratch)</dt><dd>Telling the clerk of course, within 30 minutes of the finals announcement, that you <i>may</i> not swim a final. Not a scratch: you still have to come back with a final answer, or you stay in the final.</dd>
     <dt>Declared false start (DFS)</dt><dd>Telling officials you won't swim a race. Not allowed as a way out of a final.</dd>
     <dt>Entry (seed) time</dt><dd>The time a swimmer is entered with. It sets the prelim heat and lane.</dd>
     <dt>Heat sheet</dt><dd>The list of every event, heat and lane at a session.</dd>
