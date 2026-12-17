@@ -18,6 +18,7 @@
 //
 //   POST /api/account/signin            { email, next }  send a sign-in link
 //   POST /api/account/session           { token }        exchange a link for a session
+//   POST /api/account/code              { email, code }  the code from a sign-in email, typed in the Home Screen app
 //   POST /api/account/logout
 //   GET  /api/account/me                                 me, my household, its people and swimmers
 //   POST /api/account/me                { name, phone }
@@ -144,18 +145,41 @@ export async function ensureAccount(env, email) {
 }
 
 // ---------- links ----------
-export async function newSigninLink(env, memberId, origin, { minutes = LINK_MINUTES, next = '' } = {}) {
+export async function newSigninLink(env, memberId, origin, { minutes = LINK_MINUTES, next = '', code = null, email = '' } = {}) {
   const token = rand();
-  await env.DB.prepare(`INSERT INTO invites (token_hash, member_id, expires_at) VALUES (?, ?, datetime('now', ?))`).bind(await sha(token), memberId, `+${minutes} minutes`).run();
+  await env.DB.prepare(`INSERT INTO invites (token_hash, member_id, expires_at, code_hash) VALUES (?, ?, datetime('now', ?), ?)`)
+    .bind(await sha(token), memberId, `+${minutes} minutes`, code ? await codeHash(email, code) : null).run();
   return `${origin}/account/?k=${token}` + (next ? '&next=' + encodeURIComponent(next) : '');
 }
+// A sign-in code: 6 capital letters, no I or O (easy to read and type).
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const signinCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((x) => CODE_LETTERS[x % CODE_LETTERS.length]).join('');
+export const codeHash = (email, code) => sha(String(email).toLowerCase() + ':' + String(code).toUpperCase().replace(/[^A-Z]/g, ''));
+const CODE_TRIES_PER_HOUR = 6;
+
+// Starts a session for a member from a one-time invite (link or code) and returns the response with its cookies.
+async function startSession(env, memberId, inviteHash) {
+  const st = rand(), end = seasonEnd();
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE invites SET used_at = datetime('now') WHERE token_hash = ?`).bind(inviteHash),
+    env.DB.prepare(`INSERT INTO sessions (token_hash, member_id, expires_at) VALUES (?, ?, ?)`).bind(await sha(st), memberId, sqlTime(end)),
+    env.DB.prepare(`UPDATE members SET last_signin_at = datetime('now') WHERE id = ?`).bind(memberId),
+    env.DB.prepare(`DELETE FROM sessions WHERE expires_at < datetime('now')`),
+    env.DB.prepare(`DELETE FROM invites WHERE expires_at < datetime('now', '-30 days')`),
+  ]);
+  const maxAge = Math.floor((end.getTime() - Date.now()) / 1000);
+  const res = json({ ok: true });
+  for (const c of sessionCookies(st, maxAge)) res.headers.append('set-cookie', c);
+  return res;
+}
+
 // Only same-site paths are followed after sign-in.
 export const safeNext = (v) => { const s = String(v || ''); return /^\/(?!\/)[A-Za-z0-9/_\-.?=&%]*$/.test(s) && s.length <= 200 ? s : ''; };
 
 async function underLimit(env, email) {
   const [mine, all] = await Promise.all([
-    env.DB.prepare(`SELECT COUNT(*) n FROM signin_send WHERE email = ? AND sent_at > datetime('now', '-1 hour')`).bind(email).first(),
-    env.DB.prepare(`SELECT COUNT(*) n FROM signin_send WHERE sent_at > datetime('now', '-1 day')`).first(),
+    env.DB.prepare(`SELECT COUNT(*) n FROM signin_send WHERE email = ? AND kind != 'code' AND sent_at > datetime('now', '-1 hour')`).bind(email).first(),
+    env.DB.prepare(`SELECT COUNT(*) n FROM signin_send WHERE kind != 'code' AND sent_at > datetime('now', '-1 day')`).first(),
   ]);
   return mine.n < PER_EMAIL_PER_HOUR && all.n < PER_DAY;
 }
@@ -170,7 +194,8 @@ async function logSend(env, email, kind) {
 export async function emailSignin(env, memberId, origin, { kind = 'signin', next = '', by = '' } = {}) {
   const m = await env.DB.prepare(`SELECT m.email, m.person_name, m.role, h.name AS household FROM members m LEFT JOIN households h ON h.id = m.household_id WHERE m.id = ?`).bind(memberId).first();
   const minutes = kind === 'signin' ? LINK_MINUTES : INVITE_DAYS * 24 * 60;
-  const url = await newSigninLink(env, memberId, origin, { minutes, next });
+  const code = kind === 'signin' ? signinCode() : null;
+  const url = await newSigninLink(env, memberId, origin, { minutes, next, code, email: m.email });
   const hi = m.person_name ? `Hi ${m.person_name.split(' ')[0]},` : 'Hi,';
   const msg = kind === 'invite'
     ? { subject: 'You’ve been added to the NSEA Swim family site', heading: 'Welcome to NSEA Swim',
@@ -179,7 +204,8 @@ export async function emailSignin(env, memberId, origin, { kind = 'signin', next
         after: [`This link works once and expires in ${INVITE_DAYS} days. After that, just go to the site and sign in with this email.`] }
     : { subject: 'Your NSEA Swim sign-in link', heading: 'Sign in to NSEA Swim',
         paras: [hi, 'Use the button to sign in to the NSEA Swim family site. You’ll stay signed in on this device for the rest of the season.'],
-        after: [kind === 'signin' ? `This link works once and expires in ${LINK_MINUTES} minutes. If you didn’t ask for it, you can ignore this email.` : `This link works once and expires in ${INVITE_DAYS} days.`] };
+        after: [...(code ? [`Signing in from the NSEA Swim app on your Home Screen? Don’t tap the button; type this code in the app instead: ${code}`] : []),
+          kind === 'signin' ? `This link works once and expires in ${LINK_MINUTES} minutes. If you didn’t ask for it, you can ignore this email.` : `This link works once and expires in ${INVITE_DAYS} days.`] };
   await sendMail(env, { from: 'signin', to: m.email, ...msg, button: { label: 'Sign in', url } });
   await logSend(env, m.email, kind);
   return url;
@@ -215,18 +241,20 @@ export async function handleAccount(req, env, url) {
         `SELECT i.member_id FROM invites i JOIN members m ON m.id = i.member_id
           WHERE i.token_hash = ? AND i.used_at IS NULL AND i.expires_at > datetime('now') AND m.status = 'active'`).bind(h).first();
       if (!inv) return fail(401, 'This sign-in link has expired or was already used. Enter your email below for a new one.');
-      const st = rand(), end = seasonEnd();
-      await env.DB.batch([
-        env.DB.prepare(`UPDATE invites SET used_at = datetime('now') WHERE token_hash = ?`).bind(h),
-        env.DB.prepare(`INSERT INTO sessions (token_hash, member_id, expires_at) VALUES (?, ?, ?)`).bind(await sha(st), inv.member_id, sqlTime(end)),
-        env.DB.prepare(`UPDATE members SET last_signin_at = datetime('now') WHERE id = ?`).bind(inv.member_id),
-        env.DB.prepare(`DELETE FROM sessions WHERE expires_at < datetime('now')`),
-        env.DB.prepare(`DELETE FROM invites WHERE expires_at < datetime('now', '-30 days')`),
-      ]);
-      const maxAge = Math.floor((end.getTime() - Date.now()) / 1000);
-      const res = json({ ok: true });
-      for (const c of sessionCookies(st, maxAge)) res.headers.append('set-cookie', c);
-      return res;
+      return startSession(env, inv.member_id, h);
+    }
+
+    // The code from a sign-in email, typed in (the iPhone Home Screen app can't open the emailed link inside itself).
+    if (method === 'POST' && path === '/code') {
+      const email = clean(body.email, 120).toLowerCase(), code = String(body.code || '').toUpperCase().replace(/[^A-Z]/g, '');
+      if (!EMAIL.test(email) || code.length !== 6) return fail(400, 'Type your email and the 6-letter code from the sign-in email.');
+      const tries = await env.DB.prepare(`SELECT COUNT(*) n FROM signin_send WHERE email = ? AND kind = 'code' AND sent_at > datetime('now', '-1 hour')`).bind(email).first();
+      if (tries.n >= CODE_TRIES_PER_HOUR) return fail(429, 'Too many tries. Please wait an hour, or ask for a new email.');
+      const inv = await env.DB.prepare(
+        `SELECT i.token_hash, i.member_id FROM invites i JOIN members m ON m.id = i.member_id
+          WHERE m.email = ? AND i.code_hash = ? AND i.used_at IS NULL AND i.expires_at > datetime('now') AND m.status = 'active'`).bind(email, await codeHash(email, code)).first();
+      if (!inv) { await env.DB.prepare(`INSERT INTO signin_send (email, kind) VALUES (?, 'code')`).bind(email).run(); return fail(401, 'That code doesn’t match, or it has expired. Check the newest sign-in email, or ask for a new one.'); }
+      return startSession(env, inv.member_id, inv.token_hash);
     }
 
     if (method === 'POST' && path === '/logout') {

@@ -18,6 +18,7 @@ import { handleCoachingAdmin } from './coaching.mjs';
 import { handleCoachSchedAdmin, pendingTimeOff } from './coachsched.mjs';
 import { handleFamiliesAdmin } from './families.mjs';
 import { handleFormsAdmin } from './forms.mjs';
+import { handleAlertsAdmin } from './alerts.mjs';
 import { handleAwardsAdmin } from './awards.mjs';
 import { handleThanksAdmin, pendingThanks } from './thanks.mjs';
 
@@ -192,6 +193,10 @@ export async function handleAdmin(req, env, url) {
     }
 
     // ----- opt-out and intent forms (Families module) -----
+    if (path === '/alerts' || path.startsWith('/alerts/')) {
+      if (!can(me, 'families') && !can(me, 'schedule')) return fail(403, 'You do not have access to Send an Alert.');
+      return handleAlertsAdmin(env, me, method, path, body, audit);
+    }
     if (path === '/forms' || path.startsWith('/forms/')) {
       if (!can(me, 'families')) return fail(403, 'You do not have access to Families & Roster.');
       return handleFormsAdmin(env, me, method, path, body, audit);

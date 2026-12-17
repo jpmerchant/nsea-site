@@ -8,7 +8,7 @@
     "not_found_handling": "404-page",
     "binding": "ASSETS",
     // The gate (worker/gate.mjs) sees the sections that hold members-only pages; test/gate.test.mjs checks the list.
-    "run_worker_first": ["/api/*", "/meetday/f/*", "/families/*", "/meets/*", "/times/standards/*", "/times/data-hub/*", "/training/*", "/tools/*", "/embeds/*", "/newsletters/*"]
+    "run_worker_first": ["/api/*", "/meetday/f/*", "/app/*", "/families/*", "/meets/*", "/times/standards/*", "/times/data-hub/*", "/training/*", "/tools/*", "/embeds/*", "/newsletters/*"]
   },
   "vars": {
     "ACCESS_TEAM_DOMAIN": "nseaswim.cloudflareaccess.com",
