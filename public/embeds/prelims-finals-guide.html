@@ -49,6 +49,8 @@ a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .ladder .alt .rk,.ladder .alt .fn{background:var(--coral-l);color:#b3321d;border:2px dashed var(--coral)}
 @media (max-width:520px){.ladder .lh{display:none}.ladder .lr{grid-template-columns:84px 1fr;row-gap:0}.ladder .rk{font-size:14px;padding:9px}.ladder .ord{grid-column:2;text-align:left;font-size:13px;color:var(--muted);font-weight:400;padding:2px 2px 0}.ladder .ord:not(:empty)::before{content:"Swims "}}
 .figcap{font-size:14px;color:var(--muted);margin:6px 2px 0}
+table.cmp{min-width:640px}
+@media (max-width:600px){table.cmp{min-width:0}table.cmp thead{display:none}table.cmp tr{display:block;border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin:0 0 10px}table.cmp td{display:block;border:0;padding:5px 0}table.cmp td:first-child{width:auto!important;font-family:Oswald,"Arial Narrow",sans-serif;font-size:18px;color:var(--teal-d)}table.cmp td[data-l]::before{content:attr(data-l);display:block;font:700 11px/1.4 'Space Mono',monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}}table.cmp td:first-child{white-space:normal;width:22%}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin:12px 0 16px}
 .card{border:1px solid var(--line);border-radius:12px;padding:12px 15px;background:#fff}
 .card b{display:block;font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;font-size:18px;color:var(--teal-d);margin-bottom:2px}
@@ -87,6 +89,7 @@ dl.gloss dt{font-weight:600}
     <li><a href="#distance">Distance events</a></li>
     <li><a href="#scratch">Scratching</a></li>
     <li><a href="#day">The two-session day</a></li>
+    <li><a href="#national">NC vs national meets</a></li>
     <li><a href="#meetday">Check Meet Day</a></li>
     <li><a href="#glossary">Glossary</a></li>
   </ul>
@@ -98,6 +101,7 @@ dl.gloss dt{font-weight:600}
       <li>Finals are usually heats of 8: <b>A</b> (places 1–8), <b>B</b> (9–16), sometimes <b>C</b> (17–24) and <b>D</b>. Your final sets the places you can earn.</li>
       <li>If you make a final and won't swim it, you must <b>scratch within about 30 minutes</b> of the results being announced. Skipping a final without scratching can bar you from later events.</li>
       <li>NSEA swimmers <b>talk it over with a coach first, then scratch themselves</b> at the clerk of course.</li>
+      <li>At national meets (Futures, Juniors, Nationals) the rules are stricter: scratches are due the night before, and skipping a prelim swim you didn't scratch costs you the rest of that day or a $200 fine.</li>
       <li>Families: don't lock in evening plans until finals qualifiers are posted.</li>
     </ul>
   </div>
@@ -202,6 +206,30 @@ dl.gloss dt{font-weight:600}
     <li><b>Finals are worth watching.</b> Even if your swimmer isn't in one, the A finals are fast, loud and a great look at where training leads.</li>
   </ul>
 
+  <h2 id="national">North Carolina meets vs national meets</h2>
+  <p>Most of our prelims/finals meets are North Carolina meets: invitationals such as STAR's, and the NC Swimming (NCS) Senior and Age Group Championships. Swimmers who earn national cuts also go to USA Swimming's national meets: <b>Futures</b>, <b>Junior Nationals</b> (summer, long course), <b>Winter Juniors</b> (short course) and <b>Nationals</b>. The basic format is the same, but national meets run on USA Swimming's own rules and are less forgiving.</p>
+  <div class="table-scroll">
+  <table class="cmp">
+    <thead><tr><th>&nbsp;</th><th>North Carolina meets</th><th>National meets</th></tr></thead>
+    <tbody>
+      <tr><td>Finals</td><td data-l="North Carolina meets">A and B at NCS championships; up to A–D at big invitationals, sometimes with a D final kept for 13–14s.</td><td data-l="National meets">Junior Nationals and Winter Juniors: A, B and C. Futures: top 32 in A–D, and the C and D finals are only for 18 &amp; Unders. Nationals: A–D.</td></tr>
+      <tr><td>Finals order</td><td data-l="North Carolina meets">Slowest final first, A final last.</td><td data-l="National meets">Usually slowest first, but Nationals swims B then A, then C then D.</td></tr>
+      <tr><td>Scratching prelims</td><td data-l="North Carolina meets">Up to the session, or a set deadline. Missing a pre-seeded prelim swim usually has no penalty.</td><td data-l="National meets"><b>Due the night before:</b> about 30 minutes after the previous evening's finals start (day one: 15 minutes after the coaches' technical meeting).</td></tr>
+      <tr><td>Missing a prelim swim you didn't scratch</td><td data-l="North Carolina meets">No penalty in most cases.</td><td data-l="National meets">Barred from <b>all your other events that day</b>, relays included, or a <b>$200 fine</b>.</td></tr>
+      <tr><td>Missing a final</td><td data-l="North Carolina meets">The 30-minute window applies. Penalty: barred from your next individual event (STAR invitationals) or from the rest of the meet (NCS championships).</td><td data-l="National meets">The same 30-minute window. Penalty: barred from the rest of the meet.</td></tr>
+      <tr><td>Who scratches</td><td data-l="North Carolina meets">The swimmer, at the clerk of course, after talking with a coach.</td><td data-l="National meets">The coach turns scratches in to the referee's scratch box. Swimmers decide with the coach in time to meet the deadline.</td></tr>
+      <tr><td>Distance events</td><td data-l="North Carolina meets">Positive check-in at the clerk of course on the day; deck seeded.</td><td data-l="National meets">Check-in by the scratch deadline. The fastest heat swims at night, the rest after prelims, slowest to fastest. At Futures a swimmer can ask for the morning.</td></tr>
+      <tr><td>Entry times</td><td data-l="North Carolina meets">Times must meet the cut; NCS championships ask for proof of some times.</td><td data-l="National meets">Every entry time must be proven in USA Swimming's times database before the scratch deadline, or the swimmer is scratched (and the coach fined).</td></tr>
+      <tr><td>Bonus events</td><td data-l="North Carolina meets">NCS Senior Championships allow bonus swims with fewer qualifying events.</td><td data-l="National meets">Futures and Juniors allow a limited number; Nationals has none.</td></tr>
+      <tr><td>Extras</td><td data-l="North Carolina meets">A ready room and parade for A finalists at NCS Senior Championships.</td><td data-l="National meets">Ready room and parade for every A final, medals on the podium, and often time trials between sessions.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The penalties come from different rulebooks: NC meets use the NCS scratch rule (or the meet's own rule), and national meets use USA Swimming's rule 207.11.6. Swim-offs work the same way at both.</p>
+  <div class="callout">
+    <p><b>Going to a national meet?</b> Sit down with your coach the day before each session and go through every event you're entered in. Anything you won't swim has to be scratched that night, because at a national meet a missed prelim swim can cost you the rest of the day.</p>
+  </div>
+
   <h2 id="meetday">What changes from meet to meet</h2>
   <div class="meetday">
     <p>These are set by each meet's announcement and sometimes changed at the coaches' meeting. <a href="/account/">Meet Day</a> has them for every meet we attend:</p>
@@ -243,7 +271,7 @@ dl.gloss dt{font-weight:600}
     <a class="alt" href="/meets/calendar/">Calendar of Events</a>
   </div>
 
-  <p class="note">The rules here are the ones most meets share, taken from recent STAR, North Carolina Swimming championship and invitational meet announcements. Each meet's own announcement is the final word, and USA Swimming rules apply. Questions? Ask your coach or email <a href="mailto:team@nseaswim.com">team@nseaswim.com</a>.</p>
+  <p class="note">The rules here are the ones most meets share, taken from recent STAR, North Carolina Swimming championship and invitational meet announcements, and from USA Swimming's Futures, Junior Nationals, Winter Juniors and Nationals meet information. Each meet's own announcement is the final word, and USA Swimming rules apply. Questions? Ask your coach or email <a href="mailto:team@nseaswim.com">team@nseaswim.com</a>.</p>
 </div></div>
 </body>
 </html>
