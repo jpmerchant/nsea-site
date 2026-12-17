@@ -128,7 +128,7 @@ test('sendAlert: groups, choices, push to devices and email to people with none'
   void momId;
 });
 
-test('practice changes: only ones approved after alerts began, in the next week, once, to the right groups', { skip }, async () => {
+test('practice changes: queued after the set delay, joined while waiting, withdrawn changes drop out, once each', { skip }, async () => {
   const env = d1();
   const mom = await signIn(env, 'mom@x.com');
   await signIn(env, 'sp@x.com');
@@ -137,42 +137,66 @@ test('practice changes: only ones approved after alerts began, in the next week,
   const now = new Date(Date.now() - 60_000);
   const day = (n) => { const d = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, status, decided_at) VALUES ('${day(1)}','Surge','PM','cancel','','approved','2026-01-01 10:00:00')`);
-  assert.deepEqual(await A.runPracticeAlerts(env, pushFake(), now), { sent: 0 }, 'the first run only notes the start');
+  assert.equal((await A.runPracticeAlerts(env, pushFake(), now)).queued, 0, 'the first run only notes the start');
   env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, status, decided_at) VALUES
     ('${day(4)}','Surge','PM','time','5:00 - 6:30','Pool event','approved', datetime('now')),
-    ('${day(5)}','Splash','PM','cancel','','','approved', datetime('now')),
     ('${day(29)}','Surge','PM','cancel','','','approved', datetime('now')),
     ('${day(6)}','Surge','PM','cancel','','','suggested', NULL)`);
-  const push = pushFake();
-  const r = await A.runPracticeAlerts(env, push, new Date());
-  assert.equal(r.sent, 2);
-  const momAlert = env.db.prepare(`SELECT m.email, a.title, a.body, a.via FROM member_alert a JOIN members m ON m.id = a.member_id WHERE a.topic = 'practice' ORDER BY m.email`).all();
-  assert.equal(momAlert[0].email, 'mom@x.com');
-  assert.match(momAlert[0].title, /^Practice change: Surge$/);
-  assert.match(momAlert[0].body, /^Surge: \w{3}, \w{3} \d+ PM: now 5:00 - 6:30 \(Pool event\)$/);
-  assert.equal(momAlert[1].email, 'sp@x.com'); assert.equal(momAlert[1].title, 'Practice cancelled: Splash'); assert.equal(momAlert[1].via, 'email');
-  assert.equal(env.sent.length, 1);
-  assert.deepEqual(await A.runPracticeAlerts(env, pushFake(), new Date()), { sent: 0 }, 'never twice');
+  const q = await A.runPracticeAlerts(env, pushFake(), new Date());
+  assert.equal(q.queued, 1);
+  const row = env.db.prepare(`SELECT * FROM alert_send WHERE id = ?`).get(q.id);
+  assert.equal(row.status, 'scheduled'); assert.equal(row.groups, 'SU');
+  const mins = (Date.parse(row.send_at.replace(' ', 'T') + 'Z') - Date.now()) / 60000;
+  assert.ok(mins > 28 && mins <= 30, 'goes 30 minutes after approval by default');
+  assert.equal((await A.runDueAlerts(env, pushFake())).sent, 0, 'not due yet');
+  // Another change approved while it waits joins it; a withdrawn one drops out.
+  env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, status, decided_at) VALUES ('${day(5)}','Splash','PM','cancel','','','approved', datetime('now'))`);
+  const j = await A.runPracticeAlerts(env, pushFake(), new Date());
+  assert.equal(j.joined, q.id);
+  assert.equal(env.db.prepare(`SELECT groups FROM alert_send WHERE id = ?`).get(q.id).groups, 'SP,SU');
+  env.db.exec(`UPDATE alert_send SET send_at = datetime('now', '-1 minute') WHERE id = ${q.id}`);
+  assert.equal((await A.runDueAlerts(env, pushFake())).sent, 1);
+  const got = env.db.prepare(`SELECT m.email, a.title, a.body, a.via FROM member_alert a JOIN members m ON m.id = a.member_id WHERE a.topic = 'practice' ORDER BY m.email`).all();
+  assert.equal(got[0].email, 'mom@x.com'); assert.equal(got[0].title, 'Practice change: Surge');
+  assert.match(got[0].body, /^Surge: \w{3}, \w{3} \d+ PM: now 5:00 - 6:30 \(Pool event\)$/);
+  assert.equal(got[1].email, 'sp@x.com'); assert.equal(got[1].title, 'Practice cancelled: Splash'); assert.equal(got[1].via, 'email');
+  assert.equal(env.db.prepare(`SELECT status FROM alert_send WHERE id = ?`).get(q.id).status, 'sent');
+  assert.equal((await A.runPracticeAlerts(env, pushFake(), new Date())).queued, 0, 'never twice');
+  // A practice alert whose changes were all rejected before it went is cancelled, not sent.
+  env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, status, decided_at) VALUES ('${day(3)}','Surge','AM','cancel','','','approved', datetime('now'))`);
+  const q2 = await A.runPracticeAlerts(env, pushFake(), new Date());
+  env.db.exec(`UPDATE sched_changes SET status = 'rejected' WHERE date = '${day(3)}'; UPDATE alert_send SET send_at = datetime('now', '-1 minute') WHERE id = ${q2.id}`);
+  await A.runDueAlerts(env, pushFake());
+  assert.equal(env.db.prepare(`SELECT status FROM alert_send WHERE id = ?`).get(q2.id).status, 'cancelled');
+  // Settings: off means nothing is queued.
+  env.db.exec(`INSERT INTO meetday_setting (k, v) VALUES ('alerts_cfg', '{"practice":{"on":false}}')`);
+  env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, status, decided_at) VALUES ('${day(2)}','Surge','AM','cancel','','','approved', datetime('now'))`);
+  assert.equal((await A.runPracticeAlerts(env, pushFake(), new Date())).queued, 0);
 });
 
-test('newsletter alert: from 7 AM Eastern on the issue date, once; old issues are only noted', { skip }, async () => {
+test('newsletter alert: queued for the set time on the issue date, once; old issues are only noted', { skip }, async () => {
   const env = d1();
   await signIn(env, 'mom@x.com');
   const list = [{ date: '2026-12-18', title: 'Week of 12/18/2026' }];
-  assert.equal((await A.runNewsletterAlert(env, pushFake(), new Date('2026-12-18T11:30:00Z'), list)).sent, 0, '6:30 AM Eastern: not yet');
-  assert.equal((await A.runNewsletterAlert(env, pushFake(), new Date('2026-12-18T12:05:00Z'), list)).sent, 1);
-  assert.equal((await A.runNewsletterAlert(env, pushFake(), new Date('2026-12-18T12:20:00Z'), list)).sent, 0);
+  const q = await A.runNewsletterAlert(env, pushFake(), new Date('2026-12-17T15:00:00Z'), list);
+  assert.equal(q.queued, 1);
+  assert.equal(env.db.prepare(`SELECT send_at FROM alert_send WHERE id = ?`).get(q.id).send_at, '2026-12-18 12:00:00', '7 AM Eastern');
+  assert.equal((await A.runNewsletterAlert(env, pushFake(), new Date('2026-12-17T15:05:00Z'), list)).queued, 0);
   const old = [{ date: '2026-12-04', title: 'Week of 12/04/2026' }];
-  assert.equal((await A.runNewsletterAlert(env, pushFake(), new Date('2026-12-18T12:20:00Z'), old)).sent, 0);
-  assert.ok(env.db.prepare(`SELECT 1 FROM alert_send WHERE key = 'newsletter:2026-12-04'`).get());
+  assert.equal((await A.runNewsletterAlert(env, pushFake(), new Date('2026-12-18T12:20:00Z'), old)).queued, 0);
+  assert.equal(env.db.prepare(`SELECT status FROM alert_send WHERE key = 'newsletter:2026-12-04'`).get().status, 'cancelled');
+  assert.equal(A.etToUtc('2027-07-02', '07:00').toISOString(), '2027-07-02T11:00:00.000Z', 'daylight saving');
 });
 
-test('form reminders reach the forms kind for guardians only', { skip }, async () => {
+test('form reminders are queued for the forms time and reach guardians who turned alerts on', { skip }, async () => {
   const env = d1();
   const mom = await signIn(env, 'mom@x.com');
   await device(env, mom, 'https://push.example/mom');
-  const r = await A.alertEmails(env, ['MOM@x.com', 'nobody@x.com'], { key: 'forms:1:remind', topic: 'forms', title: 'Intent to Return is due May 1', url: '/account/#forms' }, pushFake());
-  assert.deepEqual([r.people, r.pushed, r.emailed], [1, 1, 0]);
+  const r = await A.alertEmails(env, ['MOM@x.com', 'nobody@x.com'], { key: 'forms:1:remind', topic: 'forms', title: 'Intent to Return is due May 1', url: '/account/#forms' }, pushFake(), new Date('2026-12-17T11:17:00Z'));
+  assert.ok(r.queued);
+  assert.equal(env.db.prepare(`SELECT send_at FROM alert_send WHERE id = ?`).get(r.id).send_at, '2026-12-17 12:00:00');
+  const res = await A.deliverQueued(env, r.id, pushFake());
+  assert.deepEqual([res.people, res.pushed, res.emailed], [1, 1, 0]);
 });
 
 test('iPhone set-up: a link in the app’s own address that signs the app in', { skip }, async () => {
@@ -192,7 +216,7 @@ test('iPhone set-up: a link in the app’s own address that signs the app in', {
   assert.equal(s.status, 200, 'the app exchanges its link for its own session');
 });
 
-test('Admin Console › Send an Alert', { skip }, async () => {
+test('Admin Console › Send an Alert: now, scheduled, edited, sent early, cancelled, settings', { skip }, async () => {
   const env = d1();
   await signIn(env, 'mom@x.com');
   await signIn(env, 'sp@x.com');
@@ -201,11 +225,34 @@ test('Admin Console › Send an Alert', { skip }, async () => {
   const o = await adm('GET', '/alerts');
   assert.deepEqual(o.json.topics.map((t) => t.id), ['practice', 'meetday', 'team']);
   assert.equal(o.json.groups.find((g) => g.code === 'SU').people, 1);
-  assert.equal((await adm('POST', '/alerts', { topic: 'team', title: '' })).status, 400);
-  assert.equal((await adm('POST', '/alerts', { topic: 'team', title: 'Hi', url: 'https://evil.com/' })).status, 400);
-  const r = await adm('POST', '/alerts', { topic: 'team', title: 'Pool closed', body: 'Lightning.', groups: ['SP'], url: 'https://beta.nseaswimteam.com/programs/schedule/' });
+  assert.deepEqual(o.json.auto.practice, { on: true, delay: 30 });
+  assert.equal((await adm('POST', '/alerts', { topic: 'team', title: '', when: 'now' })).status, 400);
+  assert.equal((await adm('POST', '/alerts', { topic: 'team', title: 'Hi', url: 'https://evil.com/', when: 'now' })).status, 400);
+  assert.equal((await adm('POST', '/alerts', { topic: 'team', title: 'Hi' })).status, 400, 'a time is needed unless sending now');
+  assert.equal((await adm('POST', '/alerts', { topic: 'team', title: 'Hi', date: '2020-01-01', time: '07:00' })).status, 400, 'not in the past');
+  const r = await adm('POST', '/alerts', { topic: 'team', title: 'Pool closed', body: 'Lightning.', groups: ['SP'], url: 'https://beta.nseaswimteam.com/programs/schedule/', when: 'now' });
   assert.deepEqual([r.json.people, r.json.emailed], [1, 1]);
   assert.equal(env.db.prepare(`SELECT url FROM member_alert`).get().url, '/programs/schedule/');
-  assert.equal(audits.length, 1);
-  assert.equal((await adm('GET', '/alerts')).json.sends[0].title, 'Pool closed');
+  // Scheduled for later: waits in the queue, can be edited and moved, then sent early or cancelled.
+  const s = await adm('POST', '/alerts', { topic: 'meetday', title: 'Polar Plunge warm-ups', body: '7:30 AM', date: '2027-01-08', time: '18:00' });
+  assert.equal(s.json.scheduled, true);
+  let q = (await adm('GET', '/alerts')).json.queue;
+  assert.deepEqual([q.length, q[0].date, q[0].time, q[0].kind], [1, '2027-01-08', '18:00', 'manual']);
+  assert.equal((await adm('POST', '/alerts/' + s.json.id, { title: 'Polar Plunge warm-ups at 7:15', body: '7:15 AM', date: '2027-01-08', time: '19:30', groups: ['SU'] })).status, 200);
+  q = (await adm('GET', '/alerts')).json.queue;
+  assert.deepEqual([q[0].title, q[0].time, q[0].groups, q[0].edited], ['Polar Plunge warm-ups at 7:15', '19:30', 'SU', true]);
+  assert.equal(env.db.prepare(`SELECT send_at FROM alert_send WHERE id = ?`).get(s.json.id).send_at, '2027-01-09 00:30:00');
+  const early = await adm('POST', '/alerts/' + s.json.id + '/send');
+  assert.equal(early.json.people, 1);
+  assert.equal((await adm('POST', '/alerts/' + s.json.id + '/cancel')).status, 400, 'already gone');
+  const c = await adm('POST', '/alerts', { topic: 'team', title: 'Holiday hours', date: '2027-01-02', time: '08:00' });
+  assert.equal((await adm('POST', '/alerts/' + c.json.id + '/cancel')).status, 200);
+  assert.equal((await A.runDueAlerts(env, pushFake())).sent, 0);
+  const g = (await adm('GET', '/alerts')).json;
+  assert.equal(g.queue.length, 0);
+  assert.deepEqual(g.sends.map((x) => x.status), ['cancelled', 'sent', 'sent']);
+  // Settings.
+  const st = await adm('POST', '/alerts/settings', { practice: { on: true, delay: 60 }, newsletter: { on: false, time: '06:30' }, forms: { time: 'nope' } });
+  assert.deepEqual(st.json.auto, { practice: { on: true, delay: 60 }, newsletter: { on: false, time: '06:30' }, forms: { on: true, time: '07:00' } });
+  assert.ok(audits.length >= 6);
 });

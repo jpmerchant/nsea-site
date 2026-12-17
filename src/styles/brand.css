@@ -190,6 +190,8 @@ main{padding:28px 0 64px;min-height:50vh}
 .cp-form{display:grid;gap:12px;max-width:560px}
 .cp-form label{display:grid;gap:4px;font-size:14px;font-weight:500}
 .cp-form label.inline{display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-weight:400}
+.cp-form label.cp-check{display:flex;align-items:center;gap:8px;font-weight:400}
+.cp-form label.cp-check input{width:auto;margin:0}
 .cp-form fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
 .cp-form legend{font-size:13px;font-weight:600;padding:0 4px}
 .cp-hp{position:absolute;left:-9999px}

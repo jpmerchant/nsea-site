@@ -108,17 +108,72 @@ export async function pushDevice(env, keys, d, fetchImpl = fetch, urgent = false
   return ok;
 }
 
-// Sends one alert. people: from audience() (already narrowed). Each person gets their own text when perPerson is given
-// (fn(person) -> { title, body } or null to skip). email: false turns the email fallback off for this send.
-// Returns { people, pushed, emailed, skipped }. key makes a send happen once (a second call with the same key does nothing).
-export async function sendAlert(env, { key, topic, title, body = '', url = '/', groups = [], by = null, people, perPerson = null, email = true, urgent = false }, fetchImpl = fetch) {
+// ---------- the queue: every alert is a row in alert_send, sent when its time comes ----------
+// JP (Dec 17 2026): every alert can be scheduled and adjusted. Automatic alerts are queued with a time from the settings
+// (Admin Console › Send an Alert › Automatic alerts) and can be edited, moved, sent now or cancelled until they go.
+const ET = 'America/New_York';
+export const todayET = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: ET });
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dayLabel = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+const NAME_TO_CODE = Object.fromEntries(Object.entries(GROUP_CODES).map(([c, n]) => [n, c]));
+export const sqlTime = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+const parseSql = (s) => new Date(String(s).replace(' ', 'T') + 'Z');
+const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// An Eastern date and time ('2026-12-18', '07:00') as a UTC Date (handles daylight saving).
+export function etToUtc(date, time) {
+  const [y, mo, d] = date.split('-').map(Number), [h, mi] = time.split(':').map(Number);
+  for (const off of [5, 4]) {
+    const t = new Date(Date.UTC(y, mo - 1, d, h + off, mi));
+    const e = utcToEt(t);
+    if (e.date === date && e.time === time) return t;
+  }
+  return new Date(Date.UTC(y, mo - 1, d, h + 5, mi));   // a time skipped by the spring change
+}
+// A UTC time as Eastern { date, time }.
+export function utcToEt(d) {
+  const date = d.toLocaleDateString('en-CA', { timeZone: ET });
+  const time = d.toLocaleTimeString('en-GB', { timeZone: ET, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return { date, time };
+}
+
+async function setting(env, k) { const r = await env.DB.prepare(`SELECT v FROM meetday_setting WHERE k = ?`).bind(k).first(); return r ? r.v : null; }
+async function setSetting(env, k, v) { await env.DB.prepare(`INSERT INTO meetday_setting (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`).bind(k, v).run(); }
+
+// Automatic alert settings: on/off and timing for each automatic kind.
+export const AUTO_DEFAULTS = { practice: { on: true, delay: 30 }, newsletter: { on: true, time: '07:00' }, forms: { on: true, time: '07:00' } };
+export async function autoSettings(env) {
+  let saved = {}; try { saved = JSON.parse((await setting(env, 'alerts_cfg')) || '{}'); } catch { saved = {}; }
+  const out = {};
+  for (const [k, d] of Object.entries(AUTO_DEFAULTS)) out[k] = { ...d, ...(saved[k] || {}) };
+  return out;
+}
+function cleanSettings(b, cur) {
+  const out = JSON.parse(JSON.stringify(cur));
+  for (const k of Object.keys(AUTO_DEFAULTS)) {
+    const x = b && b[k];
+    if (!x) continue;
+    if ('on' in x) out[k].on = !!x.on;
+    if (k === 'practice' && x.delay != null) out[k].delay = Math.max(0, Math.min(24 * 60, Math.round(+x.delay || 0)));
+    if (k !== 'practice' && TIME.test(String(x.time || ''))) out[k].time = x.time;
+  }
+  return out;
+}
+
+// Puts an alert in the queue. sendAt: a Date (default now). Returns the row id, or null when key was already used.
+export async function queueAlert(env, { key, kind = 'manual', topic, title, body = '', url = '/', groups = [], by = null, sendAt = new Date(), payload = null, email = true, urgent = false }) {
+  if (!TOPIC[topic]) throw new Error('Unknown kind of alert');
+  key = key || `${kind}:${Date.now()}:${rand(6)}`;
+  const r = await env.DB.prepare(`INSERT OR IGNORE INTO alert_send (key, kind, topic, title, body, url, groups, by_email, status, send_at, payload, email, urgent)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`)
+    .bind(key, kind, topic, clean(title, 120), String(body || '').trim().slice(0, 600), url, groups.join(','), by, sqlTime(sendAt), payload ? JSON.stringify(payload) : null, email ? 1 : 0, urgent ? 1 : 0).run();
+  return r.meta.changes ? r.meta.last_row_id : null;
+}
+
+// Sends to people (from audience()). Each person gets their own text when perPerson is given (fn(person) -> { title, body }
+// or null to skip). Writes the member_alert rows, pushes to devices, emails the rest when the kind allows it.
+async function deliverTo(env, sendId, { topic, title, body, url, email, urgent }, people, perPerson, fetchImpl) {
   const t = TOPIC[topic];
-  if (!t) throw new Error('Unknown kind of alert');
-  key = key || `${topic}:${Date.now()}:${rand(6)}`;
-  const ins = await env.DB.prepare(`INSERT OR IGNORE INTO alert_send (key, topic, title, body, url, groups, by_email) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .bind(key, topic, clean(title, 120), clean(body, 600), url, groups.join(','), by).run();
-  if (!ins.meta.changes) return { duplicate: true, people: 0, pushed: 0, emailed: 0 };
-  const sendId = ins.meta.last_row_id;
   const off = await prefsOf(env, people.map((p) => p.id));
   const list = people.filter((p) => !off.has(p.id + ':' + topic) && !(t.guardianOnly && p.role !== 'guardian'));
   const devices = await devicesOf(env, list.map((p) => p.id));
@@ -132,7 +187,7 @@ export async function sendAlert(env, { key, topic, title, body = '', url = '/', 
     const devs = devices.get(p.id) || [];
     const via = devs.length ? 'push' : canMail ? 'email' : 'inbox';
     rows.push(env.DB.prepare(`INSERT INTO member_alert (member_id, send_id, topic, title, body, url, via) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .bind(p.id, sendId, topic, clean(own.title, 120), clean(own.body || '', 600), url, via));
+      .bind(p.id, sendId, topic, clean(own.title, 120), String(own.body || '').trim().slice(0, 600), url, via));
     if (devs.length) devs.forEach((d) => pushJobs.push(d));
     else if (canMail) mails.push({ p, own });
   }
@@ -144,40 +199,27 @@ export async function sendAlert(env, { key, topic, title, body = '', url = '/', 
   for (const { p, own } of mails) {
     if (emailed >= MAX_EMAILS_PER_SEND) { skipped++; continue; }
     try {
-      await sendMail(env, { from: 'notifications', to: p.email, subject: own.title, heading: own.title, paras: (own.body || '').split('\n').filter(Boolean),
+      await sendMail(env, { from: 'notifications', to: p.email, subject: own.title, heading: own.title, paras: String(own.body || '').split('\n').filter(Boolean),
         button: { label: 'Open NSEA Swim', url: SITE + url },
         after: ['You get this by email because alerts are not turned on in the NSEA Swim app on any of your devices. Turn them on, or choose which alerts you get, under Alerts on your My Family page.'] });
       emailed++;
     } catch (e) { console.error('alert email', e && e.message); skipped++; }
   }
-  await env.DB.prepare(`UPDATE alert_send SET people = ?, pushed = ?, emailed = ? WHERE id = ?`).bind(rows.length, pushed, emailed, sendId).run();
   return { people: rows.length, pushed, emailed, skipped };
 }
 
-// Alerts to particular emails (e.g. form reminders, which already chose their families). Push only.
-export async function alertEmails(env, emails, alert, fetchImpl = fetch) {
-  const want = new Set(emails.map((e) => String(e).toLowerCase()));
-  if (!want.size) return { people: 0 };
-  const people = (await audience(env)).filter((p) => want.has(String(p.email).toLowerCase()));
-  return sendAlert(env, { ...alert, people, email: false }, fetchImpl);
+// Sends one alert straight away to the people given (tests and simple callers). key makes it happen once.
+export async function sendAlert(env, { key, topic, title, body = '', url = '/', groups = [], by = null, people, perPerson = null, email = true, urgent = false }, fetchImpl = fetch) {
+  const id = await queueAlert(env, { key, kind: 'direct', topic, title, body, url, groups, by, email, urgent });
+  if (!id) return { duplicate: true, people: 0, pushed: 0, emailed: 0 };
+  await env.DB.prepare(`UPDATE alert_send SET status = 'sending' WHERE id = ?`).bind(id).run();
+  const res = await deliverTo(env, id, { topic, title, body, url, email, urgent }, people, perPerson, fetchImpl);
+  await finish(env, id, res);
+  return res;
 }
-
-// ---------- automatic alerts (every 15 minutes) ----------
-const ET = 'America/New_York';
-const todayET = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: ET });
-const hourET = (d = new Date()) => +d.toLocaleString('en-US', { timeZone: ET, hour: 'numeric', hourCycle: 'h23' });
-const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const dayLabel = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
-const NAME_TO_CODE = Object.fromEntries(Object.entries(GROUP_CODES).map(([c, n]) => [n, c]));
-
-async function setting(env, k) { const r = await env.DB.prepare(`SELECT v FROM meetday_setting WHERE k = ?`).bind(k).first(); return r ? r.v : null; }
-async function setSetting(env, k, v) { await env.DB.prepare(`INSERT INTO meetday_setting (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`).bind(k, v).run(); }
-
-// The first run notes the time; only practice changes approved after that are sent (nothing old goes out on day one).
-async function since(env, now) {
-  let s = await setting(env, 'alerts_since');
-  if (!s) { s = now.toISOString().slice(0, 19).replace('T', ' '); await setSetting(env, 'alerts_since', s); }
-  return s;
+async function finish(env, id, res, status = 'sent') {
+  await env.DB.prepare(`UPDATE alert_send SET status = ?, sent_at = datetime('now'), people = ?, pushed = ?, emailed = ? WHERE id = ?`)
+    .bind(status, res.people || 0, res.pushed || 0, res.emailed || 0, id).run();
 }
 
 // One line for a changed practice, as families read it.
@@ -188,7 +230,94 @@ export function changeLine(c) {
     : c.kind === 'cancel' ? 'cancelled' : c.kind === 'time' ? `now ${c.value}` : c.kind === 'replace' ? `replaced: ${c.value}` : c.kind === 'add' ? `added: ${c.value}` : c.value;
   return `${when}: ${what}${c.note ? ` (${c.note})` : ''}`;
 }
+// The practice changes of a queued practice alert that still stand (one rejected or replaced since drops out).
+async function practiceChanges(env, ids) {
+  if (!ids || !ids.length) return [];
+  return (await env.DB.prepare(`SELECT id, date, group_name, session, part, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND id IN (${ids.map(() => '?').join(',')}) ORDER BY date, session, group_name`)
+    .bind(...ids).all()).results;
+}
+function byGroup(changes) {
+  const byCode = {};
+  for (const c of changes) {
+    const codes = c.group_name === 'All' ? Object.keys(GROUP_CODES) : [NAME_TO_CODE[c.group_name]].filter(Boolean);
+    for (const code of codes) (byCode[code] ||= []).push(c);
+  }
+  return byCode;
+}
+// What a person in these groups reads for these changes.
+export function practiceText(byCode, groups) {
+  const mine = [];
+  for (const code of Object.keys(byCode)) if (groups.has(code)) for (const c of byCode[code]) mine.push({ code, c, line: `${GROUP_CODES[code]}: ${changeLine(c)}` });
+  if (!mine.length) return null;
+  const lines = [...new Set(mine.map((x) => x.line))];
+  if (lines.length === 1) return { title: `Practice ${mine[0].c.kind === 'cancel' ? 'cancelled' : 'change'}: ${GROUP_CODES[mine[0].code]}`, body: lines[0] };
+  return { title: `${lines.length} practice changes this week`, body: lines.join('\n') };
+}
 
+// Sends one queued alert (it must still be scheduled). Returns the counts, or null if it was not there to send.
+export async function deliverQueued(env, id, fetchImpl = fetch) {
+  const claim = await env.DB.prepare(`UPDATE alert_send SET status = 'sending' WHERE id = ? AND status = 'scheduled'`).bind(id).run();
+  if (!claim.meta.changes) return null;
+  const a = await env.DB.prepare(`SELECT * FROM alert_send WHERE id = ?`).bind(id).first();
+  let payload = {}; try { payload = JSON.parse(a.payload || '{}') || {}; } catch { payload = {}; }
+  const groups = a.groups ? a.groups.split(',').filter((g) => GROUP_CODES[g]) : [];
+  const spec = { topic: a.topic, title: a.title, body: a.body, url: a.url || '/', email: !!a.email, urgent: !!a.urgent };
+  let people = await audience(env), perPerson = null;
+  try {
+    if (a.kind === 'practice') {
+      const changes = await practiceChanges(env, payload.ids);
+      if (!changes.length) { await finish(env, id, {}, 'cancelled'); await env.DB.prepare(`UPDATE alert_send SET changed_by = 'practice changes withdrawn' WHERE id = ?`).bind(id).run(); return { people: 0, pushed: 0, emailed: 0 }; }
+      const byCode = byGroup(changes);
+      people = inGroups(people.filter((p) => !p.staff || p.groups.size), Object.keys(byCode));
+      if (!a.edited) perPerson = (p) => practiceText(byCode, p.groups);
+    } else if (a.kind === 'forms') {
+      const want = new Set((payload.emails || []).map((e) => String(e).toLowerCase()));
+      people = people.filter((p) => want.has(String(p.email).toLowerCase()));
+      spec.email = false;
+    } else if (a.kind === 'newsletter') {
+      spec.email = false;
+    } else people = inGroups(people, groups);
+    const res = await deliverTo(env, id, spec, people, perPerson, fetchImpl);
+    await finish(env, id, res);
+    return res;
+  } catch (e) {
+    await env.DB.prepare(`UPDATE alert_send SET status = 'scheduled', send_at = datetime('now', '+5 minutes') WHERE id = ?`).bind(id).run();   // try again shortly
+    throw e;
+  }
+}
+
+// Every minute: send what is due.
+export async function runDueAlerts(env, fetchImpl = fetch) {
+  const due = (await env.DB.prepare(`SELECT id FROM alert_send WHERE status = 'scheduled' AND send_at <= datetime('now') ORDER BY send_at LIMIT 5`).all()).results;
+  let sent = 0;
+  for (const r of due) { const res = await deliverQueued(env, r.id, fetchImpl).catch((e) => { console.error('alert send', e && e.message); return null; }); if (res) sent++; }
+  // Something stuck in 'sending' for an hour (the Worker stopped part way) is marked sent so it never repeats.
+  await env.DB.prepare(`UPDATE alert_send SET status = 'sent', sent_at = coalesce(sent_at, datetime('now')) WHERE status = 'sending' AND send_at < datetime('now', '-1 hour')`).run();
+  return { sent };
+}
+
+// Alerts to particular emails (form reminders, which already chose their families). Push only, queued for the forms time.
+export async function alertEmails(env, emails, alert, fetchImpl = fetch, now = new Date()) {
+  const list = [...new Set(emails.map((e) => String(e).toLowerCase()))];
+  if (!list.length) return { queued: false };
+  const cfg = (await autoSettings(env)).forms;
+  if (!cfg.on) return { queued: false };
+  const at = etToUtc(todayET(now), cfg.time);
+  const id = await queueAlert(env, { ...alert, kind: 'forms', sendAt: at > now ? at : now, payload: { emails: list }, email: false });
+  void fetchImpl;
+  return { queued: !!id, id };
+}
+
+// ---------- automatic alerts: practice changes and the newsletter (checked every minute) ----------
+// The first run notes the time; only practice changes approved after that are sent (nothing old goes out on day one).
+async function since(env, now) {
+  let s = await setting(env, 'alerts_since');
+  if (!s) { s = sqlTime(now); await setSetting(env, 'alerts_since', s); }
+  return s;
+}
+
+// Newly approved changes to practices in the coming week join the practice alert waiting to go (unless someone edited
+// its text), or start one that goes after the set delay, so a coach can still adjust or cancel it.
 export async function runPracticeAlerts(env, fetchImpl = fetch, now = new Date()) {
   const from = await since(env, now);
   const today = todayET(now);
@@ -197,49 +326,53 @@ export async function runPracticeAlerts(env, fetchImpl = fetch, now = new Date()
       WHERE status = 'approved' AND kind != 'info' AND decided_at >= ? AND date >= ? AND date <= ?
         AND NOT EXISTS (SELECT 1 FROM alert_send a WHERE a.key = 'sched:' || sched_changes.id)
       ORDER BY date, session, group_name`).bind(from, today, addDays(today, 7)).all();
-  if (!r.results.length) return { sent: 0 };
-  // Mark them first, one key each, so a slow send can never repeat them.
-  await env.DB.batch(r.results.map((c) => env.DB.prepare(`INSERT OR IGNORE INTO alert_send (key, topic, title) VALUES (?, 'practice', ?)`).bind('sched:' + c.id, changeLine(c))));
-  const people = await audience(env);
-  const byCode = {};
-  for (const c of r.results) {
-    const codes = c.group_name === 'All' ? Object.keys(GROUP_CODES) : [NAME_TO_CODE[c.group_name]].filter(Boolean);
-    for (const code of codes) (byCode[code] ||= []).push(c);
+  if (!r.results.length) return { queued: 0 };
+  await env.DB.batch(r.results.map((c) => env.DB.prepare(`INSERT OR IGNORE INTO alert_send (key, kind, topic, title, status, send_at, sent_at) VALUES (?, 'marker', 'practice', ?, 'sent', datetime('now'), datetime('now'))`).bind('sched:' + c.id, changeLine(c))));
+  const cfg = (await autoSettings(env)).practice;
+  if (!cfg.on) return { queued: 0 };
+  const ids = r.results.map((c) => c.id);
+  const open = await env.DB.prepare(`SELECT id, payload FROM alert_send WHERE kind = 'practice' AND status = 'scheduled' AND edited = 0 ORDER BY id DESC LIMIT 1`).first();
+  const groupsOf = (changes) => Object.keys(byGroup(changes)).sort();
+  if (open) {
+    let p = {}; try { p = JSON.parse(open.payload || '{}'); } catch { p = {}; }
+    const all = [...new Set([...(p.ids || []), ...ids])];
+    await env.DB.prepare(`UPDATE alert_send SET payload = ?, groups = ?, body = ? WHERE id = ?`)
+      .bind(JSON.stringify({ ids: all }), groupsOf(await practiceChanges(env, all)).join(','), (await practiceChanges(env, all)).map(changeLineG).join('\n').slice(0, 600), open.id).run();
+    return { queued: 0, joined: open.id };
   }
-  const groups = Object.keys(byCode);
-  const list = inGroups(people.filter((p) => !p.staff || p.groups.size), groups);
-  const perPerson = (p) => {
-    const mine = [];
-    for (const code of groups) if (p.groups.has(code)) for (const c of byCode[code]) mine.push({ code, c, line: `${GROUP_CODES[code]}: ${changeLine(c)}` });
-    if (!mine.length) return null;
-    const lines = [...new Set(mine.map((x) => x.line))];
-    if (lines.length === 1) return { title: `Practice ${mine[0].c.kind === 'cancel' ? 'cancelled' : 'change'}: ${GROUP_CODES[mine[0].code]}`, body: lines[0] };
-    return { title: `${lines.length} practice changes this week`, body: lines.join('\n') };
-  };
-  const res = await sendAlert(env, { key: 'practice:' + r.results.map((c) => c.id).join(','), topic: 'practice', title: 'Practice changes', url: '/programs/schedule/', groups, people: list, perPerson, urgent: true }, fetchImpl);
-  return { sent: res.people };
+  const changes = await practiceChanges(env, ids);
+  const id = await queueAlert(env, { key: 'practice:' + ids.join(','), kind: 'practice', topic: 'practice', title: 'Practice changes', body: changes.map(changeLineG).join('\n'),
+    url: '/programs/schedule/', groups: groupsOf(changes), sendAt: new Date(now.getTime() + cfg.delay * 60_000), payload: { ids }, urgent: true });
+  void fetchImpl;
+  return { queued: id ? 1 : 0, id };
 }
+const changeLineG = (c) => `${c.group_name}: ${changeLine(c)}`;
 
-// A new newsletter: sent once, from 7 AM Eastern on the issue's date (it goes up before then).
+// A new newsletter: queued as soon as it is on the site, to go at the set time on the issue's date.
 export async function runNewsletterAlert(env, fetchImpl = fetch, now = new Date(), list = newsletters) {
   const n = list[0];
-  if (!n) return { sent: 0 };
+  if (!n) return { queued: 0 };
   const key = 'newsletter:' + n.date;
-  if (await env.DB.prepare(`SELECT 1 FROM alert_send WHERE key = ?`).bind(key).first()) return { sent: 0 };
-  const today = todayET(now);
-  if (today < n.date || (today === n.date && hourET(now) < 7)) return { sent: 0 };
-  if (today > addDays(n.date, 3)) {   // too old to announce (e.g. the first deploy): just note it
-    await env.DB.prepare(`INSERT OR IGNORE INTO alert_send (key, topic, title) VALUES (?, 'newsletter', ?)`).bind(key, n.title).run();
-    return { sent: 0 };
+  if (await env.DB.prepare(`SELECT 1 FROM alert_send WHERE key = ?`).bind(key).first()) return { queued: 0 };
+  const cfg = (await autoSettings(env)).newsletter;
+  if (!cfg.on) return { queued: 0 };
+  let at = etToUtc(n.date, cfg.time);
+  if (now - at > 3 * 86400e3) {   // too old to announce (e.g. the first deploy): just note it
+    await env.DB.prepare(`INSERT OR IGNORE INTO alert_send (key, kind, topic, title, status, send_at, sent_at) VALUES (?, 'newsletter', 'newsletter', ?, 'cancelled', datetime('now'), datetime('now'))`).bind(key, n.title).run();
+    return { queued: 0 };
   }
-  const res = await sendAlert(env, { key, topic: 'newsletter', title: 'This week’s newsletter is out', body: `NSEA Swim newsletter, ${n.title.replace(/^Week of /, 'week of ')}.`, url: '/families/newsletter/current/', people: await audience(env), email: false }, fetchImpl);
-  return { sent: res.people };
+  if (at < now) at = now;
+  const id = await queueAlert(env, { key, kind: 'newsletter', topic: 'newsletter', title: 'This week’s newsletter is out', body: `NSEA Swim newsletter, ${n.title.replace(/^Week of /, 'week of ')}.`,
+    url: '/families/newsletter/current/', sendAt: at, payload: { date: n.date }, email: false });
+  void fetchImpl;
+  return { queued: id ? 1 : 0, id };
 }
 
 export async function runAlertWatch(env, fetchImpl = fetch, now = new Date()) {
   if (!env.DB) return;
   await runPracticeAlerts(env, fetchImpl, now).catch((e) => console.error('practice alerts', e && e.message));
   await runNewsletterAlert(env, fetchImpl, now).catch((e) => console.error('newsletter alert', e && e.message));
+  await runDueAlerts(env, fetchImpl).catch((e) => console.error('due alerts', e && e.message));
 }
 
 // ---------- the family side ----------
@@ -387,19 +520,49 @@ export async function handleAppPage(req, env, url) {
 }
 
 // ---------- Admin Console › Send an Alert (/api/admin/alerts) ----------
+// Compose (now or at a time), the queue of alerts waiting to go (edit, move, send now, cancel), what went, and the
+// automatic alert settings.
 const ADMIN_TOPICS = ['meetday', 'team', 'practice'];
+const KIND_LABEL = { manual: 'Sent by a coach', practice: 'Automatic: practice changes', newsletter: 'Automatic: newsletter', forms: 'Automatic: form reminder', direct: 'Automatic' };
+function adminRow(a) {
+  const at = a.send_at ? utcToEt(parseSql(a.send_at)) : null;
+  return { id: a.id, kind: a.kind, kindLabel: KIND_LABEL[a.kind] || a.kind, topic: a.topic, title: a.title, body: a.body, url: a.url, groups: a.groups, status: a.status,
+    date: at && at.date, time: at && at.time, send_at: a.send_at, sent_at: a.sent_at, by: a.by_email, changed_by: a.changed_by, edited: !!a.edited,
+    email: !!a.email, urgent: !!a.urgent, people: a.people, pushed: a.pushed, emailed: a.emailed };
+}
+// Reads the "when" of a compose or edit: { when: 'now' } or { date, time } (Eastern). Returns a Date or an error string.
+function whenOf(b, now = new Date()) {
+  if (b.when === 'now') return now;
+  if (!DATE.test(String(b.date || '')) || !TIME.test(String(b.time || ''))) return 'Choose a date and time, or Send now.';
+  const at = etToUtc(b.date, b.time);
+  if (at < new Date(now.getTime() - 60_000)) return 'That time has passed. Choose a later time, or Send now.';
+  return at;
+}
+function linkOf(v) {
+  let link = String(v || '').trim();
+  if (link.startsWith(SITE)) link = link.slice(SITE.length) || '/';
+  if (link && !/^\/(?!\/)[A-Za-z0-9/_\-.?=&%#]*$/.test(link)) return null;
+  return link;
+}
 export async function handleAlertsAdmin(env, a, method, path, body, audit, fetchImpl = fetch) {
   if (method === 'GET' && path === '/alerts') {
     const people = await audience(env);
     const withDevice = new Set((await env.DB.prepare(`SELECT DISTINCT member_id FROM member_push WHERE fails < 5`).all()).results.map((x) => x.member_id));
-    const sends = (await env.DB.prepare(`SELECT id, key, topic, title, body, url, groups, by_email, people, pushed, emailed, created_at FROM alert_send WHERE by_email IS NOT NULL OR people > 0 ORDER BY id DESC LIMIT 30`).all()).results;
+    const queue = (await env.DB.prepare(`SELECT * FROM alert_send WHERE status IN ('scheduled', 'sending') AND kind != 'marker' ORDER BY send_at LIMIT 50`).all()).results;
+    const sends = (await env.DB.prepare(`SELECT * FROM alert_send WHERE status IN ('sent', 'cancelled') AND kind NOT IN ('marker') AND (people > 0 OR by_email IS NOT NULL OR changed_by IS NOT NULL OR kind != 'newsletter') ORDER BY coalesce(sent_at, send_at) DESC LIMIT 30`).all()).results;
     const groups = Object.entries(GROUP_CODES).map(([code, name]) => {
       const g = people.filter((p) => p.groups.has(code));
       return { code, name, people: g.length, devices: g.filter((p) => withDevice.has(p.id)).length };
     });
     return json({ topics: TOPICS.filter((t) => ADMIN_TOPICS.includes(t.id)).map((t) => ({ id: t.id, label: t.label })), groups,
       people: people.length, devices: people.filter((p) => withDevice.has(p.id)).length, deviceCount: (await env.DB.prepare(`SELECT COUNT(*) n FROM member_push WHERE fails < 5`).first()).n,
-      mail: mailReady(env), sends });
+      mail: mailReady(env), queue: queue.map(adminRow), sends: sends.map(adminRow), auto: await autoSettings(env), today: todayET() });
+  }
+  if (method === 'POST' && path === '/alerts/settings') {
+    const cfg = cleanSettings(body, await autoSettings(env));
+    await setSetting(env, 'alerts_cfg', JSON.stringify(cfg));
+    await audit(env, a, 'families', 'alert settings', JSON.stringify(cfg));
+    return json({ ok: true, auto: cfg });
   }
   if (method === 'POST' && path === '/alerts') {
     const topic = ADMIN_TOPICS.includes(body.topic) ? body.topic : null;
@@ -407,13 +570,47 @@ export async function handleAlertsAdmin(env, a, method, path, body, audit, fetch
     if (!topic) return fail(400, 'Choose what kind of alert this is.');
     if (!title) return fail(400, 'Give the alert a title.');
     const groups = (Array.isArray(body.groups) ? body.groups : []).filter((g) => GROUP_CODES[g]);
-    let link = String(body.url || '').trim();
-    if (link.startsWith(SITE)) link = link.slice(SITE.length) || '/';
-    if (link && !/^\/(?!\/)[A-Za-z0-9/_\-.?=&%#]*$/.test(link)) return fail(400, 'The link must be a page on this site, like /meets/ or /programs/schedule/.');
-    const people = inGroups(await audience(env), groups);
-    const res = await sendAlert(env, { topic, title, body: text, url: link || (topic === 'practice' ? '/programs/schedule/' : '/account/#alerts'), groups, by: a.email, people, email: body.email !== false, urgent: !!body.urgent }, fetchImpl);
-    await audit(env, a, 'families', 'send alert', `${topic}: ${title} (${groups.join(',') || 'everyone'}; ${res.people} people, ${res.pushed} pushed, ${res.emailed} emailed)`);
-    return json({ ok: true, ...res });
+    const link = linkOf(body.url);
+    if (link == null) return fail(400, 'The link must be a page on this site, like /meets/ or /programs/schedule/.');
+    const at = whenOf(body);
+    if (typeof at === 'string') return fail(400, at);
+    const id = await queueAlert(env, { kind: 'manual', topic, title, body: text, url: link || (topic === 'practice' ? '/programs/schedule/' : '/account/#alerts'), groups, by: a.email, sendAt: at, email: body.email !== false, urgent: !!body.urgent });
+    const later = body.when !== 'now';
+    const res = later ? { people: 0, pushed: 0, emailed: 0 } : await deliverQueued(env, id, fetchImpl);
+    await audit(env, a, 'families', later ? 'schedule alert' : 'send alert', `${topic}: ${title} (${groups.join(',') || 'everyone'}; ${later ? 'for ' + sqlTime(at) + ' UTC' : `${res.people} people, ${res.pushed} pushed, ${res.emailed} emailed`})`);
+    return json({ ok: true, id, scheduled: later, ...res });
+  }
+  const m = path.match(/^\/alerts\/(\d+)(?:\/(send|cancel))?$/);
+  if (method === 'POST' && m) {
+    const row = await env.DB.prepare(`SELECT * FROM alert_send WHERE id = ?`).bind(+m[1]).first();
+    if (!row || row.kind === 'marker') return fail(404, 'Alert not found');
+    if (row.status !== 'scheduled') return fail(400, row.status === 'sent' || row.status === 'sending' ? 'This alert has already gone out.' : 'This alert was cancelled.');
+    if (m[2] === 'cancel') {
+      await env.DB.prepare(`UPDATE alert_send SET status = 'cancelled', changed_by = ?, sent_at = datetime('now') WHERE id = ? AND status = 'scheduled'`).bind(a.email, row.id).run();
+      await audit(env, a, 'families', 'cancel alert', `${row.topic}: ${row.title}`);
+      return json({ ok: true });
+    }
+    if (m[2] === 'send') {
+      await env.DB.prepare(`UPDATE alert_send SET send_at = datetime('now'), changed_by = ? WHERE id = ?`).bind(a.email, row.id).run();
+      const res = await deliverQueued(env, row.id, fetchImpl);
+      await audit(env, a, 'families', 'send alert now', `${row.topic}: ${row.title}`);
+      return json({ ok: true, ...(res || {}) });
+    }
+    // Edit: text, groups (coach-sent only), link, time, email and urgent.
+    const title = 'title' in body ? clean(body.title, 120) : row.title;
+    const text = 'body' in body ? String(body.body || '').trim().slice(0, 600) : row.body;
+    if (!title) return fail(400, 'Give the alert a title.');
+    const link = 'url' in body ? linkOf(body.url) : row.url;
+    if (link == null) return fail(400, 'The link must be a page on this site, like /meets/ or /programs/schedule/.');
+    let at = row.send_at;
+    if ('date' in body || 'when' in body) { const w = whenOf(body); if (typeof w === 'string') return fail(400, w); at = sqlTime(w); }
+    const groups = row.kind === 'manual' && Array.isArray(body.groups) ? body.groups.filter((g) => GROUP_CODES[g]).join(',') : row.groups;
+    const edited = row.edited || title !== row.title || text !== row.body ? 1 : 0;
+    await env.DB.prepare(`UPDATE alert_send SET title = ?, body = ?, url = ?, send_at = ?, groups = ?, email = ?, urgent = ?, edited = ?, changed_by = ? WHERE id = ? AND status = 'scheduled'`)
+      .bind(title, text, link || row.url, at, groups, 'email' in body ? (body.email ? 1 : 0) : row.email, 'urgent' in body ? (body.urgent ? 1 : 0) : row.urgent, edited, a.email, row.id).run();
+    await audit(env, a, 'families', 'edit alert', `${row.topic}: ${title} (for ${at} UTC)`);
+    if (body.when === 'now') { const res = await deliverQueued(env, row.id, fetchImpl); return json({ ok: true, ...(res || {}) }); }
+    return json({ ok: true });
   }
   return fail(404, 'Not found');
 }

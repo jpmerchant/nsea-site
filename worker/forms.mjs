@@ -267,7 +267,7 @@ export async function runFormReminders(env, fetchImpl = fetch, now = new Date())
     }
     // The same reminder as an in-app alert, for those who turned alerts on (the email above still goes).
     await alertEmails(env, [...byEmail.keys()], { key: `forms:${w.id}:remind`, topic: 'forms', title: `${info.title} is due ${longDate(w.closes_on)}`,
-      body: w.kind === 'intent' ? 'Let us know whether your swimmer plans to return. It takes a minute in My Family.' : 'A Season Opt-Out may still be needed. Check the Forms section of My Family.', url: FORMS_PATH }, fetchImpl)
+      body: w.kind === 'intent' ? 'Let us know whether your swimmer plans to return. It takes a minute in My Family.' : 'A Season Opt-Out may still be needed. Check the Forms section of My Family.', url: FORMS_PATH }, fetchImpl, now)
       .catch((e) => console.error('forms alert', e && e.message));
   }
   return { sent };

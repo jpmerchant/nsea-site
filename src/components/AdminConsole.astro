@@ -8,6 +8,7 @@
 <script is:inline src="/admin/reports.js"></script>
 <script is:inline src="/admin/planner.js"></script>
 <script is:inline src="/admin/season.js"></script>
+<script is:inline src="/assets/datepicker.js"></script>
 
 <script is:inline>
 (function () {
@@ -279,43 +280,137 @@
   }
 
   // ---------- Send an Alert: in-app alerts to members (worker/alerts.mjs) ----------
+  // Every alert can be scheduled and adjusted until it goes (JP, Dec 17 2026): compose now or for later, the queue
+  // (edit, move, send now, cancel; automatic ones included), what went, and the automatic alert settings.
+  var alOpen = null;
   function vAlerts() {
     var box = el('div', null, loading()); shell(box); flash = '';
     api('GET', '/alerts').then(function (o) {
-      var out = el('div');
-      var groupBoxes = o.groups.map(function (g) {
-        return el('label', { class: 'cp-check' }, el('input', { type: 'checkbox', name: 'g', value: g.code }), ' ' + g.name + ' (' + g.people + ')');
-      });
+      function etLabel(date, time) {
+        if (!date) return '';
+        var h = +time.slice(0, 2);
+        return new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + ((h + 11) % 12 + 1) + ':' + time.slice(3) + (h < 12 ? ' AM' : ' PM');
+      }
+      function groupNames(codes) { return codes ? o.groups.filter(function (g) { return codes.split(',').indexOf(g.code) >= 0; }).map(function (g) { return g.name; }).join(', ') : 'everyone'; }
+      // When: now, or a date (our Monday-first picker) and a time, Eastern.
+      function whenBlock(date, time, nowFirst) {
+        var dp = window.nseaDatePicker({ value: date || o.today, min: o.today });
+        var ts = window.nseaTimeSelect({ value: time || '07:00', step: 15 });
+        var later = el('span', { class: 'ac-al-later', hidden: nowFirst ? true : null }, dp.el, ' at ', ts, el('span', { class: 'cp-small' }, ' Eastern'));
+        var name = 'w' + Math.random().toString(36).slice(2);
+        var rNow = el('input', { type: 'radio', name: name, value: 'now' }), rLater = el('input', { type: 'radio', name: name, value: 'later' });
+        rNow.checked = !!nowFirst; rLater.checked = !nowFirst;
+        function sync() { later.hidden = rNow.checked; }
+        rNow.addEventListener('change', sync); rLater.addEventListener('change', sync);
+        return { el: el('fieldset', { class: 'ac-al-when' }, el('legend', null, 'When'),
+            el('label', { class: 'cp-check' }, rNow, ' Send now'), el('label', { class: 'cp-check' }, rLater, ' Schedule for '), later),
+          get: function () { return rNow.checked ? { when: 'now' } : { when: 'later', date: dp.value, time: ts.value }; } };
+      }
+      function groupPick(selected) {
+        var sel = selected ? selected.split(',') : [];
+        return el('fieldset', { class: 'ac-alert-groups' }, el('legend', null, 'Groups (none ticked = everyone, staff included)'),
+          o.groups.map(function (g) { var c = el('input', { type: 'checkbox', name: 'g', value: g.code }); c.checked = sel.indexOf(g.code) >= 0; return el('label', { class: 'cp-check' }, c, ' ' + g.name + ' (' + g.people + ')'); }));
+      }
+      function picked(f) { return Array.prototype.filter.call(f.querySelectorAll('input[name=g]'), function (x) { return x.checked; }).map(function (x) { return x.value; }); }
+      function check(name, on, text) { var c = el('input', { type: 'checkbox', name: name }); c.checked = !!on; return el('label', { class: 'cp-check' }, c, ' ' + text); }
+
+      // ----- compose -----
+      var out = el('div'), when = whenBlock(null, null, true);
       var form = el('form', { class: 'cp-form', onsubmit: function (e) {
-        e.preventDefault(); var f = e.target;
-        var groups = Array.prototype.filter.call(f.querySelectorAll('input[name=g]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
-        var who = groups.length ? o.groups.filter(function (g) { return groups.indexOf(g.code) >= 0; }).map(function (g) { return g.name; }).join(', ') : 'everyone';
-        if (!confirm('Send “' + f.title.value.trim() + '” to ' + who + ' now?' + (f.email.checked ? ' People who haven’t turned alerts on get it by email.' : ''))) return;
+        e.preventDefault(); var f = e.target, w = when.get(), groups = picked(f);
+        var who = groups.length ? groupNames(groups.join(',')) : 'everyone';
+        if (w.when === 'now' && !confirm('Send “' + f.title.value.trim() + '” to ' + who + ' now?' + (f.email.checked ? ' People who haven’t turned alerts on get it by email.' : ''))) return;
         f.querySelector('button[type=submit]').disabled = true;
-        api('POST', '/alerts', { topic: f.topic.value, groups: groups, title: f.title.value, body: f.body.value, url: f.url.value, email: f.email.checked, urgent: f.urgent.checked }).then(function (r) {
-          flash = 'Sent to ' + r.people + ' people: ' + r.pushed + ' device alert' + (r.pushed === 1 ? '' : 's') + ', ' + r.emailed + ' email' + (r.emailed === 1 ? '' : 's') + (r.skipped ? ' (' + r.skipped + ' emails not sent)' : '') + '.';
+        api('POST', '/alerts', Object.assign({ topic: f.topic.value, groups: groups, title: f.title.value, body: f.body.value, url: f.url.value, email: f.email.checked, urgent: f.urgent.checked }, w)).then(function (r) {
+          flash = r.scheduled ? 'Scheduled for ' + etLabel(w.date, w.time) + '. It’s in the queue below, where you can still change or cancel it.'
+            : 'Sent to ' + r.people + ' people: ' + r.pushed + ' device alert' + (r.pushed === 1 ? '' : 's') + ', ' + r.emailed + ' email' + (r.emailed === 1 ? '' : 's') + (r.skipped ? ' (' + r.skipped + ' emails not sent)' : '') + '.';
           vAlerts();
         }).catch(function (err) { out.replaceChildren(msg('err', err.message)); f.querySelector('button[type=submit]').disabled = false; });
       } },
         el('label', null, 'Kind of alert', el('select', { name: 'topic' }, o.topics.map(function (t) { return el('option', { value: t.id }, t.label); }))),
-        el('fieldset', { class: 'ac-alert-groups' }, el('legend', null, 'Groups (none ticked = everyone, staff included)'), groupBoxes),
+        groupPick(''),
         el('label', null, 'Title (what shows first on the phone)', el('input', { name: 'title', required: true, maxlength: 80, placeholder: 'e.g. Saturday warm-ups move to 7:30' })),
         el('label', null, 'Message', el('textarea', { name: 'body', rows: 3, maxlength: 500, placeholder: 'A sentence or two.' })),
         el('label', null, 'Link (optional, a page on this site)', el('input', { name: 'url', maxlength: 200, placeholder: '/meets/ or /programs/schedule/' })),
-        el('label', { class: 'cp-check' }, el('input', { type: 'checkbox', name: 'email', checked: true }), ' Email people who haven’t turned alerts on' + (o.mail ? '' : ' (email is not set up on this deployment)')),
-        el('label', { class: 'cp-check' }, el('input', { type: 'checkbox', name: 'urgent' }), ' Urgent: wake phones right away (same day changes)'),
-        out, el('button', { class: 'btn', type: 'submit' }, 'Send alert'));
+        check('email', true, 'Email people who haven’t turned alerts on' + (o.mail ? '' : ' (email is not set up on this deployment)')),
+        check('urgent', false, 'Urgent: wake phones right away (same day changes)'),
+        when.el, out, el('button', { class: 'btn', type: 'submit' }, 'Send or schedule'));
+
+      // ----- the queue -----
+      function editForm(a) {
+        var w = whenBlock(a.date, a.time, false), eout = el('div');
+        return el('form', { class: 'cp-form ac-al-edit', onsubmit: function (e) {
+          e.preventDefault(); var f = e.target, ww = w.get();
+          var b = Object.assign({ title: f.title.value, body: f.body.value, url: f.url.value, email: f.email ? f.email.checked : a.email, urgent: f.urgent.checked }, ww);
+          if (a.kind === 'manual') b.groups = picked(f);
+          if (ww.when === 'now' && !confirm('Send “' + f.title.value.trim() + '” now?')) return;
+          api('POST', '/alerts/' + a.id, b).then(function (r) { alOpen = null; flash = ww.when === 'now' ? 'Sent to ' + (r.people || 0) + ' people.' : 'Saved. It goes ' + etLabel(ww.date, ww.time) + '.'; vAlerts(); })
+            .catch(function (err) { eout.replaceChildren(msg('err', err.message)); });
+        } },
+          a.kind === 'manual' ? groupPick(a.groups) : null,
+          el('label', null, 'Title', el('input', { name: 'title', required: true, maxlength: 120, value: a.title })),
+          (function () { var t = el('textarea', { name: 'body', rows: 4, maxlength: 600 }); t.value = a.body || ''; return el('label', null, 'Message', t); })(),
+          a.kind === 'practice' ? el('p', { class: 'cp-small' }, 'Left as it is, each family gets just their own group’s changes. If you change the title or message, everyone in these groups gets your text instead.') : null,
+          el('label', null, 'Link', el('input', { name: 'url', maxlength: 200, value: a.url || '' })),
+          ['manual', 'practice'].indexOf(a.kind) >= 0 ? check('email', a.email, 'Email people who haven’t turned alerts on') : null,
+          check('urgent', a.urgent, 'Urgent: wake phones right away'),
+          w.el, eout,
+          el('div', { class: 'cp-btns' }, el('button', { class: 'btn small', type: 'submit' }, 'Save'), btn('Close', function () { alOpen = null; vAlerts(); }, 'ghost')));
+      }
+      var queue = o.queue.length ? o.queue.map(function (a) {
+        var busy = a.status === 'sending';
+        return el('div', { class: 'cp-row ac-al-row' },
+          el('div', null,
+            el('p', { class: 'ac-al-when-label' }, el('strong', null, busy ? 'Sending now' : etLabel(a.date, a.time)), ' · ' + a.kindLabel + ' · ' + groupNames(a.groups) + (a.edited ? ' · edited' : '')),
+            el('strong', null, a.title), a.body ? el('p', { class: 'cp-small ac-al-body' }, a.body) : null,
+            a.by ? el('p', { class: 'cp-small' }, 'By ' + a.by + (a.changed_by && a.changed_by !== a.by ? ' · changed by ' + a.changed_by : '')) : a.changed_by ? el('p', { class: 'cp-small' }, 'Changed by ' + a.changed_by) : null,
+            alOpen === a.id ? editForm(a) : null),
+          busy || alOpen === a.id ? null : el('div', { class: 'cp-btns' },
+            btn('Edit', function () { alOpen = a.id; vAlerts(); }),
+            btn('Send now', function () {
+              if (!confirm('Send “' + a.title + '” now?')) return;
+              api('POST', '/alerts/' + a.id + '/send', {}).then(function (r) { flash = 'Sent to ' + (r.people || 0) + ' people.'; vAlerts(); }).catch(function (err) { alert(err.message); });
+            }, 'ghost'),
+            btn('Cancel', function () {
+              if (!confirm('Cancel “' + a.title + '”? It won’t be sent.')) return;
+              api('POST', '/alerts/' + a.id + '/cancel', {}).then(function () { flash = 'Cancelled.'; vAlerts(); }).catch(function (err) { alert(err.message); });
+            }, 'ghost')));
+      }) : el('p', { class: 'cp-empty' }, 'Nothing waiting to go.');
+
+      // ----- automatic alert settings -----
+      var A = o.auto, sout = el('div');
+      var delay = el('select', { name: 'delay' }, [0, 15, 30, 60, 120, 240].map(function (m) { return el('option', { value: m }, m ? (m < 60 ? m + ' minutes' : m / 60 + (m === 60 ? ' hour' : ' hours')) + ' after it’s approved' : 'Right away'); }));
+      if ([0, 15, 30, 60, 120, 240].indexOf(+A.practice.delay) < 0) delay.appendChild(el('option', { value: A.practice.delay }, A.practice.delay + ' minutes after it’s approved'));
+      delay.value = String(A.practice.delay);
+      var nlTime = window.nseaTimeSelect({ value: A.newsletter.time, name: 'nltime' }), fmTime = window.nseaTimeSelect({ value: A.forms.time, name: 'fmtime' });
+      var settings = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault(); var f = e.target;
+        api('POST', '/alerts/settings', { practice: { on: f.pon.checked, delay: +delay.value }, newsletter: { on: f.non.checked, time: nlTime.value }, forms: { on: f.fon.checked, time: fmTime.value } })
+          .then(function () { flash = 'Automatic alert settings saved. They apply to alerts queued from now on; anything already in the queue keeps its time.'; vAlerts(); })
+          .catch(function (err) { sout.replaceChildren(msg('err', err.message)); });
+      } },
+        el('div', { class: 'ac-al-auto' }, check('pon', A.practice.on, 'Practice changes'), el('label', null, 'Goes', delay)),
+        el('p', { class: 'cp-small' }, 'Approved changes to practices in the next 7 days. Changes approved while one is waiting join it. A change rejected or replaced before it goes drops out.'),
+        el('div', { class: 'ac-al-auto' }, check('non', A.newsletter.on, 'New newsletter'), el('label', null, 'Goes on the issue’s date at', nlTime)),
+        el('div', { class: 'ac-al-auto' }, check('fon', A.forms.on, 'Form reminders'), el('label', null, 'Goes on the reminder day at', fmTime)),
+        sout, el('button', { class: 'btn small', type: 'submit' }, 'Save settings'));
+
       var sends = o.sends.length ? o.sends.map(function (x) {
-        return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, x.title), ' · ' + x.topic + ' · ' + (x.groups || 'everyone'),
-          x.body ? el('p', { class: 'cp-small' }, x.body) : null,
-          el('p', { class: 'cp-small' }, date(x.created_at) + ' UTC · ' + (x.by_email || 'automatic') + ' · ' + x.people + ' people, ' + x.pushed + ' device alerts, ' + x.emailed + ' emails')));
+        var t = x.sent_at ? new Date(x.sent_at.replace(' ', 'T') + 'Z').toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+        return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, x.title), ' · ' + x.kindLabel + ' · ' + groupNames(x.groups),
+          x.body ? el('p', { class: 'cp-small ac-al-body' }, x.body) : null,
+          el('p', { class: 'cp-small' }, x.status === 'cancelled' ? 'Cancelled ' + t + (x.changed_by ? ' · ' + x.changed_by : '')
+            : t + ' · ' + (x.by || 'automatic') + ' · ' + x.people + ' people, ' + x.pushed + ' device alerts, ' + x.emailed + ' emails')));
       }) : el('p', { class: 'cp-empty' }, 'Nothing sent yet.');
+
       box.replaceChildren(el('h2', null, 'Send an Alert'),
         el('div', { class: 'cp-panel' },
-          el('p', { class: 'cp-small' }, 'Alerts go to signed-in members (families with an Active swimmer, and staff) as a notification on every device where they turned alerts on in My Family, and by email to the rest unless you untick that. Each person can turn kinds of alert off. Practice changes are sent automatically once approved in Practice Schedule (practices in the next 7 days), and the new newsletter on its Friday morning; use this for anything else.'),
+          el('p', { class: 'cp-small' }, 'Alerts go to signed-in members (families with an Active swimmer, and staff) as a notification on every device where they turned alerts on in My Family, and by email to the rest unless you untick that. Each person can turn kinds of alert off. Every alert, automatic ones included, waits in the queue until its time, so you can change, move or cancel it until then.'),
           el('p', null, el('strong', null, o.devices + ' of ' + o.people), ' people have alerts on (' + o.deviceCount + ' devices). By group: ' + o.groups.map(function (g) { return g.name + ' ' + g.devices + '/' + g.people; }).join(' · '))),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Waiting to go'), queue),
         el('div', { class: 'cp-panel' }, el('h3', null, 'New alert'), form),
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Recent alerts'), sends));
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Automatic alerts'), settings),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Sent and cancelled'), sends));
     }).catch(function (e) { fail(box, e); });
   }
 
@@ -3001,6 +3096,15 @@
 })();
 </script>
 <style is:global>
+  .ac-al-when { border: 1px solid #E4E7E8; border-radius: 8px; padding: 8px 12px; }
+  .ac-al-when .cp-check { display: inline-flex; margin-right: 14px; }
+  .ac-al-later { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ac-al-row { align-items: flex-start; }
+  .ac-al-body { white-space: pre-line; margin: 2px 0; }
+  .ac-al-when-label { margin: 0 0 2px; }
+  .ac-al-auto { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+  .ac-al-auto label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; }
+  .ac-al-edit { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ccd; }
   .aw-row .aw-glyph { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 15px; margin-right: 8px; background: var(--teal); color: #fff; font: 700 10px/1 var(--f-head); vertical-align: middle; }
   .aw-row .aw-glyph.fam-standards { background: #1F5F8B; } .aw-row .aw-glyph.fam-champs { background: #C8961E; } .aw-row .aw-glyph.fam-milestones { background: #5B6B73; }
   .aw-row .aw-glyph.fam-team { background: var(--coral); } .aw-row .aw-glyph.fam-attendance { background: #7A5BA6; } .aw-row .aw-glyph.fam-school { background: #2E3A40; } .aw-row .aw-glyph.fam-coach { background: #E07A2E; }
