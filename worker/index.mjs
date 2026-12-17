@@ -53,12 +53,13 @@ export default {
     if (event.cron === '* * * * *') {
       ctx.waitUntil(runFamilyAlerts(env).catch((e) => console.error('family alerts', e && e.message)));
       ctx.waitUntil(runChatTick(env).catch((e) => console.error('coach chat', e && e.message)));
+      // Member alerts: queue new practice changes and the new newsletter, and send whatever is due (worker/alerts.mjs)
+      ctx.waitUntil(runAlertWatch(env).catch((e) => console.error('alert watch', e && e.message)));
       // Coaching reminders (unanswered cover asks, tomorrow's covers and swaps): every 15 minutes is plenty
       if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 15 === 7) {
         ctx.waitUntil(runReminders(env).catch((e) => console.error('coach reminders', e && e.message)));
         ctx.waitUntil(runMeetReminders(env).catch((e) => console.error('meet reminders', e && e.message)));
-        // Member alerts: approved practice changes in the coming week, a new newsletter (worker/alerts.mjs)
-        ctx.waitUntil(runAlertWatch(env).catch((e) => console.error('alert watch', e && e.message)));
+
       }
     }
     else if (event.cron === '0 2 * * 4') ctx.waitUntil(runCheck(env, 'cron').catch((e) => console.error('schedule check', e && e.message)));
