@@ -1430,14 +1430,124 @@
     }).catch(function (e) { fail(box, e); });
   }
 
+  // ---------- glossary (Content) ----------
+  // The members-only Glossary page reads these terms live (worker/glossary.mjs). Re-renders only this tab so full
+  // screen, filters and scroll survive a save.
+  var glFull = false, glQ = '', glTag = '', glShowHidden = true, glEdit = null, glFlash = '', glTagEdit = null;
+  document.addEventListener('keydown', function (ev) { if (glFull && ev.key === 'Escape' && view === 'content' && ctab === 'glossary') { glFull = false; var b = document.querySelector('.gl-admin'); if (b) vGlossary(b.parentNode); } });
+  function vGlossary(box) {
+    api('GET', '/content/glossary').then(function (o) {
+      var bySlug = {}, tagName = {};
+      o.terms.forEach(function (t) { bySlug[t.slug] = t; });
+      o.tags.forEach(function (t) { tagName[t.key] = t.name; });
+      function again(okMsg) { glFlash = okMsg || ''; vGlossary(box); }
+      function post(path, body, okMsg) { api('POST', path, body || {}).then(function () { again(okMsg); }).catch(function (e) { alert(e.message); }); }
+      var SITE = '/families/new-families/glossary/';
+
+      // --- term editor ---
+      var cur = glEdit, out = el('div', { class: 'cp-out' }), preview = el('div', { class: 'cp-panel prose gl-prev', hidden: true });
+      var f = {
+        term: el('input', { required: true, maxlength: 80, placeholder: 'e.g. Declare Your Intent' }),
+        slug: el('input', { maxlength: 60, pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'made from the term if left blank' }),
+        aka: el('textarea', { rows: 2, placeholder: 'One per line, e.g. DQ' }),
+        body: el('textarea', { rows: 6, maxlength: 2000, required: true }),
+        url: el('input', { maxlength: 300, placeholder: 'https://… or /times/standards/ (optional)' }),
+        url_label: el('input', { maxlength: 60, placeholder: 'e.g. USA Swimming time standards' }),
+        related: el('input', { maxlength: 400, list: 'gl-slugs', placeholder: 'Link names, comma separated, e.g. scratch, alternate' })
+      };
+      var tagBoxes = o.tags.map(function (t) { var c = el('input', { type: 'checkbox', value: t.key }); return { key: t.key, box: c, label: el('label', { class: 'cp-check inline' }, c, ' ' + t.name) }; });
+      if (cur) {
+        f.term.value = cur.term; f.slug.value = cur.slug; f.aka.value = cur.aka.join('\n'); f.body.value = cur.body; f.url.value = cur.url; f.url_label.value = cur.url_label; f.related.value = cur.related.join(', ');
+        tagBoxes.forEach(function (x) { x.box.checked = cur.tags.indexOf(x.key) >= 0; });
+      } else if (glTag) tagBoxes.forEach(function (x) { x.box.checked = x.key === glTag; });
+      var form = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault();
+        api('POST', '/content/glossary', { id: cur ? cur.id : null, term: f.term.value, slug: f.slug.value, aka: f.aka.value, body: f.body.value, url: f.url.value, url_label: f.url_label.value,
+          related: f.related.value, tags: tagBoxes.filter(function (x) { return x.box.checked; }).map(function (x) { return x.key; }) })
+          .then(function (r) { glEdit = null; again((r.updated ? 'Saved' : 'Added') + ' “' + f.term.value.trim() + '”. It shows on the Glossary within about a minute.'); })
+          .catch(function (err) { out.replaceChildren(msg('err', err.message)); });
+      } },
+        el('label', null, 'Term', f.term),
+        el('label', null, 'Definition', f.body),
+        el('p', { class: 'cp-small' }, 'Keep it short and plain. Use **bold**, *italic*, and links: [text](https://address), [text](/page/on/our/site/), or [text](#link-name) for another term.'),
+        el('div', { class: 'cp-btns' }, btn('Preview', function () { preview.hidden = false; preview.replaceChildren(el('h4', null, f.term.value || 'Untitled'), window.NSEA_rich(f.body.value)); }, 'ghost')), preview,
+        el('fieldset', { class: 'gl-tagset' }, el('legend', null, 'Topics (at least one)'), tagBoxes.map(function (x) { return x.label; })),
+        el('label', null, 'Also called (optional)', f.aka),
+        el('label', null, '“Learn more” link (optional)', f.url), el('label', null, 'Link text', f.url_label),
+        el('label', null, 'See also (optional)', f.related), el('datalist', { id: 'gl-slugs' }, o.terms.map(function (t) { return el('option', { value: t.slug }, t.term); })),
+        el('label', null, 'Link name (the #address other pages use)', f.slug),
+        cur ? el('p', { class: 'cp-small' }, 'Changing the link name updates “See also” and #links in other terms, but links on other pages (newsletters, guides) would break.') : null,
+        out,
+        el('div', { class: 'cp-btns' }, el('button', { class: 'btn', type: 'submit' }, cur ? 'Save changes' : 'Add term'),
+          cur ? btn('Cancel', function () { glEdit = null; again(); }, 'ghost') : btn('Clear', function () { form.reset(); }, 'ghost'),
+          cur ? el('a', { class: 'btn small ghost', href: SITE + '#' + cur.slug, target: '_blank', rel: 'noopener' }, 'View on site ↗') : null));
+
+      // --- browse ---
+      var listBox = el('div', { class: 'gl-alist' });
+      function drawList() {
+        var v = glQ.trim().toLowerCase();
+        var shown = o.terms.filter(function (t) {
+          return (!glTag || (glTag === '_none' ? !t.tags.length : t.tags.indexOf(glTag) >= 0)) && (glShowHidden || !t.hidden) &&
+            (!v || (t.term + ' ' + t.slug + ' ' + t.aka.join(' ') + ' ' + t.body).toLowerCase().indexOf(v) >= 0);
+        });
+        listBox.replaceChildren.apply(listBox, [el('p', { class: 'cp-small' }, shown.length + ' of ' + o.terms.length + ' terms' + (o.terms.some(function (t) { return t.hidden; }) ? ' · ' + o.terms.filter(function (t) { return t.hidden; }).length + ' hidden' : ''))].concat(
+          shown.length ? shown.map(function (t) {
+            return el('div', { class: 'cp-row' + (cur && cur.id === t.id ? ' gl-cur' : '') },
+              el('div', { class: 'gl-arow' }, el('strong', null, t.term), t.hidden ? el('span', { class: 'cp-small' }, ' (hidden)') : null,
+                el('p', { class: 'cp-small' }, '#' + t.slug + ' · ' + (t.tags.map(function (k) { return tagName[k] || k; }).join(', ') || 'no topic') + (t.url ? ' · link' : '') + (t.related.length ? ' · see also ' + t.related.length : '')),
+                el('p', { class: 'cp-small gl-snip' }, window.NSEA_plain(t.body, 140))),
+              el('div', { class: 'cp-btns' }, btn('Edit', function () { glEdit = t; again(); if (!glFull) window.scrollTo(0, 0); }),
+                btn(t.hidden ? 'Show' : 'Hide', function () { post('/content/glossary/' + t.id + '/' + (t.hidden ? 'show' : 'hide'), {}, t.hidden ? '“' + t.term + '” is showing again.' : '“' + t.term + '” is hidden from the site.'); }, 'ghost'),
+                btn('Delete', function () { if (confirm('Delete “' + t.term + '”? This can’t be undone. (Hide keeps it for later.)')) post('/content/glossary/' + t.id + '/delete', {}, '“' + t.term + '” deleted.'); }, 'ghost')));
+          }) : [el('p', { class: 'cp-empty' }, 'No terms match.')]));
+      }
+      var search = el('input', { type: 'search', placeholder: 'Search terms', value: glQ, 'aria-label': 'Search terms', oninput: function (e) { glQ = e.target.value; drawList(); } });
+      var fTag = el('select', { 'aria-label': 'Topic', onchange: function (e) { glTag = e.target.value; drawList(); } }, el('option', { value: '' }, 'All topics'),
+        o.tags.map(function (t) { return el('option', { value: t.key, selected: t.key === glTag ? 'selected' : null }, t.name + ' (' + t.count + ')'); }));
+      var fHidden = el('input', { type: 'checkbox', onchange: function (e) { glShowHidden = e.target.checked; drawList(); } }); fHidden.checked = glShowHidden;
+      drawList();
+
+      // --- topics ---
+      var tc = glTagEdit, tOut = el('div', { class: 'cp-out' });
+      var tf = { name: el('input', { required: true, maxlength: 40 }), key: el('input', { maxlength: 30, placeholder: 'made from the name if left blank' }), description: el('input', { maxlength: 160 }), sort: el('input', { type: 'number', min: 0, max: 999, value: '100' }) };
+      if (tc) { tf.name.value = tc.name; tf.key.value = tc.key; tf.key.disabled = true; tf.description.value = tc.description; tf.sort.value = tc.sort; }
+      var tForm = el('form', { class: 'cp-form', onsubmit: function (e) {
+        e.preventDefault();
+        api('POST', '/content/glossary/tags', { key_was: tc ? tc.key : '', key: tf.key.value, name: tf.name.value, description: tf.description.value, sort: tf.sort.value })
+          .then(function () { glTagEdit = null; again('Topic saved.'); }).catch(function (err) { tOut.replaceChildren(msg('err', err.message)); });
+      } }, el('label', null, 'Topic name (the button families click)', tf.name), el('label', null, 'One-line description (shown when the topic is picked)', tf.description),
+        el('label', null, 'Order (lowest first)', tf.sort), el('label', null, 'Key (used in links like ?tag=meet-day; can’t change later)', tf.key), tOut,
+        el('div', { class: 'cp-btns' }, el('button', { class: 'btn', type: 'submit' }, tc ? 'Save topic' : 'Add topic'), tc ? btn('Cancel', function () { glTagEdit = null; again(); }, 'ghost') : null));
+
+      box.className = 'gl-admin' + (glFull ? ' gl-full' : '');
+      box.replaceChildren(
+        el('div', { class: 'cp-panel gl-top' },
+          el('div', { class: 'gl-tophead' }, el('h3', null, 'Glossary'),
+            el('div', { class: 'cp-btns' }, el('a', { class: 'btn small ghost', href: SITE, target: '_blank', rel: 'noopener' }, 'Open the Glossary ↗'),
+              btn(glFull ? 'Exit full screen' : 'Full screen', function () { glFull = !glFull; again(glFlash); }, 'ghost'))),
+          el('p', { class: 'cp-small' }, 'Swim words, decoded, for NSEA families (members-only page). Add, edit, hide or delete terms; every term needs at least one topic so families can filter. Changes show on the site within about a minute.' + (glFull ? ' Press Esc to leave full screen.' : '')),
+          msg('ok', glFlash)),
+        el('div', { class: 'gl-cols' },
+          el('div', { class: 'cp-panel gl-edit' }, el('h3', null, cur ? 'Edit “' + cur.term + '”' : 'Add a term'), form),
+          el('div', { class: 'cp-panel' }, el('h3', null, 'Terms'), el('div', { class: 'cp-filters' }, search, fTag, el('label', { class: 'inline' }, fHidden, ' Include hidden')), listBox)),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Topics (' + o.tags.length + ')'),
+          el('p', { class: 'cp-small' }, 'Topics are the filter buttons on the Glossary. A topic can be deleted once no term depends on it alone.'),
+          o.tags.map(function (t) {
+            return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, t.name), el('p', { class: 'cp-small' }, t.description + ' · ' + t.count + ' terms · order ' + t.sort + ' · ?tag=' + t.key)),
+              el('div', { class: 'cp-btns' }, btn('Edit', function () { glTagEdit = t; again(); }), btn('Delete', function () { if (confirm('Delete the topic “' + t.name + '”? Terms keep their other topics.')) post('/content/glossary/tags/' + t.key + '/delete', {}, 'Topic deleted.'); }, 'ghost')));
+          }), el('h4', null, tc ? 'Edit topic' : 'Add a topic'), tForm));
+      glFlash = '';
+    }).catch(function (e) { fail(box, e); });
+  }
+
   var ctab = 'thoughts';
   function vContent() {
     var box = el('div', null, loading());
-    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['spotlights', 'Athlete Spotlights'], ['recognition', 'Recognition'], ['achievements', 'Season Achievements'], ['thanks', 'Family Walls'], ['alumni', 'Alumni results']];
+    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['spotlights', 'Athlete Spotlights'], ['recognition', 'Recognition'], ['achievements', 'Season Achievements'], ['glossary', 'Glossary'], ['thanks', 'Family Walls'], ['alumni', 'Alumni results']];
     shell(el('div', null, el('h2', null, 'Content'),
       el('div', { class: 'cp-tabs' }, tabs.map(function (t) { return el('button', { type: 'button', 'aria-current': ctab === t[0] ? 'page' : 'false', onclick: function () { ctab = t[0]; vContent(); } }, t[1]); })),
       box));
-    ({ thoughts: vThoughts, fees: vFees, programs: vPrograms, spotlights: vSpotlights, recognition: vRecognition, achievements: vAchievements, thanks: vThanks, alumni: vAlumni })[ctab](box);
+    ({ thoughts: vThoughts, fees: vFees, programs: vPrograms, spotlights: vSpotlights, recognition: vRecognition, achievements: vAchievements, glossary: vGlossary, thanks: vThanks, alumni: vAlumni })[ctab](box);
   }
   function siteSave(key, payload, out, okMsg) {
     api('POST', '/content/site/' + encodeURIComponent(key), payload).then(function () { flash = okMsg; vContent(); })
@@ -3096,6 +3206,16 @@
 })();
 </script>
 <style is:global>
+  .gl-admin.gl-full { position: fixed; inset: 0; z-index: 200; background: #fff; overflow: auto; padding: 12px 16px; }
+  .gl-admin .gl-tophead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .gl-admin .gl-tophead h3 { margin: 0; }
+  .gl-admin.gl-full .gl-cols { display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; gap: 16px; align-items: start; }
+  .gl-admin.gl-full .gl-edit { position: sticky; top: 0; max-height: calc(100vh - 24px); overflow: auto; }
+  .gl-admin .gl-tagset { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 1px solid #E4E7E8; border-radius: 8px; padding: 8px 12px; }
+  .gl-admin .gl-tagset .cp-check { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; }
+  .gl-admin .gl-arow p { margin: 2px 0 0; } .gl-admin .gl-snip { color: #676D70; }
+  .gl-admin .gl-cur { background: #E8F4F2; }
+  .gl-admin .gl-prev h4 { margin-top: 0; }
   .ac-al-when { border: 1px solid #E4E7E8; border-radius: 8px; padding: 8px 12px; }
   .ac-al-when .cp-check { display: inline-flex; margin-right: 14px; }
   .ac-al-later { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }

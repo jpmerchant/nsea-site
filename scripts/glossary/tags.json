@@ -1,0 +1,68 @@
+[
+ {
+  "key": "start-here",
+  "name": "New to swimming",
+  "description": "The words you will hear in your first few weeks.",
+  "sort": 10
+ },
+ {
+  "key": "meet-day",
+  "name": "At a meet",
+  "description": "Check-in, heat sheets, warm-ups and what happens on deck.",
+  "sort": 20
+ },
+ {
+  "key": "prelims-finals",
+  "name": "Prelims & finals",
+  "description": "Two-session meets: finals, alternates, scratching and declaring.",
+  "sort": 30
+ },
+ {
+  "key": "meet-types",
+  "name": "Meet types & championships",
+  "description": "Dual meets to Nationals, and what it takes to get there.",
+  "sort": 40
+ },
+ {
+  "key": "times",
+  "name": "Times & standards",
+  "description": "Cuts, motivational times, seed times and records.",
+  "sort": 50
+ },
+ {
+  "key": "rules",
+  "name": "Strokes, starts & rules",
+  "description": "The four strokes, starts, turns, relays and disqualifications.",
+  "sort": 60
+ },
+ {
+  "key": "officials",
+  "name": "Officials & volunteers",
+  "description": "Who runs the meet, and the jobs parents can do.",
+  "sort": 70
+ },
+ {
+  "key": "training",
+  "name": "Practice & training",
+  "description": "Sets, intervals, training zones and recovery.",
+  "sort": 80
+ },
+ {
+  "key": "gear",
+  "name": "Gear & suits",
+  "description": "Caps, goggles, fins, paddles and tech suits.",
+  "sort": 90
+ },
+ {
+  "key": "orgs",
+  "name": "Organizations & membership",
+  "description": "USA Swimming, NC Swimming, college swimming and Safe Sport.",
+  "sort": 100
+ },
+ {
+  "key": "nsea",
+  "name": "NSEA tools & team",
+  "description": "Our groups, website tools, forms and team traditions.",
+  "sort": 110
+ }
+]
