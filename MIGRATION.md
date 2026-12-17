@@ -1,10 +1,10 @@
 # NSEA Swim site rebuild: migration inventory
 
-_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 122 pages in the new structure._
+_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 124 pages in the new structure._
 
 Status key: **ready** = already built, HTML saved in `legacy/` · **pull** = lives on BUILD, content must be pulled · **rebuild** = exists today but merged/redesigned · **new** = does not exist yet.
 
-Counts: rebuild 15 · done 89 · ready 14 · new 4
+Counts: rebuild 15 · done 90 · ready 14 · new 5
 
 ## 1. Live page -> new location
 
@@ -169,6 +169,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/families/newsletter/` | Newsletter | hub | rebuild | `/current`, `/newsletters` | - |
 | `/families/newsletter/current/` | Current Issue 🔒 | tool | done | `/current` | Newest issue in src/data/newsletters.mjs (add issues with scripts/add-newsletter.mjs) |
 | `/families/newsletter/archive/` | Newsletter Archive 🔒 | page | done | `/newsletters` | Issues listed in src/data/newsletters.mjs; earlier PDF issues in src/content/families/newsletter/archive.md |
+| `/families/newsletter/issues/2026-12-18/` | Newsletter, Week of 12/18/2026 🔒 | page | done | - | - |
 | `/families/newsletter/issues/2026-12-11/` | Newsletter, Week of 12/11/2026 🔒 | page | done | - | - |
 | `/families/newsletter/issues/2026-12-04/` | Newsletter, Week of 12/04/2026 🔒 | page | done | - | - |
 | `/families/newsletter/issues/2026-11-27/` | Newsletter, Week of 11/27/2026 🔒 | page | done | - | - |
@@ -194,6 +195,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/meets/` | Meets | hub | rebuild | `/calendar` | - |
 | `/meets/calendar/` | Calendar of Events | tool | ready | `/calendar` | tools/events/ (site-src) |
 | `/meets/guide/` | Guide to Swim Meets 🔒 | tool | done | `/about-swim-meets` | Project: claude/nsea-guide-to-swim-meets.html |
+| `/meets/prelims-finals/` | Prelims & Finals Guide 🔒 | tool | new | - | - |
 | `/meets/uniform/` | Meet Uniform 🔒 | page | done | `/swim-suit-guide` | Pictures/NSEA/Caps/Meet Caps (cap proofs); FINIS Suit Guide.pdf |
 | `/meets/pools/` | Meet Pools 🔒 | page | done | `/meet-pools` | - |
 | `/meets/recaps/` | Meet Recaps 🔒 | hub | new | - | content/recaps/ |

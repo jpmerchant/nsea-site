@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base target="_top">
+<title>Prelims and Finals: A Guide for Swimmers and Families</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach explaining championship-style meets to swimmers and their families: plain, warm, practical.
+   SCOPE: general rules most prelims/finals meets share (drawn from STAR, NCS Senior and Age Group Championships,
+   Tar Heel States and Martha McKee meet packets, 2025-27). Meet-specific details live in Meet Day.
+   LAYOUT: one reading column inside the 1200px frame; one ladder figure; short sections; no header or footer chrome. Light only. */
+:root{color-scheme:light;--bg:#fff;--ink:#1B2325;--muted:#5f6669;--teal:#008675;--teal-d:#006A5C;--teal-l:#e6f3f1;
+--coral:#ee492f;--coral-l:#FCE7E3;--line:#E4E7E8;--panel:#FAFBFB}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1200px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.col{max-width:780px;margin:0 auto}
+h1,h2,h3{font-family:Oswald,"Arial Narrow",Arial,sans-serif;font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,42px);margin:0 0 10px}
+h2{font-size:26px;margin:40px 0 10px;color:var(--teal-d);scroll-margin-top:12px}
+h3{font-size:19px;margin:22px 0 6px;color:var(--ink)}
+p{margin:0 0 14px}
+.lede{font-size:19px}
+ul,ol{padding-left:1.25em;margin:0 0 14px}li{margin:5px 0}
+a{color:var(--teal-d);font-weight:600}
+a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px;padding:0;list-style:none}
+.toc li{margin:0}
+.toc a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:15px;background:var(--panel)}
+.toc a:hover{border-color:var(--teal)}
+.quick{background:var(--teal-l);border-radius:14px;padding:16px 20px;margin:20px 0}
+.quick h2{margin:0 0 8px;font-size:21px}
+.quick ul{margin:0}
+.fig{margin:16px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.fig svg{display:block;width:100%;height:auto}
+.ladder{display:grid;gap:8px;padding:14px}
+.ladder .lh,.ladder .lr{display:grid;grid-template-columns:1fr 1.4fr 56px;gap:10px;align-items:stretch}
+.ladder .lh span{font-size:13px;font-weight:600;color:var(--muted)}.ladder .lh span:last-child,.ladder .ord{text-align:right}
+.ladder .rk,.ladder .fn{border-radius:10px;padding:9px 13px;font-size:15px;line-height:1.3}
+.ladder .rk{font-weight:600;display:flex;align-items:center}
+.ladder .fn b{display:block;font-size:16px}
+.ladder .ord{font-weight:600;align-self:center}
+.ladder .a .rk,.ladder .a .fn{background:#008675;color:#fff}
+.ladder .b .rk,.ladder .b .fn{background:#4fa99c;color:#fff}
+.ladder .c .rk,.ladder .c .fn{background:#cfe6e2;color:var(--ink)}
+.ladder .alt .rk,.ladder .alt .fn{background:var(--coral-l);color:#b3321d;border:2px dashed var(--coral)}
+@media (max-width:520px){.ladder .lh{display:none}.ladder .lr{grid-template-columns:84px 1fr;row-gap:0}.ladder .rk{font-size:14px;padding:9px}.ladder .ord{grid-column:2;text-align:left;font-size:13px;color:var(--muted);font-weight:400;padding:2px 2px 0}.ladder .ord:not(:empty)::before{content:"Swims "}}
+.figcap{font-size:14px;color:var(--muted);margin:6px 2px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin:12px 0 16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 15px;background:#fff}
+.card b{display:block;font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;font-size:18px;color:var(--teal-d);margin-bottom:2px}
+.card p{margin:0;font-size:15.5px}
+.who{display:inline-block;font:700 11px/1 'Space Mono',monospace;letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:5px;background:var(--teal-l);color:var(--teal-d);margin-right:6px;vertical-align:2px}
+.who.fam{background:var(--coral-l);color:#b3321d}
+.callout{border-left:5px solid var(--coral);background:var(--coral-l);border-radius:0 12px 12px 0;padding:12px 16px;margin:16px 0}
+.callout p:last-child{margin:0}
+.meetday{border:2px solid var(--teal);border-radius:12px;padding:12px 16px;margin:16px 0}
+.meetday p:last-child,.meetday ul:last-child{margin-bottom:0}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:700 12px/1.3 'Space Mono',monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td:first-child{white-space:nowrap;font-weight:600}
+dl.gloss{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:0;margin:10px 0 16px;border-top:1px solid var(--line)}
+dl.gloss dt,dl.gloss dd{margin:0;padding:9px 8px;border-bottom:1px solid var(--line)}
+dl.gloss dt{font-weight:600}
+@media (max-width:560px){dl.gloss{grid-template-columns:1fr}dl.gloss dt{border-bottom:0;padding-bottom:0}dl.gloss dd{padding-top:2px}}
+.next{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 6px}
+.next a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--teal);color:#fff;text-decoration:none}
+.next a.alt{background:transparent;color:var(--teal-d);border:2px solid var(--teal)}
+.note{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="col">
+  <h1>Prelims and finals: how championship-style meets work</h1>
+  <p class="lede">At most of our home and dual meets, every race is swum once and that's your result. Bigger invitationals and championship meets work differently: you race in the morning to earn a spot in the evening. This guide explains how that works for swimmers and for the families planning the day around it.</p>
+  <p>It covers what most prelims/finals meets have in common. Every meet sets its own details (which ages swim finals, how many finals, deadlines and times), so for a specific meet, <a href="/account/">open Meet Day from My Family</a>. New to meets in general? Start with the <a href="/meets/guide/">Guide to Swim Meets</a>.</p>
+
+  <ul class="toc" aria-label="On this page">
+    <li><a href="#format">The format</a></li>
+    <li><a href="#finals">Making finals</a></li>
+    <li><a href="#ties">Ties and alternates</a></li>
+    <li><a href="#distance">Distance events</a></li>
+    <li><a href="#scratch">Scratching</a></li>
+    <li><a href="#day">The two-session day</a></li>
+    <li><a href="#meetday">Check Meet Day</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ul>
+
+  <div class="quick">
+    <h2>The short version</h2>
+    <ul>
+      <li>Morning <b>prelims</b> rank everyone in an event. The fastest come back for evening <b>finals</b>.</li>
+      <li>Finals are usually heats of 8: <b>A</b> (places 1–8), <b>B</b> (9–16), sometimes <b>C</b> (17–24) and <b>D</b>. Your final sets the places you can earn.</li>
+      <li>If you make a final and won't swim it, you must <b>scratch within about 30 minutes</b> of the results being announced. Skipping a final without scratching can bar you from later events.</li>
+      <li>NSEA swimmers <b>talk it over with a coach first, then scratch themselves</b> at the clerk of course.</li>
+      <li>Families: don't lock in evening plans until finals qualifiers are posted.</li>
+    </ul>
+  </div>
+
+  <h2 id="format">The format</h2>
+  <p>A prelims/finals meet runs two sessions a day for the same events:</p>
+  <div class="cards">
+    <div class="card"><b>Prelims (morning)</b><p>Everyone entered swims, in heats seeded by entry time. Results are ranked across all heats, not by who won each heat.</p></div>
+    <div class="card"><b>Finals (evening)</b><p>Only the fastest prelim swimmers return. Finals are seeded by prelim time, fastest in the middle lanes, and decide the places, points and awards.</p></div>
+  </div>
+  <p>Not every event at the meet works this way. You'll usually see a mix:</p>
+  <ul>
+    <li><b>Timed finals.</b> One swim, and that time is your final result. Relays are almost always timed finals, and many meets run younger age groups (often 12 &amp; Under) as timed finals while 13 &amp; Over swim prelims and finals.</li>
+    <li><b>Distance events</b> (1000 and 1650 yards, 800 and 1500 meters) are nearly always timed finals, and the 400 IM and 500 Free often are too. Some meets swim the fastest heats of these at night and the rest in the morning. More on these <a href="#distance">below</a>.</li>
+    <li><b>Knockout 50s</b> show up at some senior meets: prelims, then a semi-final of the top 16, then a final of the top 8.</li>
+  </ul>
+
+  <h2 id="finals">Making finals</h2>
+  <p>After prelims, every swimmer's time is ranked. The ranking decides who goes to which final:</p>
+  <div class="fig ladder" role="img" aria-label="Prelim ranks 1 to 8 go to the A final, 9 to 16 to the B final, 17 to 24 to the C final, and the next two are first and second alternates. Finals swim in reverse order: C, then B, then A last.">
+    <div class="lh"><span>Prelim rank</span><span>Evening final</span><span>Swims</span></div>
+    <div class="lr a"><span class="rk">1st – 8th</span><span class="fn"><b>A final · Championship</b>places 1–8</span><span class="ord">last</span></div>
+    <div class="lr b"><span class="rk">9th – 16th</span><span class="fn"><b>B final · Consolation</b>places 9–16</span><span class="ord">2nd</span></div>
+    <div class="lr c"><span class="rk">17th – 24th</span><span class="fn"><b>C final · Bonus</b>places 17–24, at some meets</span><span class="ord">1st</span></div>
+    <div class="lr alt"><span class="rk">Next two</span><span class="fn"><b>1st and 2nd alternates</b>swim only if a lane opens</span><span class="ord"></span></div>
+  </div>
+  <p class="figcap">A meet with three finals. Some have only A and B; some add a D final.</p>
+
+  <h3>Your final sets your places</h3>
+  <p>A swimmer in the B final can only place 9th to 16th, even if their time would have won the A final. The final you swim in decides the places you can earn, and the time still counts in full for best times, standards and our <a href="/times/top-times/swimmers/">Top 10</a>.</p>
+
+  <h3>Finals with age limits</h3>
+  <p>Some meets protect a final for a younger age group. At STAR Triad Tropic, for example, the A, B and C finals are open to every 13 &amp; Over swimmer, and the D final is kept for the fastest 13–14 year-olds who didn't make A, B or C. Age group championships often run separate finals for each age group. Meet Day shows the rule for each meet, and the cut line for each final once the psych sheet is out.</p>
+
+  <h3>Scored finals</h3>
+  <p>At scored meets the A and B finals usually earn team points; a C or D final often doesn't. Scored finals also carry the strictest scratch rules (see <a href="#scratch">Scratching</a>).</p>
+
+  <h2 id="ties">Ties, swim-offs and alternates</h2>
+  <p><b>Ties for the last spot.</b> If two swimmers tie in prelims for a spot that decides who's in a final (say 8th and 9th, or 16th and 17th), they race that event again in a <b>swim-off</b>, usually at the end of prelims or before finals start. The winner takes the spot. A swim-off is an official swim: it counts as a best time, but it's never used as an entry time. Ties that don't change who's in which final are settled by the referee without a swim-off.</p>
+  <p><b>Alternates.</b> The next swimmers after the last finals spot are named as first and second alternates. If a finalist scratches, an alternate moves into the open lane, usually into the lowest final. Alternates are expected to be warmed up, on deck and ready, and to tell the starter they're there before the event. An alternate who isn't available isn't penalized, but a swimmer who leaves early may miss a chance to swim at night, so check with a coach before going home.</p>
+
+  <h2 id="distance">Distance events and positive check-in</h2>
+  <p>The longest events (often the 400 IM and 500 Free and up) are usually <b>deck seeded</b>: heats are drawn up on the day, only from swimmers who confirmed they're swimming.</p>
+  <ul>
+    <li><b>Positive check-in.</b> The swimmer signs in at the clerk of course by a set deadline. Miss it and the swimmer is scratched from the event.</li>
+    <li><b>Checked in means you swim.</b> A swimmer who checks in, is seeded, and then doesn't swim is usually barred from their next individual event.</li>
+    <li><b>Order.</b> Heats are often swum fastest to slowest, so faster swimmers may go first.</li>
+    <li><b>Timers and counters.</b> Many meets ask each swimmer to bring their own timer, and a lap counter for the 500 and longer. Families: that's often you. Your coach will confirm.</li>
+  </ul>
+
+  <h2 id="scratch">Scratching</h2>
+  <p>To <b>scratch</b> is to withdraw from an event. At a prelims/finals meet, when and how you scratch matters, because an empty lane in a final is a lane another swimmer could have had.</p>
+  <div class="callout">
+    <p><b>How NSEA swimmers scratch:</b> talk your options over with a coach first, then scratch yourself at the clerk of course. Coaches will help you decide; you do the scratching.</p>
+  </div>
+  <h3>Prelims</h3>
+  <p>Missing a pre-seeded prelim swim usually carries no penalty, but some meets still count it toward your events-per-day limit. If you know you won't swim, tell your coach so it can be scratched by the deadline.</p>
+  <h3>After you make a final</h3>
+  <ul>
+    <li><b>The 30-minute window.</b> Once the finals qualifiers for an event are announced, a swimmer who might not swim the final has about 30 minutes to scratch, or to declare that they may scratch and then confirm by the deadline.</li>
+    <li><b>The penalty.</b> A swimmer named in a final who doesn't swim it and didn't scratch in time can be barred from their next individual event, or, under the North Carolina Swimming rule at championship meets, from the rest of the meet.</li>
+    <li><b>No "false start on purpose."</b> At NCS championships, a deliberate false start in a final counts as not competing, with the same penalty.</li>
+    <li><b>Illness or injury.</b> The referee can excuse a swimmer who's sick or hurt. Tell your coach right away.</li>
+    <li><b>Please scratch if you're not coming back,</b> even if you finished far from a final. It keeps the alternates list accurate.</li>
+  </ul>
+  <h3>Why a swimmer might scratch a final</h3>
+  <p>It's normal and sometimes smart. A swimmer might have a bigger event later the same night, be sick, or be looking at a long drive home. It's a decision for the swimmer and coach together, with the family in the loop, and it's best talked through before prelims so nobody is deciding in a rush on deck.</p>
+
+  <h2 id="day">The two-session day</h2>
+  <p>A prelims/finals day is long. Here's the usual shape; Meet Day has the real times for each meet.</p>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Roughly</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Early morning</td><td>Prelims warm-up. Team warm-up lanes are assigned, so be on time.</td></tr>
+      <tr><td>Morning to midday</td><td>Prelims. Results post as each event finishes.</td></tr>
+      <tr><td>Soon after each event</td><td>Finals qualifiers announced. The 30-minute scratch window starts.</td></tr>
+      <tr><td>Afternoon</td><td>The break: eat, rest, regroup. Younger age groups may have timed-final sessions now.</td></tr>
+      <tr><td>Late afternoon</td><td>Finals warm-up, often open and crowded, and shorter than the morning's.</td></tr>
+      <tr><td>Evening</td><td>Finals, slowest final first and A final last, sometimes with a parade of A finalists and awards.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3><span class="who">Swimmers</span>Racing two sessions</h3>
+  <ul>
+    <li><b>Race prelims.</b> You can't win a final you're not in. Plenty of swimmers miss a final by a few hundredths because they tried to save something for the night.</li>
+    <li><b>Check the results yourself</b> after your prelim swims, and find your coach before you leave the pool. Know whether you're in a final, an alternate, or done for the day.</li>
+    <li><b>Cool down properly</b> after each prelim swim. It helps the evening swim more than anything you do in the afternoon.</li>
+    <li><b>Rest in the break.</b> Feet up, out of the sun, off the phone if you can. A long afternoon walking around or at the pool drains the legs.</li>
+    <li><b>Eat a real meal</b> right after prelims, then a light snack an hour or two before finals warm-up. Keep sipping water all day.</li>
+    <li><b>Pack for two sessions:</b> a dry suit and cap for finals, extra towels, team clothing.</li>
+  </ul>
+
+  <h3><span class="who fam">Families</span>Planning around it</h3>
+  <ul>
+    <li><b>Don't plan the evening until qualifiers are posted.</b> A swimmer who makes a final needs to be back for finals warm-up, usually 60 to 90 minutes before finals start.</li>
+    <li><b>Know the plan before prelims.</b> If you'd rather your swimmer not swim a final (a long drive, a school night), talk to the coach before the meet, not after the results are up.</li>
+    <li><b>Make the break a real rest.</b> If you're near the pool, a hotel room, the car with seats back, or a quiet spot works better than the deck or the mall.</li>
+    <li><b>Plan meals.</b> Know where lunch is coming from before prelims end. Long lines and a hungry swimmer are a bad combination at 1 pm.</li>
+    <li><b>Expect a late finish.</b> Finals can run two hours or more. Distance events and relays sometimes swim at the end.</li>
+    <li><b>Finals are worth watching.</b> Even if your swimmer isn't in one, the A finals are fast, loud and a great look at where training leads.</li>
+  </ul>
+
+  <h2 id="meetday">What changes from meet to meet</h2>
+  <div class="meetday">
+    <p>These are set by each meet's announcement and sometimes changed at the coaches' meeting. <a href="/account/">Meet Day</a> has them for every meet we attend:</p>
+    <ul>
+      <li>Which ages swim prelims/finals and which swim timed finals</li>
+      <li>How many finals (A/B, A/B/C or A–D) and any age-limited finals</li>
+      <li>Warm-up times, lanes and session start times</li>
+      <li>Check-in deadlines for distance events, and whether you bring a timer or counter</li>
+      <li>The scratch rule in force and its exact deadlines</li>
+      <li>Your swimmer's events, heats and lanes, and the likely cut line for each final</li>
+    </ul>
+    <p>Heat sheets and the meet documents are also posted on the meet's Captyn page.</p>
+  </div>
+
+  <h2 id="glossary">Glossary</h2>
+  <dl class="gloss">
+    <dt>A final</dt><dd>The championship final: the fastest 8 from prelims, racing for places 1–8.</dd>
+    <dt>B final (consolation)</dt><dd>Places 9–16. Can't place higher than 9th, whatever the time.</dd>
+    <dt>C / D final (bonus)</dt><dd>Further finals, places 17–24 and beyond. Some are kept for one age group.</dd>
+    <dt>Alternate</dt><dd>The next swimmer(s) after the last finals spot. Swims only if a finalist scratches.</dd>
+    <dt>Circle seeding</dt><dd>How the fastest prelim heats are filled: the top swimmers are spread across the last few heats so each fast heat is evenly matched.</dd>
+    <dt>Clerk of course</dt><dd>The table where swimmers check in and scratch.</dd>
+    <dt>Deck seeding</dt><dd>Heats drawn up on the day from swimmers who checked in.</dd>
+    <dt>Declared false start (DFS)</dt><dd>Telling officials you won't swim a race. Not allowed as a way out of a final.</dd>
+    <dt>Entry (seed) time</dt><dd>The time a swimmer is entered with. It sets the prelim heat and lane.</dd>
+    <dt>Heat sheet</dt><dd>The list of every event, heat and lane at a session.</dd>
+    <dt>No-show penalty</dt><dd>Being barred from a later event, or the rest of the meet, for missing a race you were seeded in without scratching.</dd>
+    <dt>Positive check-in</dt><dd>Signing in at the clerk of course by a deadline to be seeded into an event.</dd>
+    <dt>Prelims</dt><dd>The morning heats that rank everyone for finals.</dd>
+    <dt>Psych sheet</dt><dd>The list of every entry in each event, ranked by entry time, published before the meet.</dd>
+    <dt>Scratch</dt><dd>To withdraw from an event.</dd>
+    <dt>Swim-off</dt><dd>A race to break a tie for the last spot in a final. Official, and it counts as a best time.</dd>
+    <dt>Timed final</dt><dd>An event swum once; that swim is the final result.</dd>
+  </dl>
+
+  <div class="next">
+    <a href="/account/">Open Meet Day</a>
+    <a class="alt" href="/meets/guide/">Guide to Swim Meets</a>
+    <a class="alt" href="/meets/calendar/">Calendar of Events</a>
+  </div>
+
+  <p class="note">The rules here are the ones most meets share, taken from recent STAR, North Carolina Swimming championship and invitational meet announcements. Each meet's own announcement is the final word, and USA Swimming rules apply. Questions? Ask your coach or email <a href="mailto:team@nseaswim.com">team@nseaswim.com</a>.</p>
+</div></div>
+</body>
+</html>
