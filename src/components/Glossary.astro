@@ -1,42 +1,113 @@
 ---
-import glossary from '../data/glossary.json';
-const letters = Object.keys(glossary).sort();
-const total = Object.values(glossary).reduce((n, a) => n + a.length, 0);
+// Members-only Glossary. Terms and topics come from /api/content/glossary and are edited in the admin console
+// (Content > Glossary), so changes show within about a minute without a site build.
+// Deep links: #slug opens one term; ?tag=meet-day (or ?tag=…&q=…) opens a topic. Text is inserted as DOM nodes only.
 ---
-<div class="glossary">
+<div class="glossary" id="gl">
   <input type="search" id="gl-search" placeholder="Search terms and definitions…" aria-label="Search terms and definitions" autocomplete="off" />
-  <nav class="alpha" aria-label="Jump to letter">
-    {letters.map((l) => <a href={`#letter-${l}`}>{l}</a>)}
-  </nav>
-  <p class="count" id="gl-count" aria-live="polite">{total} terms</p>
-  {letters.map((l) => (
-    <section class="gl-letter" id={`letter-${l}`}>
-      <h2>{l}</h2>
-      <dl>
-        {glossary[l].map((t) => (
-          <div class="gl-term" id={t.id} data-text={(t.term + ' ' + t.def).toLowerCase()}>
-            <dt>{t.termUrl ? <a href={t.termUrl}>{t.term}</a> : t.term}</dt>
-            <dd set:html={t.html || t.def} />
-          </div>
-        ))}
-      </dl>
-    </section>
-  ))}
-  <p class="note"><strong>Note:</strong> USA Swimming meet names change from time to time as title sponsorships are renewed. This glossary is kept current where possible and links out to USA Swimming, NSEA and other official pages. If you spot something out of date, let us know at <a href="mailto:team@nseaswim.com">team@nseaswim.com</a>.</p>
-  <p class="none" id="gl-none" hidden>No terms match your search.</p>
+  <div class="gl-tags" id="gl-tags" role="group" aria-label="Filter by topic"></div>
+  <p class="gl-tagdesc" id="gl-tagdesc" aria-live="polite"></p>
+  <nav class="alpha" id="gl-alpha" aria-label="Jump to letter"></nav>
+  <p class="count" id="gl-count" aria-live="polite">Loading…</p>
+  <div id="gl-list"></div>
+  <p class="none" id="gl-none" hidden>No terms match. <button type="button" class="linklike" id="gl-clear">Clear the search and topic</button></p>
+  <p class="note"><strong>Note:</strong> USA Swimming meet names change from time to time as title sponsorships are renewed. This glossary is kept current and links out to USA Swimming, NC Swimming, NSEA and other official pages. If you spot something out of date or a word that's missing, let us know at <a href="mailto:team@nseaswim.com">team@nseaswim.com</a>.</p>
 </div>
-<script>
-  const q = document.getElementById('gl-search') as HTMLInputElement;
-  const terms = [...document.querySelectorAll<HTMLElement>('.gl-term')];
-  const secs = [...document.querySelectorAll<HTMLElement>('.gl-letter')];
-  const count = document.getElementById('gl-count')!;
-  const none = document.getElementById('gl-none')!;
-  q.addEventListener('input', () => {
-    const v = q.value.trim().toLowerCase();
-    let n = 0;
-    terms.forEach((t) => { const show = !v || t.dataset.text!.includes(v); t.hidden = !show; if (show) n++; });
-    secs.forEach((s) => { s.hidden = !s.querySelector('.gl-term:not([hidden])'); });
-    count.textContent = v ? `${n} of ${terms.length} terms` : `${terms.length} terms`;
+<noscript><p>The glossary needs JavaScript.</p></noscript>
+<script is:inline src="/assets/rich.js"></script>
+<script is:inline>
+(function () {
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) { if (k === 'class') n.className = attrs[k]; else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), attrs[k]); else if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, attrs[k]); }
+    (function add(list) { for (var i = 0; i < list.length; i++) { var c = list[i]; if (c == null || c === false) continue; if (Array.isArray(c)) add(c); else n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } })(Array.prototype.slice.call(arguments, 2));
+    return n;
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  var q = $('gl-search'), tagsBox = $('gl-tags'), tagDesc = $('gl-tagdesc'), alpha = $('gl-alpha'), count = $('gl-count'), listBox = $('gl-list'), none = $('gl-none');
+  var params = new URLSearchParams(location.search);
+  var tag = params.get('tag') || '', terms = [], tags = [], bySlug = {}, tagOf = {};
+
+  function letterOf(t) { var c = t.term.replace(/^[^A-Za-z0-9]+/, '').charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; }
+  function setUrl() {
+    var p = new URLSearchParams();
+    if (tag) p.set('tag', tag);
+    if (q.value.trim()) p.set('q', q.value.trim());
+    var s = p.toString();
+    history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash);
+  }
+
+  function render() {
+    var v = q.value.trim().toLowerCase(), n = 0, letters = [];
+    tagsBox.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tag === tag)); });
+    var tg = tagOf[tag];
+    tagDesc.textContent = tg ? tg.description : '';
+    terms.forEach(function (t) {
+      var show = (!tag || t.tags.indexOf(tag) >= 0) && (!v || t._text.indexOf(v) >= 0);
+      t._node.hidden = !show;
+      if (show) { n++; if (letters.indexOf(t._letter) < 0) letters.push(t._letter); }
+    });
+    listBox.querySelectorAll('.gl-letter').forEach(function (s) { s.hidden = !s.querySelector('.gl-term:not([hidden])'); });
+    alpha.replaceChildren.apply(alpha, letters.map(function (l) { return el('a', { href: '#letter-' + l }, l); }));
+    count.textContent = (v || tag) ? n + ' of ' + terms.length + ' terms' + (tg ? ' in ' + tg.name : '') : terms.length + ' terms';
     none.hidden = n > 0;
+  }
+
+  function chooseTag(k) { tag = tag === k ? '' : k; setUrl(); render(); }
+
+  function termNode(t) {
+    var head = el('dt', null, el('a', { class: 'gl-anchor', href: '#' + t.slug, title: 'Link to this term' }, t.term),
+      t.tags.indexOf('nsea') >= 0 ? el('span', { class: 'gl-nsea', title: 'An NSEA word or tool' }, 'NSEA') : null);
+    var dd = el('dd', null);
+    if (t.aka.length) dd.appendChild(el('p', { class: 'gl-aka' }, 'Also called: ' + t.aka.join(', ')));
+    dd.appendChild(window.NSEA_rich(t.body));
+    if (t.url) {
+      var ext = /^https?:/.test(t.url);
+      dd.appendChild(el('p', { class: 'gl-more' }, el('a', ext ? { href: t.url, target: '_blank', rel: 'noopener' } : { href: t.url }, (t.url_label || (ext ? 'Learn more' : 'Open')) + (ext ? ' ↗' : ' →'))));
+    }
+    var rel = t.related.filter(function (s) { return bySlug[s]; });
+    if (rel.length) dd.appendChild(el('p', { class: 'gl-see' }, 'See also: ', rel.map(function (s, i) { return [i ? ', ' : '', el('a', { href: '#' + s }, bySlug[s].term)]; })));
+    dd.appendChild(el('p', { class: 'gl-ttags' }, t.tags.filter(function (k) { return tagOf[k]; }).map(function (k) {
+      return el('button', { type: 'button', class: 'gl-chip small', onclick: function () { chooseTag(k); q.focus(); } }, tagOf[k].name);
+    })));
+    return el('div', { class: 'gl-term', id: t.slug }, head, dd);
+  }
+
+  function openHash() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id || /^letter-/.test(id) || !bySlug[id]) return;
+    var t = bySlug[id];
+    if (t._node.hidden) { tag = ''; q.value = ''; setUrl(); render(); }
+    listBox.querySelectorAll('.gl-term.gl-hit').forEach(function (x) { x.classList.remove('gl-hit'); });
+    t._node.classList.add('gl-hit');
+    t._node.scrollIntoView({ block: 'start' });
+  }
+
+  fetch('/api/content/glossary', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (d) {
+    terms = d.terms || []; tags = (d.tags || []).filter(function (t) { return t.count; });
+    tags.forEach(function (t) { tagOf[t.key] = t; });
+    if (tag && !tagOf[tag]) tag = '';
+    terms.forEach(function (t) {
+      bySlug[t.slug] = t; t._letter = letterOf(t);
+      t._text = (t.term + ' ' + t.aka.join(' ') + ' ' + window.NSEA_plain(t.body, 5000)).toLowerCase();
+    });
+    tagsBox.replaceChildren.apply(tagsBox, [el('button', { type: 'button', class: 'gl-chip', 'data-tag': '', onclick: function () { tag = ''; setUrl(); render(); } }, 'All topics')].concat(
+      tags.map(function (t) { return el('button', { type: 'button', class: 'gl-chip', 'data-tag': t.key, title: t.description, onclick: function () { chooseTag(t.key); } }, t.name, el('span', { class: 'gl-n' }, String(t.count))); })));
+    var groups = {};
+    terms.forEach(function (t) { (groups[t._letter] = groups[t._letter] || []).push(t._node = termNode(t)); });
+    listBox.replaceChildren.apply(listBox, Object.keys(groups).sort().map(function (l) {
+      return el('section', { class: 'gl-letter', id: 'letter-' + l }, el('h2', null, l), el('dl', null, groups[l]));
+    }));
+    q.value = params.get('q') || '';
+    render();
+    openHash();
+  }).catch(function (s) {
+    count.textContent = '';
+    listBox.replaceChildren(el('p', { class: 'cp-empty' }, s === 401 ? 'Please sign in to see the glossary.' : 'The glossary could not load. Please try again later.'));
   });
+  var timer;
+  q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { setUrl(); render(); }, 120); });
+  $('gl-clear').addEventListener('click', function () { tag = ''; q.value = ''; setUrl(); render(); q.focus(); });
+  window.addEventListener('hashchange', openHash);
+})();
 </script>

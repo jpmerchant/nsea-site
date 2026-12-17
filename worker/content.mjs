@@ -7,6 +7,7 @@ import { publicSchedule, publicScheduleICS } from './schedule.mjs';
 import { publicStaff, publicStaffPhoto } from './staff.mjs';
 import { publicThanks } from './thanks.mjs';
 import { publicAchievements, handleAchievementsAdmin } from './achievements.mjs';
+import { publicGlossary, handleGlossaryAdmin } from './glossary.mjs';
 
 export const ART = ['path', 'lanes', 'steps', 'wave', 'clock', 'star'];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -26,6 +27,7 @@ export async function handleContent(req, env, url) {
   if (path === '/alumni') return publicAlumni(env);
   if (path === '/achievements') return publicAchievements(env, url);
   if (path === '/spotlights') return publicSpotlights(env);
+  if (path === '/glossary') return publicGlossary(req, env);
   if (path === '/recognition') return publicRecognition(env);
   if (path === '/schedule') return publicSchedule(env, url);
   if (path === '/schedule.ics') return publicScheduleICS(env, url);
@@ -107,6 +109,8 @@ export async function handleContentAdmin(env, me, method, path, body, audit) {
   if (rc) return rc;
   const ac = await handleAchievementsAdmin(env, me, method, path, body, audit);
   if (ac) return ac;
+  const gl = await handleGlossaryAdmin(env, me, method, path, body, audit);
+  if (gl) return gl;
   if (method === 'GET' && path === '/content/thoughts') {
     const { results } = await env.DB.prepare(`SELECT month, quote, emphasis, author, tags, art, updated_at, updated_by FROM thoughts ORDER BY month DESC`).all();
     return json({ thoughts: results.map((r) => ({ ...row(r), updated_at: r.updated_at, updated_by: r.updated_by })), art: ART, now: new Date().toISOString().slice(0, 7) });

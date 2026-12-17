@@ -1,7 +1,7 @@
 /* Tiny, safe text formatter for Coach's Corner posts. Builds DOM nodes only (never innerHTML).
-   Paragraphs = blank-line separated; lines starting "- " = bullet list; **bold**, *italic*, [text](https://link). */
+   Paragraphs = blank-line separated; lines starting "- " = bullet list; **bold**, *italic*, [text](https://link | /path | #anchor). */
 (function () {
-  var INLINE = /\*\*([^*]+?)\*\*|\*([^*]+?)\*|\[([^\]]+?)\]\(((?:https?:\/\/|mailto:|\/)[^\s)]+)\)/g;
+  var INLINE = /\*\*([^*]+?)\*\*|\*([^*]+?)\*|\[([^\]]+?)\]\(((?:https?:\/\/|mailto:|\/)[^\s)]+|#[a-z0-9-]+)\)/g;
   function inline(text, parent) {
     var last = 0, m;
     INLINE.lastIndex = 0;
