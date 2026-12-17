@@ -143,7 +143,7 @@ body.family .adv,body.family .coach{display:none}
   <details>
     <summary>How the model works</summary>
     <p>The tank follows the standard physics of a well-mixed tank with water flowing in and overflowing out. The gap between the tank and the incoming water closes exponentially: fast at first, slower as it gets close.</p>
-    <p><strong>Tank size</strong> is anchored on Richard Schmidt's estimate, cited by Brent Rushall: about 300 trials make a habit and about 3,000 trials with meaningful feedback are needed to correct it. A 3-year habit is set at 3,000 reps for wall skills and 24,000 stroke cycles for stroke skills (Rod Havriluk: tens of thousands of repetitions). It grows with the square root of years, because older swimmers resist change more.</p>
+    <p><strong>Tank size</strong> is anchored on Richard Schmidt's estimate, cited by Brent Rushall: about 300 trials make a habit and about 3,000 trials with meaningful feedback are needed to correct it. A 3-year habit is set at 3,000 reps for wall skills and 24,000 stroke cycles for stroke skills, whatever the swimmer's stroke count, because the research counts repetitions. A swimmer who takes fewer cycles per 25 needs more focused yards to get the same reps (Rod Havriluk: tens of thousands of repetitions). It grows with the square root of years, because older swimmers resist change more.</p>
     <p><strong>Deliberate focus</strong> is the share of focused reps done with full attention and feedback. Most of that feedback is the swimmer's own: what they feel, see and count. A coach, teammates, video or devices add to it. A focused rep without it counts about a fifth, as do unfocused reps done the new way. Rushall and Havriluk both find that reps without feedback rarely change technique.</p>
     <p><strong>Old-way reps</strong> practice the old habit. Each counts as a share of a deliberate rep (the weight setting). Leak and quality improve as the change takes hold; turn on <em>Pure physics</em> to hold them fixed.</p>
     <p><strong>Race stress:</strong> a learned pattern is never erased, only suppressed, and it can return under fatigue or pressure. The dashed line lags the practice line: it is the practice share squared, and catches up only as the change becomes very strong.</p>
@@ -159,9 +159,11 @@ const CTLS=[
  {g:'The tank (the old technique)'},
  {id:'years',l:'Years on the old technique',min:1,max:15,step:1,f:v=>v+(v==1?' year':' years'),h:'How long the habit has been built. A bigger, deeper tank.'},
  {id:'yards',l:'Total weekly yards (all swimming)',min:1000,max:40000,step:500,f:v=>v.toLocaleString()+' yd',h:'Everything swum in a week, not just new-technique work. It sets how many chances the skill gets. Your focused reps are part of it, and the rest is where the old way can sneak back.'},
- {id:'unit',l:'How often the skill happens',type:'select',adv:1,opts:[['wall','Every wall (1 per 25)'],['cycle','Every stroke cycle (about 8 per 25)']],h:'Wall skills: turns, push-offs, streamlines, breakouts. Stroke skills: catch, kick timing, head position, breathing. Counted for a short course yards pool. Stroke-count or tempo targets belong under Task design.'},
+ {id:'unit',l:'How often the skill happens',type:'select',adv:1,opts:[['wall','Every wall (1 per 25)'],['cycle','Every stroke cycle']],h:'Wall skills: turns, push-offs, streamlines, breakouts. Stroke skills: catch, kick timing, head position, breathing. Counted for a short course yards pool. Stroke-count or tempo targets belong under Task design.'},
+ {id:'cpl',l:'Stroke cycles per 25',min:3,max:12,step:0.5,adv:1,only:'cycle',f:v=>v,h:'Freestyle and backstroke are often 7 to 9, breaststroke and fly 4 to 6. Fewer cycles means fewer reps from the same yards.'},
  {g:'Cold water (the new technique)'},
- {id:'focus',l:'Focused new reps per practice',min:0,max:200,step:1,f:v=>v,h:'Reps done on purpose with the new technique.'},
+ {id:'focus',l:'Focused new reps per practice',min:0,max:200,step:1,only:'wall',f:v=>v,h:'Walls done on purpose with the new technique.'},
+ {id:'fy',l:'Focused yards per practice',min:0,max:3000,step:25,only:'cycle',f:v=>v.toLocaleString()+' yd',h:'Yards swum on purpose with the new technique. Every stroke cycle in them is a rep.'},
  {id:'ppw',l:'Practices per week',min:1,max:10,step:1,f:v=>v,h:'How often the cold tap runs.'},
  {id:'qual',l:'Rep quality',min:0,max:100,step:5,f:v=>v+'%',h:'How correct a new rep usually is. Half-right reps are lukewarm water.'},
  {id:'fb',l:'Deliberate focus',min:0,max:100,step:5,f:v=>v+'%',h:'Share of focused reps done with full attention and feedback. Most feedback is the swimmer\'s own: feel, what they see, counting. A coach, teammates, video or devices add to it. A rep on autopilot counts about a fifth.'},
@@ -179,8 +181,8 @@ const CTLS=[
  {id:'doneWhen',l:'Done means it holds',type:'select',adv:1,opts:[['practice','In practice'],['stress','Under race stress']],h:'The old pattern is never erased. Under fatigue or race pressure it can come back.'},
  {id:'physics',l:'Pure physics: leak and quality stay fixed',type:'check',adv:1}
 ];
-const BASE={unit:'wall',qual:70,fb:60,leak:70,oldw:50,meets:1,bump:'0.1',done:90,doneWhen:'practice',physics:false,td:'none',rp:0,cue:'body'};
-const PRE={age:{years:3,yards:4000,focus:20,ppw:4},sen:{years:8,yards:25000,focus:30,ppw:8}};
+const BASE={unit:'wall',fy:500,cpl:8,qual:70,fb:60,leak:70,oldw:50,meets:1,bump:'0.1',done:90,doneWhen:'practice',physics:false,td:'none',rp:0,cue:'body'};
+const PRE={age:{years:3,yards:4000,focus:20,fy:250,ppw:4},sen:{years:8,yards:25000,focus:30,fy:750,ppw:8}};
 let p=Object.assign({},BASE,PRE.age),view='coach',preset='age',cur=0,res=null,timer=null;
 try{const s=JSON.parse(localStorage.getItem('nseaTank3')||'null');if(s){Object.assign(p,s.p);if(!['wall','cycle'].includes(p.unit))p.unit='wall';view=s.view||view;preset=s.preset||''}}catch(e){}
 const $=id=>document.getElementById(id);
@@ -196,11 +198,11 @@ $('ctls').innerHTML=CTLS.map(c=>{
 function syncInputs(){for(const c of CTLS){if(!c.id)continue;const el=$(c.id);if(c.type==='check')el.checked=!!p[c.id];else el.value=p[c.id];if(c.f)$(c.id+'O').textContent=c.f(+p[c.id])}}
 
 function sim(p){
- const div={wall:25,cycle:25/8}[p.unit], base=p.unit==='cycle'?24000:3000;
+ const div=p.unit==='cycle'?25/p.cpl:25, base=p.unit==='cycle'?24000:3000;
  const R=p.yards/div, V=base*Math.sqrt(p.years/3);
  const td={none:0,some:0.5,full:1}[p.td]||0, rp=p.rp/100, cueK={body:0,effect:0.15,analogy:0.3}[p.cue]||0;
  const k=Math.max(1,2-0.7*rp-cueK);
- const F=Math.min(p.focus*p.ppw,R), O=R-F, fb=p.fb/100, wNo=0.2+0.2*td, wOld=p.oldw/100;
+ const F=Math.min(p.unit==='cycle'?Math.round(p.fy/div)*p.ppw:p.focus*p.ppw,R), O=R-F, fb=p.fb/100, wNo=0.2+0.2*td, wOld=p.oldw/100;
  const L0=p.leak/100, q0=p.qual/100, D=p.done/100, bump=+p.bump, stress=p.doneWhen==='stress';
  const every=p.meets>0?Math.max(1,Math.round(4.33/p.meets)):0;
  let H=1;const c=[0],sx=[0],cold=[0],hot=[0],qa=[q0],lk=[L0];let pWk=null,sWk=null;
@@ -257,7 +259,7 @@ function paint(){
  $('week').value=t;
  drawChart();
  const lk=Math.round(r.lk[t]*100);
- $('caption').textContent=`${r.F} focused reps a week pour in cool water, ${p.fb}% of them deliberate. At week ${t}, about ${lk}% of the other reps still slip back to the old way. ${statusText()}`;
+ $('caption').textContent=`${r.F.toLocaleString()} focused ${p.unit==='cycle'?'stroke cycles':'reps'} a week pour in cool water, ${p.fb}% of them deliberate. At week ${t}, about ${lk}% of the other reps still slip back to the old way. ${statusText()}`;
 }
 
 function run(keepWeek){
@@ -300,7 +302,7 @@ function drawChart(){
 const ro=new ResizeObserver(drawChart);ro.observe(svg);
 
 function setView(v){view=v;document.body.classList.toggle('family',v==='family');$('vCoach').setAttribute('aria-pressed',v==='coach');$('vFamily').setAttribute('aria-pressed',v==='family');requestAnimationFrame(drawChart)}
-function setPreset(k){preset=k;Object.assign(p,BASE,PRE[k]);$('pAge').setAttribute('aria-pressed',k==='age');$('pSen').setAttribute('aria-pressed',k==='sen');syncInputs();stop();run(false)}
+function setPreset(k){preset=k;Object.assign(p,BASE,PRE[k]);$('pAge').setAttribute('aria-pressed',k==='age');$('pSen').setAttribute('aria-pressed',k==='sen');syncInputs();applyUnit();stop();run(false)}
 function stop(){if(timer){cancelAnimationFrame(timer);timer=null}$('playBtn').textContent='Play'}
 function play(){
  if(timer){stop();return}
@@ -314,7 +316,8 @@ function play(){
 
 for(const c of CTLS){if(!c.id)continue;const el=$(c.id);
  el.addEventListener('input',()=>{p[c.id]=c.type==='check'?el.checked:(c.type==='select'?el.value:+el.value);if(c.f)$(c.id+'O').textContent=c.f(+p[c.id]);
-  if(['years','yards','focus','ppw'].includes(c.id)){preset='';$('pAge').setAttribute('aria-pressed',false);$('pSen').setAttribute('aria-pressed',false)}
+  if(['years','yards','focus','fy','ppw'].includes(c.id)){preset='';$('pAge').setAttribute('aria-pressed',false);$('pSen').setAttribute('aria-pressed',false)}
+  if(c.id==='unit')applyUnit();
   stop();run(true)});}
 $('week').addEventListener('input',e=>{stop();cur=+e.target.value;paint()});
 $('playBtn').addEventListener('click',play);
@@ -322,9 +325,10 @@ $('vCoach').addEventListener('click',()=>{setView('coach');run(true)});
 $('vFamily').addEventListener('click',()=>{setView('family');run(true)});
 $('pAge').addEventListener('click',()=>setPreset('age'));
 $('pSen').addEventListener('click',()=>setPreset('sen'));
-$('pAll').addEventListener('click',()=>{const div={wall:25,cycle:25/8}[p.unit];p.focus=Math.min(200,Math.round(p.yards/div/p.ppw));p.fb=100;syncInputs();stop();run(false)});
+$('pAll').addEventListener('click',()=>{if(p.unit==='cycle')p.fy=Math.min(3000,Math.round(p.yards/p.ppw/25)*25);else p.focus=Math.min(200,Math.round(p.yards/25/p.ppw));p.fb=100;syncInputs();stop();run(false)});
+function applyUnit(){for(const c of CTLS)if(c.only)$(c.id).closest('.ctl').style.display=c.only===p.unit?'':'none';$('pAll').textContent=p.unit==='cycle'?'Try: every stroke, deliberate':'Try: every wall, deliberate'}
 
-syncInputs();
+syncInputs();applyUnit();
 $('pAge').setAttribute('aria-pressed',preset==='age');$('pSen').setAttribute('aria-pressed',preset==='sen');
 setView(view);run(false);
 }
