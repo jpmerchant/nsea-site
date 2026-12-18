@@ -88,3 +88,55 @@ export async function demoSwimmerPage(env, sw, usa, today, givenPatches) {
     patches: [...patches, ...givenPatches], families: FAMILIES, demo: true,
   };
 }
+
+// ---------- demo technique data and plan (made up, like the rest of the demo page) ----------
+import { eoFlags } from './technique.mjs';
+import { suggestions } from './raceplan.mjs';
+
+const DEMO_EO = {
+  'DEMO-1': [
+    { id: -1, date: '2026-11-04', stroke: 'FR', set: '3x50 @ White/Build/Green, rest 2:00', pool: 'Demo Pool (25yd)', note: 'Great effort. Next test: keep the right hand in line with the shoulder at Build. Retest after the January block.', efforts: [
+      { effort: 'White', laps: 2, m: { rateL: 31.2, rateR: 30.8, powL: 41.5, powR: 36.4, propL: 43.1, propR: 38.7, downL: 44.6, downR: 47.9, inwardL: 5.3, inwardR: 7.8, dragL: 1.4, dragR: 1.2, dblL: 61, dblR: 70, share: 42.9 } },
+      { effort: 'Build', laps: 2, m: { rateL: 35.4, rateR: 35.1, powL: 52.2, powR: 47.6, propL: 45.0, propR: 41.2, downL: 41.8, downR: 44.7, inwardL: 4.6, inwardR: 6.9, dragL: 0.9, dragR: 1.1, dblL: 55, dblR: 66, share: 44.4 } },
+      { effort: 'Green', laps: 2, m: { rateL: 39.9, rateR: 39.4, powL: 58.1, powR: 54.0, propL: 46.9, propR: 43.8, downL: 39.4, downR: 41.8, inwardL: 3.9, inwardR: 5.2, dragL: 0.6, dragR: 0.8, dblL: 48, dblR: 58, share: 46.4 } }] },
+    { id: -2, date: '2026-11-04', stroke: 'BK', set: '2x50 @ Build/Green', pool: 'Demo Pool (25yd)', note: null, efforts: [
+      { effort: 'Build', laps: 2, m: { rateL: 34.1, rateR: 33.6, powL: 38.4, powR: 36.9, propL: 44.0, propR: 43.1, downL: 36.2, downR: 37.4, inwardL: 2.9, inwardR: 3.4, dragL: 0.5, dragR: 0.6, dblL: 38, dblR: 41, share: 49.0 } }] },
+  ],
+  'DEMO-2': [
+    { id: -3, date: '2026-11-04', stroke: 'FR', set: '2x50 @ Build/Green, rest 2:00', pool: 'Demo Pool (25yd)', note: 'First test: a baseline. Retest in the spring.', efforts: [
+      { effort: 'Build', laps: 2, m: { rateL: 37.6, rateR: 37.2, powL: 28.9, powR: 25.1, propL: 38.2, propR: 35.6, downL: 49.4, downR: 52.8, inwardL: 9.7, inwardR: 11.4, dragL: 2.2, dragR: 2.6, dblL: 74, dblR: 82, share: 46.5 } },
+      { effort: 'Green', laps: 2, m: { rateL: 42.3, rateR: 41.8, powL: 33.0, powR: 29.4, propL: 40.1, propR: 36.9, downL: 47.5, downR: 50.0, inwardL: 8.8, inwardR: 10.2, dragL: 1.9, dragR: 2.1, dblL: 70, dblR: 79, share: 47.1 } }] },
+  ],
+};
+export function demoTechnique(usa, staff) {
+  const eo = (DEMO_EO[String(usa).toUpperCase()] || []).map((s) => ({ ...s, note: staff ? s.note : null }));
+  const tw = [{ id: -10, date: '2026-11-12', reps: 24, strokes: ['Free', 'Back'] }, { id: -11, date: '2026-12-03', reps: 31, strokes: ['Free', 'Fly'] }];
+  return { eo, tw, flags: staff ? eoFlags(eo) : [], staff: !!staff, demo: true };
+}
+const SHAPE = { 2: [48.8, 51.2], 4: [24.0, 25.7, 25.9, 24.4], 8: [11.9, 12.4, 12.6, 12.6, 12.6, 12.6, 12.6, 12.7] };
+export function demoPlan(usa, q, staff) {
+  const P = PEOPLE[String(usa).toUpperCase()];
+  const course = q.course === 'L' ? 'L' : 'Y', dist = parseInt(q.dist, 10) || 100, stroke = parseInt(q.stroke, 10) || 1;
+  const list = P && P.events[`${course}|${dist}|${stroke}`];
+  const n = dist / 50, shape = SHAPE[n];
+  if (!list || !shape) return { error: 'This demo swimmer has no swims with 50 splits in that event. Try a 100 or 200.' };
+  const times = list.map((x) => x[1]), best = Math.min(...times), latest = list[list.length - 1];
+  const mk = (cs, tilt, d, meet) => {
+    const pct = shape.map((v, i) => v + tilt[i % tilt.length]); const tot = pct.reduce((a, b) => a + b, 0);
+    const norm = pct.map((v) => Math.round(v / tot * 10000) / 100), seg = norm.map((v) => Math.round(v / 100 * cs));
+    return { date: d, meet, time_cs: cs, seg, pct: norm };
+  };
+  const tiltOut = n === 2 ? [-1.2, 1.2] : [-0.9, 0.3, 0.4, 0.6];
+  const sw = [{ ...mk(latest[1], tiltOut, latest[0], MEETS[latest[2]]), which: 'latest' }];
+  if (best < latest[1]) { const b = list.find((x) => x[1] === best); sw.push({ ...mk(best, [0, 0], b[0], MEETS[b[2]]), which: 'best' }); }
+  const guideShape = (g) => ({ n: g, pct: shape.map((v) => Math.round(v * 100) / 100) });
+  const g = { age: P.age >= 15 ? 'Open' : '10&U', round: 'F', years: '2009-2025', groups: { champ: guideShape(40), top8: guideShape(310), top16: guideShape(640), all: guideShape(5200) } };
+  const [, next] = levelOf(`${course}|${dist}|${stroke}`, latest[1]);
+  const goal = next ? { time_cs: next.time_cs, level: next.level, gap_cs: next.gap_cs } : null;
+  const tw = { total: 12, reps: [{ date: '2026-12-03', dist: 100, time_ms: latest[1] * 10 + 900, per_length_ms: [14200, 15100, 15400, 15600], strokes: [11, 12, 13, 14], dps: 118, uw_ms: 3300, kicks: 4.7 }] };
+  const flags = eoFlags(DEMO_EO[String(usa).toUpperCase()] || []).filter((f) => f.stroke === { 1: 'FR', 2: 'BK' }[stroke]);
+  const show = !!staff;
+  return { event: { course, dist, stroke, name: `${dist} ${{ 1: 'Free', 2: 'Back', 3: 'Breast', 4: 'Fly', 5: 'IM' }[stroke]}` }, swims: sw, guide: g, goal, practice: tw,
+    eo: flags.length ? { date: '2026-11-04', flags: show ? flags : undefined, count: flags.length } : null,
+    suggestions: show ? suggestions({ focus: sw[0], guide: g, goal, dist, tw, flags }) : null, suggestions_hidden: !show, demo: true };
+}

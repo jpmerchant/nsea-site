@@ -269,7 +269,7 @@ export async function handleAccount(req, env, url) {
     if (!me) return fail(401, 'Not signed in');
     const guardian = me.role === 'guardian';
 
-    const ms = await handleMySwimmer(env, me, method, path, body);   // My Swimmer pages: /swimmer/:usa, /schools
+    const ms = await handleMySwimmer(env, me, method, path, body, url.searchParams);   // My Swimmer pages: /swimmer/:usa, /schools
     if (ms) return ms;
 
     if (method === 'GET' && path === '/me') {

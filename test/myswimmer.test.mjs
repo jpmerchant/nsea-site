@@ -265,3 +265,36 @@ test('demo swimmers (DEMO-1, DEMO-2) get a full made-up My Swimmer page without 
     assert.ok(p.bests.every((b) => b.level || b.next), 'each event has a level or next cut');
   }
 });
+
+test('technique: eo history and TritonWear lengths import, match names, and feed the race plan', { skip: !DatabaseSync }, async () => {
+  const { parseCsv, eoSessions, twSessions, handleTechniqueAdmin, swimmerTechnique, nameKey } = await import('../worker/technique.mjs');
+  const { suggestions, pickGuide } = await import('../worker/raceplan.mjs');
+  assert.equal(nameKey('SW76Sophia Wert'), 'sophia wert');
+  assert.deepEqual(parseCsv('a,b\n1,"x, y"\n').map((r) => r.b), ['x, y']);
+  const eoCsv = 'swimmer,session_date,session_time,stroke,pool,set_desc,rep,effort,lap,stroke_rate_L,stroke_rate_R,ff_downward_pct_L,ff_downward_pct_R,ff_inward_pct_L,ff_inward_pct_R,R_share_prop_power_pct\n'
+    + 'Ada,2026-08-25,05:39,Freestyle,Pool,3x50,1,White,1,30,31,45,47,5,6,40\nAda,2026-08-25,05:39,Freestyle,Pool,3x50,1,White,2,32,33,43,45,5,6,42\n';
+  const s = eoSessions(parseCsv(eoCsv));
+  assert.equal(s.length, 1); assert.equal(s[0].data.efforts[0].laps, 2); assert.equal(s[0].data.efforts[0].m.downL, 44); assert.equal(s[0].data.efforts[0].m.share, 41);
+  const twCsv = 'swimmer,workout_id,date,set_no,rep_no,rep_time,lap,split_time,strokes,dps,time_uw,dk_count,stroke_type,pool_len_cm\n'
+    + 'Ada Active,9,2026-11-12,3,1,81240,1,19100,11,144,810,3,4,2285\nAda Active,9,2026-11-12,3,1,81240,2,20680,13,129,900,4,4,2285\n';
+  const t = twSessions(parseCsv(twCsv));
+  assert.equal(t[0].data.reps[0].st, 1); assert.equal(t[0].data.reps[0].d, 50); assert.equal(t[0].data.reps[0].c, 'Y');
+
+  const e = env(); const me = { email: 'coach@x.com' }; const audit = async () => {};
+  let r = await handleTechniqueAdmin(e, me, 'POST', '/technique/import', { kind: 'eo', text: eoCsv }, audit);
+  let j = await r.json(); assert.equal(j.saved, 1, 'first name is unique among active swimmers'); assert.equal(j.unmatched.length, 0);
+  r = await handleTechniqueAdmin(e, me, 'POST', '/technique/import', { kind: 'tritonwear', text: twCsv.replaceAll('Ada Active', 'ZZ12Who Else') }, audit);
+  j = await r.json(); assert.equal(j.saved, 0); assert.equal(j.unmatched[0].label, 'who else');
+  r = await handleTechniqueAdmin(e, me, 'POST', '/technique/alias', { source: 'tritonwear', label: 'ZZ12Who Else', usa_id: 'AAA1' }, audit); assert.equal(r.status, 200);
+  r = await handleTechniqueAdmin(e, me, 'POST', '/technique/import', { kind: 'tritonwear', text: twCsv.replaceAll('Ada Active', 'ZZ12Who Else') }, audit);
+  assert.equal((await r.json()).saved, 1);
+  const tech = await swimmerTechnique(e, 'AAA1', true);
+  assert.equal(tech.eo.length, 1); assert.equal(tech.tw.length, 1); assert.ok(tech.flags.some((f) => /Downward/.test(f.text)));
+  assert.equal((await swimmerTechnique(e, 'AAA1', false)).flags.length, 0, 'suggestions are coach-only');
+
+  const guide = { prof: { 'ALL|Y|100|1|F|13-14|F': { y: '2010-2025', g: { top16: [60, [48.5, 51.5]], all: [500, [48.8, 51.2]] } } } };
+  const g = pickGuide(guide, 'Y', 100, 1, 'F', 14); assert.equal(g.age, '13-14'); assert.equal(g.round, 'F');
+  const sug = suggestions({ focus: { time_cs: 6000, pct: [46.5, 53.5] }, guide: g, goal: { level: 'AA', time_cs: 5900, gap_cs: 100 }, dist: 100, tw: null, flags: [] });
+  assert.ok(sug.some((x) => x.topic === 'Pacing' && /quicker/.test(x.text)), 'out fast, fades');
+  assert.ok(sug.some((x) => x.topic === 'Next cut' && /1\.00s away/.test(x.text)));
+});
