@@ -215,6 +215,27 @@
   // ---------- technique: eo biomechanics + TritonWear ----------
   var STN = { FR: 'Freestyle', BK: 'Backstroke', BR: 'Breaststroke', FL: 'Butterfly' };
   function avgLR(m, k) { var v = [m[k + 'L'], m[k + 'R']].filter(function (z) { return z != null; }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null; }
+  function imPanel() {
+    var im = d.im; if (!im || !im.programs.length) return null;
+    var glossary = '/families/new-families/glossary/#imx-imr';
+    var kids = [el('h2', null, 'IMX / IMR progress'),
+      el('p', { class: 'cp-small' }, el('a', { href: glossary }, 'IM Ready and IM Xtreme'), ' ask for a set of events across all four strokes, all in one course, any time in a season (Sept 1 – Aug 31). Season ' + im.season + '.')];
+    im.programs.forEach(function (p) {
+      var left = p.events.filter(function (e) { return !e.done; });
+      kids.push(el('div', { class: 'ms-row' }, el('h3', null, p.name + ' · ' + COURSE[p.course] + ' · ' + p.bracket),
+        el('span', { class: 'ms-imcount' + (p.complete ? ' done' : '') }, p.complete ? 'Complete' : p.done + ' of ' + p.total + ' events')),
+        el('div', { class: 'ms-imbar', role: 'img', 'aria-label': p.done + ' of ' + p.total + ' events done' }, el('i', { style: 'width:' + Math.round(100 * p.done / p.total) + '%' })),
+        el('ul', { class: 'ms-imlist' }, p.events.map(function (e) {
+          return el('li', { class: e.done ? 'done' : '' }, el('span', { class: 'ms-imck', 'aria-hidden': 'true' }, e.done ? '✓' : '○'), el('strong', null, e.event),
+            el('span', { class: 'ms-msub' }, e.done ? t(e.time_cs) + ' · ' + day(e.swim_date, true) : 'not swum yet'));
+        })),
+        p.complete ? null : el('p', { class: 'cp-small' }, 'Still to swim: ' + left.map(function (e) { return e.event; }).join(', ') + '.'));
+    });
+    if (im.earlier && im.earlier.length) kids.push(el('p', { class: 'cp-small' }, 'Finished in earlier seasons: ' + im.earlier.map(function (x) { return x.name + ' ' + COURSE[x.course] + ' ' + x.season; }).join(', ') + '.'));
+    kids.push(el('p', { class: 'cp-small' }, 'The score and national ranking are in the USA Swimming Deck Pass account once every event is swum. ', el('a', { href: '/times/imx-imr/' }, 'See the team’s IMX / IMR board'), '.'));
+    return panel.apply(null, kids);
+  }
+
   function techPanel() {
     if (!tech) return null;
     var kids = [el('h2', null, 'Technique')];
@@ -251,7 +272,7 @@
     root.replaceChildren.apply(root, [header(),
       d.demo ? el('p', { class: 'cp-msg info' }, 'Demo swimmer: the meets, times and patches here are made up so the page can be shown without a real swimmer.') : null,
       !d.results ? el('p', { class: 'cp-msg info' }, 'We have no meet results for this swimmer yet. Times and patches appear after their first meet.') : null,
-      patches(), d.results ? bests() : null, planPanel(), d.results ? chart() : null, techPanel(), meets(),
+      patches(), d.results ? bests() : null, imPanel(), planPanel(), d.results ? chart() : null, techPanel(), meets(),
       panel(el('h2', null, 'Goals and attendance'), el('p', { class: 'cp-small' }, 'Goal times, practice attendance and video from MaKo will show here once the team’s MaKo link is set up in January.'),
         el('p', { class: 'cp-small' }, 'More: ', el('a', { href: '/times/data-hub/?q=' + encodeURIComponent(d.name) }, 'All ' + d.name.split(' ')[0] + '’s swims in the Data Hub'), ' · ', el('a', { href: '/training/race-planner/' }, 'Race Planner'), ' · ', el('a', { href: '/times/achievements/' }, 'Achievements by Season'), ' · ', el('a', { href: '/times/imx-imr/' }, 'IMX / IMR')))]
       .filter(function (x) { return x != null; }));
@@ -303,6 +324,14 @@
   .ms-n { color: var(--gray); font-weight: 400; }
   /* best times */
   .ms-course { margin: 0; }
+  .ms-imcount { font: 600 13px/1.2 var(--f-head); color: var(--gray); }
+  .ms-imcount.done { color: #fff; background: var(--teal); border-radius: 14px; padding: 3px 10px; }
+  .ms-imbar { height: 8px; background: #e6eef0; border-radius: 4px; overflow: hidden; margin: 2px 0 8px; }
+  .ms-imbar i { display: block; height: 100%; background: var(--teal); }
+  .ms-imlist { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 16px; }
+  .ms-imlist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .ms-imlist li.done .ms-imck { color: var(--teal); }
+  .ms-imck { width: 1.1em; }
   .ms-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
   .ms-chip { border: 1px solid var(--line); background: #F4F8F8; border-radius: 18px; padding: 6px 12px; font: 14px/1.2 var(--f-body); cursor: pointer; }
   .ms-chip:hover { border-color: var(--teal); }

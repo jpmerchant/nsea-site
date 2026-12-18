@@ -31,7 +31,7 @@ const CHAMPS = [
 ];
 
 // IM Ready / IM Xtreme events by age (src/content/times/imx-imr.md). [distance, stroke]; IM 100 is SCY only.
-function imEvents(kind, age, course) {
+export function imEvents(kind, age, course) {
   const im = course === 'Y' ? [100, 5] : [200, 5];
   const free500 = course === 'Y' ? [500, 1] : [400, 1];
   if (kind === 'imr') {
