@@ -2,6 +2,7 @@
 // DEMO-2 Lewis) show a made-up but complete My Swimmer page, so the page can be shown without any real child's data.
 // Nothing here touches the results database. Names of meets, times, cuts and dates are invented; patches given by hand
 // in the console (award_given) still show on top, so patch giving can be demoed too.
+import { GROUP_CODES } from './planner.mjs';
 import { LEVELS, FAMILIES, gradeOf, gradeLabel } from './awards.mjs';
 
 export const isDemo = (usa) => /^DEMO-\d+$/i.test(String(usa || ''));
@@ -18,8 +19,8 @@ const CUTS = {
 // [date, centiseconds, meet index] per event, oldest first
 const MEETS = ['Sample Splash Invitational', 'Demo Dolphins Open', 'Practice Pool Classic', 'Harbor Showcase', 'Winter Warm-Up (Demo)', 'Demo Sprint Series'];
 const PEOPLE = {
-  'DEMO-1': {
-    sex: 'F', age: 10, group: 'Sea Urchins', school: 'Demo Elementary School', gradYear: 2034, joined: '2025-09-02',
+  'DEMO-2': {
+    sex: 'M', age: 11, group: 'Riptide', school: 'Demo Elementary School', gradYear: 2033, joined: '2025-09-02',
     events: {
       'Y|50|1': [['2025-10-11', 4012, 0], ['2025-12-06', 3894, 1], ['2026-02-14', 3720, 2], ['2026-10-17', 3566, 3], ['2026-11-21', 3498, 4]],
       'Y|100|1': [['2026-02-14', 8420, 2], ['2026-10-17', 8031, 3], ['2026-11-21', 7866, 4]],
@@ -33,8 +34,8 @@ const PEOPLE = {
       ['standards', 'First B (SCY)', 'B', 'SCY', 'First B motivational time', '2025-12-06', 0], ['standards', 'First BB (SCY)', 'BB', 'SCY', 'First BB motivational time', '2026-10-17', 0],
       ['milestones', 'Clean Sweep', '✓', '', 'Best time in every event at a meet', '2026-11-21', 1]],
   },
-  'DEMO-2': {
-    sex: 'M', age: 13, group: 'Riptide', school: 'Demo Middle School', gradYear: 2031, joined: '2022-09-06',
+  'DEMO-1': {
+    sex: 'F', age: 16, group: 'Senior', school: 'Demo High School', gradYear: 2028, joined: '2019-09-03',
     events: {
       'Y|50|1': [['2024-11-09', 2954, 0], ['2025-02-15', 2871, 1], ['2025-12-06', 2790, 2], ['2026-02-14', 2711, 3], ['2026-11-21', 2652, 4]],
       'Y|100|1': [['2024-11-09', 6502, 0], ['2025-12-06', 6188, 2], ['2026-02-14', 5991, 3], ['2026-10-17', 5873, 4], ['2026-11-21', 5790, 5]],
@@ -51,7 +52,7 @@ const PEOPLE = {
       ['standards', 'First A (SCY)', 'A', 'SCY', 'First A motivational time', '2025-02-15', 0], ['standards', 'First AA (SCY)', 'AA', 'SCY', 'First AA motivational time', '2026-02-14', 0],
       ['champs', 'NCS Championships', 'NCS', '', 'Swam at NC Swimming championships (2 times)', '2026-03-07', 2], ['champs', 'Finalist', 'TOP 8', '', 'Top 8 at a championship meet (1)', '2026-03-07', 1],
       ['milestones', 'Clean Sweep', '✓', '', 'Best time in every event at a meet (2)', '2026-11-21', 2], ['team', 'IM Ready Complete', 'IMR', '', 'Finished the IM Ready board', '2026-03-07', 0],
-      ['school', 'Middle School Swimmer', 'MS', '', 'Swimming for NSEA in middle school', '2025-09-01', 0]],
+      ['school', 'High School Swimmer', 'HS', '', 'Swimming for NSEA in high school', '2024-08-01', 0]],
   },
 };
 
@@ -81,7 +82,7 @@ export async function demoSwimmerPage(env, sw, usa, today, givenPatches) {
   bests.sort((a, b) => a.course.localeCompare(b.course) || a.stroke - b.stroke || a.distance - b.distance);
   const patches = P.patches.map(([family, name, glyph, sub, blurb, earned_on, count]) => ({ source: 'auto', code: 'demo_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_'), family, name, glyph, sub: sub || undefined, blurb, earned_on, count: count > 1 ? count : undefined, notes: [] }));
   return {
-    usa_id: sw.usa_id, name: sw.name, group: sw.group || P.group, status: sw.status, school, grad_year: gy || null, grade, grade_label: gradeLabel(grade),
+    usa_id: sw.usa_id, name: sw.name, group: GROUP_CODES[sw.group] || sw.group || P.group, status: sw.status, school, grad_year: gy || null, grade, grade_label: gradeLabel(grade),
     results: true, sex: P.sex, age: P.age, joined: P.joined, bests, swims,
     meets: [...meetMap.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8), seasons: 2,
     patches: [...patches, ...givenPatches], families: FAMILIES, demo: true,
