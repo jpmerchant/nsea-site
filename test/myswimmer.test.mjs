@@ -298,3 +298,24 @@ test('technique: eo history and TritonWear lengths import, match names, and feed
   assert.ok(sug.some((x) => x.topic === 'Pacing' && /quicker/.test(x.text)), 'out fast, fades');
   assert.ok(sug.some((x) => x.topic === 'Next cut' && /1\.00s away/.test(x.text)));
 });
+
+test('IMX / IMR progress: events done this season, remaining, and earlier seasons', async () => {
+  const { imProgress } = await import('../worker/improgress.mjs');
+  const r = (d, st, cs, date, extra = {}) => ({ status: 'OK', kind: 'I', course: 'Y', distance: d, stroke: st, time_cs: cs, swim_date: date, meet: 'M', age: 12, ...extra });
+  const res = [r(200, 1, 14000, '2026-10-01'), r(200, 1, 13500, '2026-11-01'), r(50, 2, 4000, '2026-11-01'), r(50, 3, 4500, '2026-11-01'), r(50, 4, 4100, '2026-11-01')];
+  const im = imProgress(res, 12, '2026-12-18');
+  assert.equal(im.season, '2026–27');
+  const imr = im.programs.find((p) => p.kind === 'imr' && p.course === 'Y');
+  assert.equal(imr.bracket, '11-12'); assert.equal(imr.done, 4); assert.equal(imr.total, 5);
+  assert.equal(imr.events.find((e) => e.event === '200 Free').time_cs, 13500);
+  assert.equal(im.programs.find((p) => p.kind === 'imx').done, 0);
+  // finishing the fifth event completes IMR; LCM shows only when swum
+  const done = imProgress([...res, r(100, 5, 9000, '2026-11-02')], 12, '2026-12-18');
+  assert.ok(done.programs.every((p) => p.course === 'Y'));
+  assert.equal(done.programs.find((p) => p.kind === 'imr').complete, true);
+  // an earlier season that was complete is listed
+  const old = [200, 1, 50, 2, 50, 3, 50, 4, 100, 5];
+  const prev = []; for (let i = 0; i < old.length; i += 2) prev.push(r(old[i], old[i + 1], 5000, '2025-12-01'));
+  const im2 = imProgress([...prev, ...res], 12, '2026-12-18');
+  assert.deepEqual(im2.earlier.map((x) => x.kind + x.season), ['imr2025–26']);
+});

@@ -17,6 +17,7 @@ const CUTS = {
   'Y|200|5': [18749, 17229, 15919, 14449, 13459, 12609], 'L|100|1': [7959, 7279, 6709, 6139, 5719, 5379],
 };
 // [date, centiseconds, meet index] per event, oldest first
+import { imProgress } from './improgress.mjs';
 const MEETS = ['Sample Splash Invitational', 'Demo Dolphins Open', 'Practice Pool Classic', 'Harbor Showcase', 'Winter Warm-Up (Demo)', 'Demo Sprint Series'];
 const PEOPLE = {
   'DEMO-2': {
@@ -51,7 +52,7 @@ const PEOPLE = {
       ['firsts', 'First Championship', 'CH', '', 'First championship meet', '2024-03-02', 0], ['firsts', 'First Final', 'F', '', 'First time swimming a final after prelims', '2025-03-01', 0],
       ['standards', 'First A (SCY)', 'A', 'SCY', 'First A motivational time', '2025-02-15', 0], ['standards', 'First AA (SCY)', 'AA', 'SCY', 'First AA motivational time', '2026-02-14', 0],
       ['champs', 'NCS Championships', 'NCS', '', 'Swam at NC Swimming championships (2 times)', '2026-03-07', 2], ['champs', 'Finalist', 'TOP 8', '', 'Top 8 at a championship meet (1)', '2026-03-07', 1],
-      ['milestones', 'Clean Sweep', '✓', '', 'Best time in every event at a meet (2)', '2026-11-21', 2], ['team', 'IM Ready Complete', 'IMR', '', 'Finished the IM Ready board', '2026-03-07', 0],
+      ['milestones', 'Clean Sweep', '✓', '', 'Best time in every event at a meet (2)', '2026-11-21', 2], ['team', 'IM Ready Complete', 'IMR', '', 'Every IM Ready event in one course in one season', '2026-11-21', 0],
       ['school', 'High School Swimmer', 'HS', '', 'Swimming for NSEA in high school', '2024-08-01', 0]],
   },
 };
@@ -85,6 +86,7 @@ export async function demoSwimmerPage(env, sw, usa, today, givenPatches) {
     usa_id: sw.usa_id, name: sw.name, group: GROUP_CODES[sw.group] || sw.group || P.group, status: sw.status, school, grad_year: gy || null, grade, grade_label: gradeLabel(grade),
     results: true, sex: P.sex, age: P.age, joined: P.joined, bests, swims,
     meets: [...meetMap.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8), seasons: 2,
+    im: imProgress(swims.map(([swim_date, course, distance, stroke, time_cs, meet]) => ({ status: 'OK', kind: 'I', course, distance, stroke, time_cs, swim_date, meet, age: P.age })), P.age, today),
     patches: [...patches, ...givenPatches], families: FAMILIES, demo: true,
   };
 }

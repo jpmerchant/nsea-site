@@ -10,6 +10,7 @@ import { accountAccess } from './account.mjs';
 import { isDemo, demoSwimmerPage, demoPlan, demoTechnique } from './demo-swimmer.mjs';
 import { swimmerTechnique } from './technique.mjs';
 import { racePlan } from './raceplan.mjs';
+import { imProgress } from './improgress.mjs';
 import { autoPatches, applyOverrides, givenPatches, swimmerResults, motRows, levelFinder, gradeOf, gradeLabel, LEVELS, FAMILIES, seasonEndYear } from './awards.mjs';
 
 const NOSTORE = { 'cache-control': 'private, no-store' };
@@ -113,6 +114,7 @@ export async function swimmerPage(env, sw, today = todayET()) {
       .map((r) => [r.swim_date, r.course, r.distance, r.stroke, r.time_cs, r.meet]),
     meets: [...meets.values()].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8),
     seasons: new Set(results.map((r) => r.season || seasonEndYear(r.swim_date))).size,
+    im: imProgress(results, age, today),
     patches, families: FAMILIES,
   };
 }
