@@ -253,3 +253,15 @@ test('the console edits and hides automatic patches', { skip: !DatabaseSync }, a
   page = (await acct(e, 'GET', '/swimmer/AAA1', null, mom)).json;
   assert.equal(page.patches.find((p) => p.code === 'team_spirit'), undefined, 'a hidden coach patch is not shown');
 });
+
+test('demo swimmers (DEMO-1, DEMO-2) get a full made-up My Swimmer page without the hub', { skip: !DatabaseSync }, async () => {
+  const e = env();
+  const { demoSwimmerPage } = await import('../worker/demo-swimmer.mjs');
+  for (const usa of ['DEMO-1', 'DEMO-2']) {
+    const p = await demoSwimmerPage(e, { usa_id: usa, name: 'Demo Swimmer', status: 'active', group: null }, usa, '2026-12-18', []);
+    assert.equal(p.results, true);
+    assert.equal(p.demo, true);
+    assert.ok(p.bests.length >= 5 && p.swims.length >= 8 && p.patches.length >= 6 && p.meets.length >= 3);
+    assert.ok(p.bests.every((b) => b.level || b.next), 'each event has a level or next cut');
+  }
+});

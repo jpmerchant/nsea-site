@@ -178,6 +178,7 @@
   function render() {
     if (!d) return;
     root.replaceChildren.apply(root, [header(),
+      d.demo ? el('p', { class: 'cp-msg info' }, 'Demo swimmer: the meets, times and patches here are made up so the page can be shown without a real swimmer.') : null,
       !d.results ? el('p', { class: 'cp-msg info' }, 'We have no meet results for this swimmer yet. Times and patches appear after their first meet.') : null,
       patches(), d.results ? bests() : null, d.results ? chart() : null, meets(),
       panel(el('h2', null, 'Goals and attendance'), el('p', { class: 'cp-small' }, 'Goal times, practice attendance and video from MaKo will show here once the team’s MaKo link is set up in January.'),
