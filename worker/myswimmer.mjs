@@ -7,6 +7,7 @@
 //   GET  /api/account/schools                 school names already entered, for suggestions
 import { json, fail, clean } from './util.mjs';
 import { accountAccess } from './account.mjs';
+import { isDemo, demoSwimmerPage } from './demo-swimmer.mjs';
 import { autoPatches, applyOverrides, givenPatches, swimmerResults, motRows, levelFinder, gradeOf, gradeLabel, LEVELS, FAMILIES, seasonEndYear } from './awards.mjs';
 
 const NOSTORE = { 'cache-control': 'private, no-store' };
@@ -70,6 +71,7 @@ export async function swimmerPage(env, sw, today = todayET()) {
     school: prof?.school || '', grad_year: prof?.grad_year || null, grade, grade_label: gradeLabel(grade),
   };
   const given = await givenPatches(env, sw.usa_id);
+  if (isDemo(sw.usa_id)) { const demo = await demoSwimmerPage(env, sw, sw.usa_id, today, given); if (demo) return demo; }
   const hubId = env.HUB ? await hubIdFor(env, sw.usa_id, sw.name) : null;
   if (!hubId) return { ...base, results: false, bests: [], swims: [], meets: [], patches: given, families: FAMILIES };
 
