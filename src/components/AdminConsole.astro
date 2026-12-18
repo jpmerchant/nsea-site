@@ -61,7 +61,7 @@
   // ---------- shell ----------
   // The console is split: coaching tools first, club administration second. A heading shows only if its section has something you can open.
   var NAV = [['overview', 'Overview'],
-    ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['coaching', 'Meet Coaching', 'coaching'], ['coach', 'Coach’s Corner', 'coach'], ['reports', 'Reports', 'reports'],
+    ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['coaching', 'Meet Coaching', 'coaching'], ['coach', 'Coach’s Corner', 'coach'], ['reports', 'Reports', 'reports'], ['technique', 'Technique Data', 'reports'],
     ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['alerts', 'Send an Alert', 'alerts'], ['awards', 'Awards & Patches', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
     ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
   function allowed(n) {
@@ -142,7 +142,7 @@
         el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
     refreshBell();
   }
-  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, alerts: vAlerts, awards: vAwards, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, alerts: vAlerts, awards: vAwards, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, technique: vTechnique, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -611,6 +611,52 @@
         el('div', { class: 'cp-panel' }, el('h3', null, 'Given (' + o.given.length + ')'), q, list),
         roster,
         el('div', { class: 'cp-panel' }, el('h3', null, 'Patches'), el('p', { class: 'cp-small' }, 'Edit any patch’s name, description or patch text, hide one, or add a new one.'), cat));
+    }).catch(function (e) { box.replaceChildren(msg('err', e.message)); });
+  }
+
+  // ---------- technique data (eo biomechanics + TritonWear practice reps on My Swimmer; worker/technique.mjs) ----------
+  function vTechnique() {
+    var box = el('div', null, loading()); shell(box);
+    api('GET', '/technique').then(function (o) {
+      var nm = { eo: 'eo SwimBETTER', tritonwear: 'TritonWear' };
+      var out = el('div');
+      function importer(kind, help, accept) {
+        var input = el('input', { type: 'file', accept: accept || '.csv' }), res = el('div');
+        return el('div', { class: 'cp-panel' }, el('h3', null, 'Import ' + nm[kind]), el('p', { class: 'cp-small' }, help), input,
+          btn('Import', function () {
+            var f = input.files && input.files[0]; if (!f) { res.replaceChildren(msg('err', 'Choose the file first.')); return; }
+            res.replaceChildren(msg('info', 'Reading ' + f.name + '…'));
+            f.text().then(function (text) { return api('POST', '/technique/import', { kind: kind, text: text }); })
+              .then(function (r) { flash = 'Imported ' + r.saved + ' of ' + r.sessions + ' sessions' + (r.unmatched.length ? '. ' + r.unmatched.length + ' name' + (r.unmatched.length === 1 ? '' : 's') + ' to match below, then import the file again.' : '.'); vTechnique(); })
+              .catch(function (err) { res.replaceChildren(msg('err', err.message)); });
+          }), res);
+      }
+      var un = el('div', { class: 'cp-panel' }, el('h3', null, 'Names to match (' + o.unmatched.length + ')'),
+        o.unmatched.length ? [el('p', { class: 'cp-small' }, 'eo uses first names and TritonWear uses usernames. Say who each one is once; it is remembered. Then import the file again.'),
+          o.unmatched.map(function (u) {
+            var sel = el('select', null, el('option', { value: '' }, 'Choose a swimmer…'), o.roster.map(function (s) { return el('option', { value: s.usa_id }, s.name + (s.grp ? ' (' + s.grp + ')' : s.status === 'alumni' ? ' (alum)' : '')); }));
+            return el('div', { class: 'cp-btns' }, el('strong', null, u.label), ' ', el('span', { class: 'cp-small' }, nm[u.source] + ', ' + u.n + ' session' + (u.n === 1 ? '' : 's')), sel,
+              btn('Save', function () { if (!sel.value) return; api('POST', '/technique/alias', { source: u.source, label: u.label, usa_id: sel.value }).then(function () { flash = u.label + ' matched.'; vTechnique(); }).catch(function (err) { out.replaceChildren(msg('err', err.message)); }); }));
+          })] : el('p', { class: 'cp-empty' }, 'Nothing waiting.'));
+      var bySw = {}; o.sessions.forEach(function (s) { (bySw[s.usa_id] = bySw[s.usa_id] || { name: s.name || s.usa_id, list: [] }).list.push(s); });
+      var STN = { FR: 'Free', BK: 'Back', BR: 'Breast', FL: 'Fly' };
+      var imported = el('div', { class: 'cp-panel' }, el('h3', null, 'Imported (' + o.sessions.length + ' sessions)'),
+        Object.keys(bySw).length ? Object.keys(bySw).map(function (u) {
+          var g = bySw[u];
+          return el('details', null, el('summary', null, el('strong', null, g.name), ' ', el('span', { class: 'cp-small' }, g.list.length + ' session' + (g.list.length === 1 ? '' : 's'))),
+            el('a', { href: '/account/swimmer/?id=' + encodeURIComponent(u), target: '_blank', rel: 'noopener' }, 'Open My Swimmer'),
+            g.list.map(function (s) {
+              var note = el('input', { value: s.coach_note || '', maxlength: 1500, placeholder: s.source === 'eo' ? 'Coach takeaways for this session' : '', 'aria-label': 'Coach note' });
+              return el('div', { class: 'cp-btns' }, el('span', null, s.session_date + ' · ' + nm[s.source] + (s.stroke ? ' ' + (STN[s.stroke] || s.stroke) : '') + (s.title ? ' · ' + s.title : '')),
+                s.source === 'eo' ? [note, btn('Save note', function () { api('POST', '/technique/note', { id: s.id, note: note.value }).then(function () { flash = 'Saved.'; vTechnique(); }); })] : null,
+                btn('Remove', function () { if (confirm('Remove this session?')) api('POST', '/technique/session/' + s.id + '/remove', {}).then(function () { flash = 'Removed.'; vTechnique(); }); }, 'ghost'));
+            }));
+        }) : el('p', { class: 'cp-empty' }, 'Nothing imported yet.'));
+      box.replaceChildren(el('h2', null, 'Technique Data'),
+        el('p', { class: 'cp-small' }, 'Biomechanics (eo SwimBETTER) and TritonWear practice data show on each swimmer’s My Swimmer page and feed the race plan for an event. Only the swimmer’s family and coaches see them. Keep the original files in the NSEA Swim folder; only the numbers imported here go on the site.'),
+        importer('eo', 'Choose eo/Reports/biomechanics_history.csv from the NSEA Swim folder. Importing it again updates sessions already loaded.'),
+        importer('tritonwear', 'Choose the “Every 25” lengths CSV that the TritonWear browser extension saves (tritonwear-lengths-….csv). Meet swims will follow once there is a meet capture to test with.'),
+        un, imported, out);
     }).catch(function (e) { box.replaceChildren(msg('err', e.message)); });
   }
 

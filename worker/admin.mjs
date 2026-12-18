@@ -20,6 +20,7 @@ import { handleFamiliesAdmin } from './families.mjs';
 import { handleFormsAdmin } from './forms.mjs';
 import { handleAlertsAdmin } from './alerts.mjs';
 import { handleAwardsAdmin } from './awards.mjs';
+import { handleTechniqueAdmin } from './technique.mjs';
 import { handleThanksAdmin, pendingThanks } from './thanks.mjs';
 
 export const MODULES = ['carpool', 'families', 'events', 'schedule', 'content', 'assessment', 'reports', 'meetday'];
@@ -206,6 +207,13 @@ export async function handleAdmin(req, env, url) {
     if (path === '/awards' || path.startsWith('/awards/')) {
       if (!can(me, 'families')) return fail(403, 'You do not have access to Awards & Patches.');
       const r = await handleAwardsAdmin(env, me, method, path, body, audit);
+      if (r) return r;
+    }
+
+    // ----- technique data for My Swimmer (eo biomechanics, TritonWear practice reps): coaches with the Reports module -----
+    if (path === '/technique' || path.startsWith('/technique/')) {
+      if (!can(me, 'reports')) return fail(403, 'You do not have access to Technique Data.');
+      const r = await handleTechniqueAdmin(env, me, method, path, body, audit);
       if (r) return r;
     }
 

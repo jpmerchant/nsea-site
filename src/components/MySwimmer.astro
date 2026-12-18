@@ -15,7 +15,7 @@
   var STROKE = { 1: 'Free', 2: 'Back', 3: 'Breast', 4: 'Fly', 5: 'IM' };
   var COURSE = { Y: 'SCY', L: 'LCM' };
   var LV = ['B', 'BB', 'A', 'AA', 'AAA', 'AAAA'];
-  var d = null, course = 'Y', chartEv = null, editing = false, showAll = false;
+  var d = null, course = 'Y', chartEv = null, editing = false, showAll = false, tech = null, rp = null;
 
   function el(tag, attrs) {
     var n = document.createElement(tag);
@@ -98,13 +98,24 @@
   // ---------- best times + next cuts ----------
   // A race plan for this event in the Race Planner, aimed at the next cut (or the best time at the top level).
   var RP = { 1: 'FR', 2: 'BK', 3: 'BR', 4: 'FL', 5: 'IM' };
-  function plan(b) {
-    if (!RP[b.stroke] || (b.stroke === 5 && b.distance < 100)) return '';
+  function plannerHref(b) {
     var goal = b.next ? b.next.time_cs : b.time_cs;
     var q = new URLSearchParams({ course: b.course === 'L' ? 'LCM' : 'SCY', stroke: RP[b.stroke], dist: String(b.distance), goal: (goal / 100).toFixed(2), name: d.name.split(' ')[0] });
     if (d.sex === 'F' || d.sex === 'M') q.set('sex', d.sex);
-    return el('a', { class: 'ms-plan', href: '/training/race-planner/?' + q, title: 'Plan this race in the Race Planner' + (b.next ? ', aiming at the ' + b.next.level + ' cut' : ''), onclick: function (e) { e.stopPropagation(); } }, 'Plan ›');
+    return '/training/race-planner/?' + q;
   }
+  function planBtn(b) {
+    if (!RP[b.stroke] || (b.stroke === 5 && b.distance < 100)) return '';
+    return el('button', { class: 'ms-plan', type: 'button', title: 'Plan this race' + (b.next ? ', aiming at the ' + b.next.level + ' cut' : ''), onclick: function (e) { e.stopPropagation(); openPlan(b); } }, 'Plan ›');
+  }
+  function openPlan(b) {
+    rp = { b: b, loading: true }; render();
+    var q = new URLSearchParams({ course: b.course, dist: String(b.distance), stroke: String(b.stroke) });
+    if (b.next) { q.set('goal_cs', String(b.next.time_cs)); q.set('level', b.next.level); q.set('gap_cs', String(b.next.gap_cs)); }
+    api('GET', '/swimmer/' + encodeURIComponent(usa) + '/plan?' + q).then(function (x) { rp = { b: b, data: x }; render(); scrollTo('ms-plan'); })
+      .catch(function (e) { rp = { b: b, data: { error: e.message } }; render(); });
+  }
+  function scrollTo(id) { var x = document.getElementById(id); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   function bests() {
     var rows = d.bests.filter(function (b) { return b.course === course && b.distance > 25; });
     var courses = ['Y', 'L'].filter(function (c) { return d.bests.some(function (b) { return b.course === c; }); });
@@ -127,7 +138,7 @@
             el('td', { class: 'num' }, b.next ? b.next.level + ' ' + t(b.next.time_cs) : (b.level === 'AAAA' ? 'Top level' : '')),
             el('td', { class: 'num' }, b.next ? (b.next.gap_cs / 100).toFixed(2) + 's' : ''),
             el('td', { class: 'ms-when' }, day(b.swim_date)),
-            el('td', null, plan(b)));
+            el('td', null, planBtn(b)));
         })))) : el('p', { class: 'cp-empty' }, 'No times in this course yet.'),
       el('p', { class: 'cp-small' }, 'Levels are USA Swimming motivational times for this swimmer’s age now. Tap an event to see its progress.'));
   }
@@ -167,6 +178,66 @@
       el('p', { class: 'cp-small' }, el('span', { class: 'ms-key pb' }), ' best time   ', el('span', { class: 'ms-key line' }), ' every swim   ', el('span', { class: 'ms-key pbl' }), ' best so far. Faster is higher.'));
   }
 
+
+  // ---------- race plan for one event ----------
+  function planPanel() {
+    if (!rp) return null;
+    var head = el('div', { class: 'ms-row', id: 'ms-plan' }, el('h2', null, 'Race plan: ' + ev(rp.b.distance, rp.b.stroke) + ' ' + COURSE[rp.b.course]),
+      el('button', { class: 'cp-link', type: 'button', onclick: function () { rp = null; render(); } }, 'Close'));
+    if (rp.loading) return panel(head, el('p', { class: 'cp-empty' }, 'Loading…'));
+    var x = rp.data;
+    if (x.error) return panel(head, el('p', { class: 'cp-msg err' }, x.error), el('a', { class: 'btn small', href: plannerHref(rp.b) }, 'Open in the Race Planner'));
+    var kids = [head];
+    var s = x.swims[0], ref = x.guide && (x.guide.groups.top16 || x.guide.groups.all), refName = x.guide && x.guide.groups.top16 ? 'Top 16 at championships' : 'Everyone at championships';
+    if (s) {
+      var n = s.seg.length, hdr = []; for (var i = 0; i < n; i++) hdr.push(el('th', null, '50 ' + (i + 1)));
+      var rowsT = [el('tr', null, el('td', null, 'Split (' + day(s.date) + ')'), s.seg.map(function (v) { return el('td', { class: 'num' }, t(v)); })),
+        el('tr', null, el('td', null, 'Share of the race'), s.pct.map(function (v) { return el('td', { class: 'num' }, v.toFixed(1) + '%'); }))];
+      if (ref && ref.pct.length === n) {
+        rowsT.push(el('tr', null, el('td', null, refName + (x.guide.age ? ', ' + x.guide.age : '')), ref.pct.map(function (v) { return el('td', { class: 'num' }, v.toFixed(1) + '%'); })));
+        rowsT.push(el('tr', { class: 'ms-diff' }, el('td', null, 'This swim vs that shape'), s.pct.map(function (v, i) { var dcs = (v - ref.pct[i]) / 100 * s.time_cs; return el('td', { class: 'num ' + (dcs > 25 ? 'slow' : dcs < -25 ? 'fast' : '') }, (dcs > 0 ? '+' : dcs < 0 ? '−' : '') + (Math.abs(dcs) / 100).toFixed(2) + 's'); })));
+      }
+      kids.push(el('p', { class: 'cp-small' }, 'Latest swim with every 50 on record: ' + t(s.time_cs) + (s.meet ? ' at ' + s.meet : '') + '. + means that 50 was slower than the championship shape paced at this time; − means quicker.' + (x.swims[1] ? ' Best time: ' + t(x.swims[1].time_cs) + ' (' + day(x.swims[1].date) + ').' : '')),
+        el('div', { class: 'ms-tablewrap' }, el('table', { class: 'ms-table ms-plantable' }, el('thead', null, el('tr', null, [el('th', null, '')].concat(hdr))), el('tbody', null, rowsT))));
+    } else kids.push(el('p', { class: 'cp-small' }, rp.b.distance < 100 ? 'Pacing guides start at the 100.' : 'No swim in this event has every 50 on record yet, so there is no pacing comparison. Splits come from meet results files.'));
+    if (x.goal && x.goal.gap_cs > 0) kids.push(el('p', null, el('strong', null, x.goal.level + ' cut ' + t(x.goal.time_cs) + ': '), (x.goal.gap_cs / 100).toFixed(2) + 's to go, about ' + (x.goal.gap_cs / 100 / (rp.b.distance / 50)).toFixed(2) + 's per 50.'));
+    if (x.practice) {
+      kids.push(el('h3', null, 'TritonWear practice'), el('p', { class: 'cp-small' }, 'Fastest practice reps in this stroke (' + x.practice.total + ' on file). Strokes are per length.'),
+        el('div', { class: 'ms-tablewrap' }, el('table', { class: 'ms-table' }, el('thead', null, el('tr', null, ['Date', 'Distance', 'Time', 'Strokes per length', 'Distance per stroke', 'Underwater', 'Kicks off the wall'].map(function (h) { return el('th', null, h); }))),
+          el('tbody', null, x.practice.reps.map(function (r) { return el('tr', { style: 'cursor:default' }, el('td', null, day(r.date)), el('td', null, r.dist), el('td', { class: 'num' }, t(Math.round(r.time_ms / 10))), el('td', null, r.strokes.join(' · ')), el('td', null, r.dps ? Math.round(r.dps) + ' cm' : ''), el('td', null, r.uw_ms != null ? (r.uw_ms / 1000).toFixed(1) + 's' : ''), el('td', null, r.kicks != null ? r.kicks.toFixed(1) : '')); })))));
+    }
+    if (x.suggestions && x.suggestions.length) kids.push(el('h3', null, 'Suggested focus (coach view)'), el('ul', { class: 'ms-sugg' }, x.suggestions.map(function (g) { return el('li', null, el('strong', null, g.topic + ': '), g.text); })), el('p', { class: 'cp-small' }, 'Suggestions are a starting point for the coach, built from the numbers above. Families do not see them yet.'));
+    else if (x.suggestions_hidden) kids.push(el('p', { class: 'cp-small' }, 'Your coaches use these numbers, with your practice and biomechanics data, to choose what to work on for this event.'));
+    kids.push(el('p', null, el('a', { class: 'btn small', href: plannerHref(rp.b) }, 'Open in the Race Planner'), ' ', el('span', { class: 'cp-small' }, 'for lap-by-lap splits, stroke count and rate options.')));
+    return panel.apply(null, kids);
+  }
+
+  // ---------- technique: eo biomechanics + TritonWear ----------
+  var STN = { FR: 'Freestyle', BK: 'Backstroke', BR: 'Breaststroke', FL: 'Butterfly' };
+  function avgLR(m, k) { var v = [m[k + 'L'], m[k + 'R']].filter(function (z) { return z != null; }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null; }
+  function techPanel() {
+    if (!tech) return null;
+    var kids = [el('h2', null, 'Technique')];
+    if (!tech.eo.length && !tech.tw.length) {
+      kids.push(el('p', { class: 'cp-empty' }, 'No biomechanics or TritonWear data yet.' + (tech.staff ? ' Add it in the Admin Console under Technique Data.' : ' Ask a coach about a biomechanics test.')));
+      return panel.apply(null, kids);
+    }
+    var seen = {};
+    tech.eo.forEach(function (s) {
+      if (seen[s.stroke] > 1) return; seen[s.stroke] = (seen[s.stroke] || 0) + 1;
+      var f = function (k, dig) { return function (m) { var v = avgLR(m, k); return v == null ? '' : v.toFixed(dig); }; };
+      var cols = [['Rate', f('rate', 0), 'strokes/min'], ['Propulsive power', f('pow', 1), 'W per hand'], ['Downward force', f('down', 0), '%'], ['Inward sweep', f('inward', 1), '%'], ['Double peaks', f('dbl', 0), '% of strokes'], ['Right-hand share', function (m) { return m.share != null ? m.share.toFixed(0) : ''; }, '% of power']];
+      kids.push(el('h3', null, (STN[s.stroke] || s.stroke) + ' · ' + day(s.date, true)), el('p', { class: 'cp-small' }, s.set + (s.pool ? ' · ' + s.pool : '')),
+        el('div', { class: 'ms-tablewrap' }, el('table', { class: 'ms-table' }, el('thead', null, el('tr', null, [el('th', null, 'Effort')].concat(cols.map(function (c) { return el('th', { title: c[2] }, c[0]); })))),
+          el('tbody', null, s.efforts.map(function (e) { return el('tr', { style: 'cursor:default' }, [el('td', null, e.effort)].concat(cols.map(function (c) { return el('td', { class: 'num' }, c[1](e.m)); }))); })))),
+        s.note ? el('p', { class: 'ms-note' }, el('strong', null, 'Coach: '), s.note) : null);
+    });
+    if (tech.flags && tech.flags.length) kids.push(el('h3', null, 'What the numbers suggest (coach view)'), el('ul', { class: 'ms-sugg' }, tech.flags.map(function (g) { return el('li', null, el('strong', null, (STN[g.stroke] || g.stroke) + ': '), g.text); })));
+    if (tech.tw.length) kids.push(el('p', { class: 'cp-small' }, 'TritonWear: ' + tech.tw.length + ' practice session' + (tech.tw.length === 1 ? '' : 's') + ' on file (' + day(tech.tw[0].date, true) + ' newest). They feed the race plan: choose an event under Best times.'));
+    kids.push(el('p', { class: 'cp-small' }, 'Biomechanics numbers come from eo SwimBETTER hand sensors. Compare a swimmer with their own earlier tests, not with other swimmers.'));
+    return panel.apply(null, kids);
+  }
+
   function meets() {
     if (!d.meets.length) return null;
     return panel(el('h2', null, 'Recent meets'), el('ul', { class: 'ms-meets' }, d.meets.map(function (m) {
@@ -180,14 +251,14 @@
     root.replaceChildren.apply(root, [header(),
       d.demo ? el('p', { class: 'cp-msg info' }, 'Demo swimmer: the meets, times and patches here are made up so the page can be shown without a real swimmer.') : null,
       !d.results ? el('p', { class: 'cp-msg info' }, 'We have no meet results for this swimmer yet. Times and patches appear after their first meet.') : null,
-      patches(), d.results ? bests() : null, d.results ? chart() : null, meets(),
+      patches(), d.results ? bests() : null, planPanel(), d.results ? chart() : null, techPanel(), meets(),
       panel(el('h2', null, 'Goals and attendance'), el('p', { class: 'cp-small' }, 'Goal times, practice attendance and video from MaKo will show here once the team’s MaKo link is set up in January.'),
         el('p', { class: 'cp-small' }, 'More: ', el('a', { href: '/times/data-hub/?q=' + encodeURIComponent(d.name) }, 'All ' + d.name.split(' ')[0] + '’s swims in the Data Hub'), ' · ', el('a', { href: '/training/race-planner/' }, 'Race Planner'), ' · ', el('a', { href: '/times/achievements/' }, 'Achievements by Season'), ' · ', el('a', { href: '/times/imx-imr/' }, 'IMX / IMR')))]
       .filter(function (x) { return x != null; }));
   }
   function load() {
     if (!/^[A-Za-z0-9-]{1,20}$/.test(usa)) { root.replaceChildren(el('p', { class: 'cp-msg err' }, 'No swimmer chosen. '), el('a', { href: '/account/' }, 'Back to My Family')); return; }
-    api('GET', '/swimmer/' + encodeURIComponent(usa)).then(function (x) { d = x; document.title = x.name + ' · My Swimmer'; render(); })
+    api('GET', '/swimmer/' + encodeURIComponent(usa)).then(function (x) { d = x; document.title = x.name + ' · My Swimmer'; render(); api('GET', '/swimmer/' + encodeURIComponent(usa) + '/technique').then(function (tx) { tech = tx; render(); }).catch(function () {}); })
       .catch(function (e) {
         if (e.status === 401) { location.replace('/account/?next=' + encodeURIComponent(location.pathname + location.search)); return; }
         root.replaceChildren(el('p', { class: 'cp-msg err' }, e.message), el('p', null, el('a', { href: '/account/' }, 'Back to My Family')));
@@ -259,6 +330,12 @@
   .ms-key.line { background: #9BA0A3; }
   .ms-key.pbl { background: var(--teal); }
   /* meets */
+  .ms-plan { border: 1px solid var(--teal); background: #fff; color: var(--teal-dark); border-radius: 14px; padding: 3px 10px; font: 600 13px/1.2 var(--f-head); cursor: pointer; }
+  .ms-plan:hover { background: var(--teal); color: #fff; }
+  .ms-plantable td:first-child { white-space: normal; min-width: 150px; color: var(--gray); }
+  .ms-diff .slow { color: #B8361F; font-weight: 600; } .ms-diff .fast { color: var(--teal-dark); font-weight: 600; }
+  .ms-sugg { padding-left: 18px; } .ms-sugg li { margin: 0 0 8px; }
+  .ms-note { background: #F4F8F8; border-left: 3px solid var(--teal); padding: 8px 12px; margin: 8px 0; }
   .ms-meets { list-style: none; margin: 0; padding: 0; }
   .ms-meets li { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
   .ms-mdate, .ms-msub { color: var(--gray); font-size: 13.5px; }

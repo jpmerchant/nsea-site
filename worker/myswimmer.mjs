@@ -7,7 +7,9 @@
 //   GET  /api/account/schools                 school names already entered, for suggestions
 import { json, fail, clean } from './util.mjs';
 import { accountAccess } from './account.mjs';
-import { isDemo, demoSwimmerPage } from './demo-swimmer.mjs';
+import { isDemo, demoSwimmerPage, demoPlan, demoTechnique } from './demo-swimmer.mjs';
+import { swimmerTechnique } from './technique.mjs';
+import { racePlan } from './raceplan.mjs';
 import { autoPatches, applyOverrides, givenPatches, swimmerResults, motRows, levelFinder, gradeOf, gradeLabel, LEVELS, FAMILIES, seasonEndYear } from './awards.mjs';
 
 const NOSTORE = { 'cache-control': 'private, no-store' };
@@ -18,10 +20,10 @@ export const todayET = () => new Date(Date.now() - 5 * 3600e3).toISOString().sli
 async function access(env, me, usa) {
   const a = await accountAccess(env, me);
   const mine = a.swimmers.find((s) => s.usa_id === usa);
-  if (mine) return { swimmer: mine, edit: me.role === 'guardian' };
+  if (mine) return { swimmer: mine, edit: me.role === 'guardian', isStaff: !!a.staff };
   if (a.staff) {
     const s = await env.DB.prepare(`SELECT usa_id, name, status, grp FROM roster_swimmer WHERE usa_id = ?`).bind(usa).first();
-    if (s) return { swimmer: { usa_id: s.usa_id, name: s.name, status: s.status, group: s.grp || null }, edit: true, staff: true };
+    if (s) return { swimmer: { usa_id: s.usa_id, name: s.name, status: s.status, group: s.grp || null }, edit: true, staff: true, isStaff: true };
   }
   return null;
 }
@@ -115,21 +117,36 @@ export async function swimmerPage(env, sw, today = todayET()) {
   };
 }
 
-export async function handleMySwimmer(env, me, method, path, body) {
+// The plan for one event: demo swimmers get a made-up one so the page can be shown without a real swimmer.
+async function swimmerPlan(env, a, usa, q) {
+  const q2 = Object.fromEntries(q);
+  if (isDemo(usa)) return demoPlan(usa, q2, a.isStaff);
+  const hubId = env.HUB ? await hubIdFor(env, usa, a.swimmer.name) : null;
+  if (!hubId) return { error: 'No meet results for this swimmer yet.' };
+  const who = await env.HUB.prepare(`SELECT sex FROM hub_swimmer WHERE id = ?`).bind(hubId).first();
+  const last = await env.HUB.prepare(`SELECT age, COALESCE(swim_date, '') AS d FROM rpt_result WHERE swimmer_id = ? AND age > 0 ORDER BY d DESC LIMIT 1`).bind(hubId).first();
+  let age = last ? last.age : null;
+  if (last && a.swimmer.status !== 'alumni') age += Math.floor((Date.parse(todayET()) - Date.parse(last.d)) / (365.25 * 86400e3));
+  return racePlan(env, { hubId, usa, sex: who?.sex, age, staff: a.isStaff }, q2);
+}
+
+export async function handleMySwimmer(env, me, method, path, body, query = new URLSearchParams()) {
   if (method === 'GET' && path === '/schools') {
     const r = await rows(env.DB.prepare(`SELECT school, COUNT(*) n FROM swimmer_profile WHERE school IS NOT NULL AND school <> '' GROUP BY lower(school) ORDER BY n DESC, school LIMIT 200`));
     return json({ schools: r.map((x) => x.school) }, 200, NOSTORE);
   }
-  const m = path.match(/^\/swimmer\/([A-Za-z0-9-]{1,20})(\/profile)?$/);
+  const m = path.match(/^\/swimmer\/([A-Za-z0-9-]{1,20})(\/profile|\/technique|\/plan)?$/);
   if (!m) return null;
   const usa = m[1].toUpperCase();
   const a = await access(env, me, usa);
   if (!a) return fail(404, 'That swimmer is not on your family.');
+  if (method === 'GET' && m[2] === '/technique') return json(isDemo(usa) ? demoTechnique(usa, a.isStaff) : { ...(await swimmerTechnique(env, usa, a.isStaff)), staff: !!a.isStaff }, 200, NOSTORE);
+  if (method === 'GET' && m[2] === '/plan') return json(await swimmerPlan(env, a, usa, query), 200, NOSTORE);
   if (method === 'GET' && !m[2]) {
     const page = await swimmerPage(env, a.swimmer);
     return json({ ...page, can: { edit: a.edit } }, 200, NOSTORE);
   }
-  if (method === 'POST' && m[2]) {
+  if (method === 'POST' && m[2] === '/profile') {
     if (!a.edit) return fail(403, 'Only a parent or guardian can change school and grade.');
     const school = clean(body.school, 80) || null;
     let gy = body.grad_year === '' || body.grad_year == null ? null : parseInt(body.grad_year, 10);
