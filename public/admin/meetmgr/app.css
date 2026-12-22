@@ -10,6 +10,7 @@ main{max-width:980px;margin:0 auto;padding:14px}
 h2{font:600 18px/1.2 Oswald,Arial,sans-serif;color:var(--teal-dark);margin:0 0 8px}
 h3{font-size:14px;margin:10px 0 4px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px;overflow-x:auto}
+.note{background:var(--amber-tint);border-radius:8px;padding:8px 10px;margin:0 0 10px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px}
 .muted{color:var(--gray);font-size:13px;margin:0}
 .btn{display:inline-flex;align-items:center;min-height:38px;padding:7px 13px;border-radius:9px;border:2px solid var(--teal);background:#fff;color:var(--teal-dark);font:600 14px/1 Oswald,Arial,sans-serif;letter-spacing:.4px;text-transform:uppercase;cursor:pointer}

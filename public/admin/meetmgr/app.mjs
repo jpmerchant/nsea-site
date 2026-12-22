@@ -67,21 +67,41 @@ const idb = (mode, run) => new Promise((done, fail) => {
   open.onsuccess = () => { const req = run(open.result.transaction('h', mode).objectStore('h')); req.onsuccess = () => done(req.result); req.onerror = () => fail(req.error); };
 });
 
+const note = (text) => { $('note').textContent = text; $('note').hidden = !text; };
+const load = async (files) => {
+  let found = 0;
+  for (const f of files) if (/\.gen$|^meetprog\.html?$/i.test(f.name)) { found++; await take(f); }
+  save(); render();
+  return found;
+};
+
+// Chrome and Edge can keep watching a folder. Other browsers can only read what is in it at the moment it is picked.
 $('pick').onclick = async () => {
-  if (!window.showDirectoryPicker) { $('state').textContent = 'This browser cannot watch a folder. Use Chrome or Edge, or load copied files.'; return; }
-  const handle = await window.showDirectoryPicker({ mode: 'read' }).catch(() => null);
-  if (!handle) return;
-  await idb('readwrite', (s) => s.put(handle, 'folder')).catch(() => {});
-  watch(handle);
+  note('');
+  if (!window.showDirectoryPicker) return $('whole').click();
+  try {
+    const handle = await window.showDirectoryPicker({ mode: 'read' });
+    await idb('readwrite', (s) => s.put(handle, 'folder')).catch(() => {});
+    watch(handle);
+  } catch (err) {
+    if (err.name !== 'AbortError') note(`The folder could not be opened (${err.message}). Try “Load copied files” instead.`);
+    else note('No folder was chosen. If no window opened, try this page in Chrome or Edge, or use “Load copied files”.');
+  }
+};
+$('whole').onchange = async (e) => {
+  const found = await load([...e.target.files]);
+  e.target.value = '';
+  $('state').textContent = `Read once · ${new Date().toLocaleTimeString()}`;
+  note(found ? 'This browser cannot keep watching a folder, so these are the files as they are now. Choose the folder again to refresh. On the meet laptop, use Chrome or Edge.'
+    : 'No Time Drops race files or MeetProg.htm in that folder.');
 };
 $('again').onclick = async () => {
   const handle = await idb('readonly', (s) => s.get('folder')).catch(() => null);
   if (handle && (await handle.requestPermission({ mode: 'read' })) === 'granted') watch(handle);
 };
 $('files').onchange = async (e) => {
-  for (const f of e.target.files) await take(f);
+  note(await load([...e.target.files]) ? '' : 'None of those are Time Drops race files (.gen) or MeetProg.htm.');
   e.target.value = '';
-  save(); render();
 };
 $('results').onchange = async (e) => {
   const file = e.target.files[0];

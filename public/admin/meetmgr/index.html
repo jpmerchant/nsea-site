@@ -21,8 +21,10 @@
       <button class="btn solid" id="pick" type="button">Choose Time Drops folder</button>
       <button class="btn" id="again" type="button" hidden>Reconnect folder</button>
       <label class="btn">Load copied files<input id="files" type="file" multiple hidden></label>
+      <input id="whole" type="file" webkitdirectory hidden>
       <label class="btn">Compare with Meet Manager<input id="results" type="file" accept=".zip,.cl2" hidden></label>
     </div>
+    <p class="note" id="note" role="status" hidden></p>
     <div class="row">
       <label>Race files from <input id="since" type="date"></label>
       <label>Places by <select id="grouping">
