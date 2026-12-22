@@ -82,12 +82,19 @@ test('late start: the heat adjustment in the rulebook appendix', () => {
   assert.deepEqual(adj.lanes.map((l) => l.time), [5518, 5462, 5415, 5318, 5284, 5212, 5527, 5598]);
 });
 
+test('buttons far apart are flagged', () => {
+  assert.deepEqual(officialTime({ buttons: [5633, 5527] }).flags, ['buttons-apart']);
+  assert.deepEqual(officialTime({ buttons: [5633, 5610] }).flags, []);
+});
+
 test('Time Drops race file', () => {
-  const g = parseGen('1;2;1;F\r\n5;228.27;228.30;228.25;;\r\n4;203.29;203.23;203.36;;\r\n');
+  const g = parseGen('1;2;1;F\r\n0;;;;;\r\n2;228.27;228.30;228.25;;\r\n1;203.29;203.23;203.36;;\r\n');
   assert.equal(g.event, 1);
   assert.equal(g.heat, 2);
-  assert.deepEqual(g.lanes[0], { lane: 5, shown: 22827, buttons: [22830, 22825] });
-  assert.equal(systemTime(g.lanes[0].buttons), g.lanes[0].shown);
+  // One line per lane, in order: lane 1 is empty, and lane 2 came second in the heat.
+  assert.deepEqual(g.lanes[0], { lane: 1, place: null, shown: null, buttons: [] });
+  assert.deepEqual(g.lanes[1], { lane: 2, place: 2, shown: 22827, buttons: [22830, 22825] });
+  assert.equal(systemTime(g.lanes[1].buttons), g.lanes[1].shown);
   assert.deepEqual(genName('C:\\TimeDrops\\006-001-02F0003.gen'), { session: 6, event: 1, heat: 2, round: 'F', race: 3 });
   assert.equal(genName('005-000-00F0000.gen.05-15-02.test'), null);
   assert.equal(parseGen('not a race file'), null);
