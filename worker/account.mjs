@@ -32,6 +32,7 @@
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
 import { ELIGIBLE, gateOn } from './families.mjs';
 import { sendMail, mailReady } from './mail.mjs';
+import { handleSplits } from './splits.mjs';
 import { handleMySwimmer } from './myswimmer.mjs';
 import { gradeOf, gradeLabel } from './awards.mjs';
 
@@ -271,6 +272,8 @@ export async function handleAccount(req, env, url) {
 
     const ms = await handleMySwimmer(env, me, method, path, body, url.searchParams);   // My Swimmer pages: /swimmer/:usa, /schools
     if (ms) return ms;
+    const sp = await handleSplits(env, me, method, path);   // Split Profiles for families: /splits, /splits/swims
+    if (sp) return sp;
 
     if (method === 'GET' && path === '/me') {
       const access = await accountAccess(env, me);

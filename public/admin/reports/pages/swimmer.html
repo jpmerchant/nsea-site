@@ -210,11 +210,11 @@ function cmpChart(sel,g,mode){
  const series=sel.map((a,i)=>({c:CMPC[i],v:val(a.l.o,a.x[3]),dash:''}));
  if(g&&g.pct.length===n){const ref=Math.min(...sel.map(a=>a.x[3]));series.push({c:'#1B2325',v:mode==='p'?g.pct:g.pct.map(p=>p*ref/10000),dash:'5 4'})}
  const all=series.flatMap(x=>x.v);let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.1||.5;lo-=pad;hi+=pad;
- const X=i=>P.l+(n===1?.5:i/(n-1))*(W-P.l-P.r),Y=v=>P.t+(v-lo)/(hi-lo)*(H-P.t-P.b);
+ const X=i=>P.l+(n===1?.5:i/(n-1))*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo)*(H-P.t-P.b);
  let s='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef2f2"/><text x="${P.l-4}" y="${Y(v)+3}" font-size="9" text-anchor="end" fill="#676d70">${mode==='p'?v.toFixed(1)+'%':v.toFixed(2)}</text>`}
  const step=Math.ceil(n/14);for(let i=0;i<n;i+=step)s+=`<text x="${X(i)}" y="${H-8}" font-size="9" text-anchor="middle" fill="#676d70">${(i+1)*u}</text>`;
  for(const se of series){s+=`<polyline fill="none" stroke="${se.c}" stroke-width="2" ${se.dash?`stroke-dasharray="${se.dash}"`:''} points="${se.v.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>`;if(!se.dash)se.v.forEach((v,i)=>{s+=`<circle cx="${X(i)}" cy="${Y(v)}" r="2.8" fill="${se.c}"/>`})}
- s+=`<text x="${P.l+2}" y="${P.t+8}" font-size="9" fill="#676d70">${mode==='p'?'share of race (higher on the chart = faster)':'split seconds (higher on the chart = faster)'}</text>`;
+ s+=`<text x="${P.l+2}" y="${P.t+8}" font-size="9" fill="#676d70">${mode==='p'?'share of race (lower on the chart = faster)':'split seconds (lower on the chart = faster)'}</text>`;
  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%">${s}</svg>`}
 function compareHtml(s,r){
  const withSp=r.sw.filter(x=>x[7]);if(!withSp.length)return '';

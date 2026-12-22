@@ -265,7 +265,7 @@ After each meet, `hub_update.sh` in results-db writes only what changed (`hub/de
 ## Reports (admin console › Reports)
 
 Coach reports open inside the console (`public/admin/reports.js`), with the shared report kit (`public/js/report-kit.js`):
-names read **Last, First**, swimmer lists sort by last name then first name, and on every chart **faster is higher**
+names read **Last, First**, swimmer lists sort by last name then first name, and on every chart **bigger values are higher, so a faster time reads lower** (flipped Dec 22 2026)
 (JP, Dec 2 2026). A report's settings live in the address (`/admin/#reports/<report>?…`), so a report can be bookmarked or sent.
 
 - **Live reports** read the results database each time they run, through `/api/admin/rpt/*` (`worker/rpt.mjs`; GET only,
@@ -288,6 +288,11 @@ files hold code only; they are built from `reports-src/` (the templates moved he
 `node scripts/build-report-pages.mjs` (rebuild and commit after any edit there; a test checks they are current). Each
 page loads its data from `/api/admin/rpt/page` (report_data, split_guide, split_profiles_data: JSON written by the
 results database build, no birth dates, loaded into the coach-only `rpt_page` table with the hub delta).
+
+Split Profiles for families (Dec 22 2026): the same template also builds `public/embeds/split-profiles.html` (members-only page
+`/training/split-profiles/`; `FAMILY` in `scripts/build-report-pages.mjs`). It loads `/api/account/splits` (the coach data with the
+named overlay removed) and `/api/account/splits/swims` (only the signed-in family's own swims), both in `worker/splits.mjs`. In the
+template, `FAM` hides the coach views (Meets, prelims vs finals) and shows the family's swimmer picker.
 
 To add a live report: add an entry to `REPORTS` in `public/admin/reports.js` (title, the filters it uses, `run(state)`
 returning `{ node, csv }`) and, if it needs a new query, a route in `worker/rpt.mjs` with a test in `test/rpt.test.mjs`.

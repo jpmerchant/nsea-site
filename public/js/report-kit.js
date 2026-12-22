@@ -1,7 +1,7 @@
 /* NSEA report kit (Dec 2 2026): the one set of rules every NSEA report, the Data Hub and the coach console share.
  *
  *  - Names read "Last, First" everywhere (JP, Dec 2 2026), and lists of swimmers sort by last name, then first name.
- *  - On every chart, faster is higher (JP, Dec 2 2026): a time axis runs with the fastest time at the top.
+ *  - On every chart the biggest value is at the top, so a smaller (faster) time reads lower (JP, Dec 22 2026; it was the other way round from Dec 2).
  *  - Times, dates, CSV and print look the same in every report.
  *
  * Plain script, no build step: a script tag for /js/report-kit.js gives window.NSEAKit (keep any closing script tag
@@ -254,17 +254,18 @@
     return x ? x.code + ' ' + x.desc + (x.older ? ' (' + x.edition + ' slip)' : '') : String(code || '').trim();
   }
 
-  // ---------- charts: faster is always higher ----------
-  // A y scale for times (smaller = faster): the fastest value sits at the top of the plot area.
-  function yTime(lo, hi, top, bottom) { var span = (hi - lo) || 1; return function (v) { return top + (v - lo) / span * (bottom - top); }; }
+  // ---------- charts: the biggest value is always at the top ----------
+  // A y scale for times (smaller = faster): the fastest, smallest value sits LOWEST in the plot area (JP, Dec 22 2026).
+  function yTime(lo, hi, top, bottom) { var span = (hi - lo) || 1; return function (v) { return top + (hi - v) / span * (bottom - top); }; }
   // A y scale for speeds (bigger = faster): the biggest value sits at the top.
+  // (Same direction as yTime: every NSEA chart now has bigger values higher.)
   function ySpeed(lo, hi, top, bottom) { var span = (hi - lo) || 1; return function (v) { return top + (hi - v) / span * (bottom - top); }; }
   var PALETTE = ['#008675', '#ee492f', '#7C3AED', '#0EA5E9', '#B45309', '#1B2325'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   /* One line chart for every report.
    *   series: [{ label, values:[...] (one per x label; null = gap), color?, dash? }]
    *   xLabels: [...]; kind: 'time' (smaller = faster: hundredths or seconds or % of race) or 'speed' (bigger = faster)
-   *   yFmt(v) labels the y axis; yTitle names it; width/height in px. Faster is always up.
+   *   yFmt(v) labels the y axis; yTitle names it; width/height in px. Bigger values are always up (so a faster time reads lower).
    */
   function lineChart(o) {
     var W = o.width || 560, H = o.height || 240, P = { l: 52, r: 14, t: 22, b: 40 };
@@ -300,7 +301,7 @@
         g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(+v).toFixed(1) + '" r="3.2" fill="' + col + '"><title>' + esc((s.label ? s.label + ' · ' : '') + (xs[i] != null ? xs[i] + ': ' : '') + fmtY(v)) + '</title></circle>';
       });
     });
-    g += '<text x="' + P.l + '" y="13" font-size="10" fill="#676d70">' + esc((o.yTitle ? o.yTitle + ' · ' : '') + 'higher on the chart = faster') + '</text>';
+    g += '<text x="' + P.l + '" y="13" font-size="10" fill="#676d70">' + esc((o.yTitle ? o.yTitle + ' · ' : '') + (o.kind === 'speed' ? 'higher on the chart = faster' : 'lower on the chart = faster')) + '</text>';
     if (o.xTitle) g += '<text x="' + ((P.l + W - P.r) / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#676d70">' + esc(o.xTitle) + '</text>';
     return '<svg class="nk-chart" viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:' + W + 'px;display:block" role="img" aria-label="' + esc(o.title || 'Chart') + '">' + g + '</svg>';
   }
