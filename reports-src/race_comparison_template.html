@@ -168,10 +168,10 @@ function cellHtml(r,j){const o=r.cells[j],sl=SL[j];
  return `<td class="r cell${o.pk?' pick':''}"><span class="t">${fmt(o.x[3])}</span>${d}${ed}${sub?`<span class="sub2">${sub}</span>`:''}</td>`}
 function chart(W,LL,sg){const w=540,h=240,pl=44,pr=12,pt=12,pb=40,n=sg.length,all=LL.flat().filter(v=>v!=null);
  let lo=Math.min(...all),hi=Math.max(...all);const pad=Math.max(8,(hi-lo)*.1);lo-=pad;hi+=pad;
- const X=i=>pl+(n===1?(w-pl-pr)/2:i*(w-pl-pr)/(n-1)),Y=v=>pt+(v-lo)/(hi-lo)*(h-pt-pb);let g='';
+ const X=i=>pl+(n===1?(w-pl-pr)/2:i*(w-pl-pr)/(n-1)),Y=v=>pt+(hi-v)/(hi-lo)*(h-pt-pb);let g='';
  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${pl}" x2="${w-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e6eced"/><text x="${pl-6}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#676d70">${(v/100).toFixed(1)}</text>`}
  const step=Math.ceil(n/14);sg.forEach((s,i)=>{if(i%step&&i!==n-1)return;g+=`<text x="${X(i).toFixed(1)}" y="${h-pb+14}" text-anchor="middle" font-size="10" fill="#676d70">${s.sh}</text>`});
- g+=`<text x="${(pl+w-pr)/2}" y="${h-8}" text-anchor="middle" font-size="10" fill="#676d70">split ending at (distance) · higher on the chart = faster</text><text transform="translate(11,${(pt+h-pb)/2}) rotate(-90)" text-anchor="middle" font-size="10" fill="#676d70">split time (s)</text>`;
+ g+=`<text x="${(pl+w-pr)/2}" y="${h-8}" text-anchor="middle" font-size="10" fill="#676d70">split ending at (distance) · lower on the chart = faster</text><text transform="translate(11,${(pt+h-pb)/2}) rotate(-90)" text-anchor="middle" font-size="10" fill="#676d70">split time (s)</text>`;
  W.forEach((z,wi)=>{const L=LL[wi],pts=L.map((v,i)=>v==null?null:X(i).toFixed(1)+','+Y(v).toFixed(1)).filter(Boolean);
   g+=`<polyline fill="none" stroke="${COL[z.j]}" stroke-width="2.2" stroke-linejoin="round" points="${pts.join(' ')}"/>`+L.map((v,i)=>v==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.3" fill="${COL[z.j]}"><title>${LET[z.j]} · ${sg[i].l}: ${s2(v)}</title></circle>`).join('')});
  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;display:block">${g}</svg>`}

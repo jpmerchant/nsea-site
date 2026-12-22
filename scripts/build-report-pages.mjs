@@ -21,6 +21,9 @@ export const PAGES = [
   { id: 'race-comparison', tpl: 'race_comparison_template.html', data: ['report_data'] },
   { id: 'split-profiles', tpl: 'split_profiles_template.html', data: ['split_profiles_data'] },
 ];
+// The family version of Split Profiles (jp, Dec 22 2026): the same template, built as a members-only embed that loads its data
+// from the family API (worker/splits.mjs): the championship profiles with no swimmer names, plus the family's own swims.
+export const FAMILY = { id: 'split-profiles', tpl: 'split_profiles_template.html', out: 'public/embeds/split-profiles.html' };
 
 const LOADER = (names) => `<script src="/js/report-kit.js"></script>
 <script>
@@ -42,6 +45,26 @@ const LOADER = (names) => `<script src="/js/report-kit.js"></script>
 })();
 </script>`;
 
+const FAMILY_LOADER = `<script>
+// Load the championship profiles and this family's own swims, then start the page (members only: the server checks the sign-in).
+(function () {
+  function say(t) { var p = document.createElement('p'); p.setAttribute('role', 'alert'); p.style.cssText = 'margin:16px;padding:12px 14px;border:1px solid #ee492f;border-radius:8px;background:#FCE7E3;color:#1B2325;font:15px Arial,sans-serif'; p.textContent = t; document.body.insertBefore(p, document.body.firstChild); }
+  var wait = document.createElement('p'); wait.textContent = 'Loading Split Profiles…'; wait.style.cssText = 'margin:16px;font:15px Arial,sans-serif;color:#676d70'; document.body.insertBefore(wait, document.body.firstChild);
+  function get(u, soft) {
+    return fetch(u, { credentials: 'same-origin' }).then(function (r) {
+      if (r.ok) return r.json();
+      if (soft) return null;
+      return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || (r.status === 401 ? 'Please sign in to NSEA Swim to see this.' : 'Split Profiles could not load (HTTP ' + r.status + ').')); });
+    });
+  }
+  Promise.all([get('/api/account/splits'), get('/api/account/splits/swims', true)]).then(function (a) {
+    var D = a[0]; D.family = true; D.nsea = (a[1] && a[1].swims) || [];
+    window.__NSEA_D = D; wait.remove();
+    var s = document.createElement('script'); s.textContent = document.getElementById('rp-app').textContent; document.body.appendChild(s);
+  }).catch(function (e) { wait.remove(); say(e.message); });
+})();
+</script>`;
+
 export function build() {
   mkdirSync(out, { recursive: true });
   const common = readFileSync(join(src, 'report_common.js'), 'utf8').replace('const D=__DATA__;', 'const D=window.__NSEA_D;');
@@ -57,6 +80,17 @@ export function build() {
     html = html.replace('<head>', '<head>\n<!-- Built by scripts/build-report-pages.mjs from reports-src/' + p.tpl + '. Edit the source, then rebuild. No swimmer data in this file. -->\n<meta name="robots" content="noindex,nofollow">');
     writeFileSync(join(out, p.id + '.html'), html);
     made.push(p.id);
+  }
+  // the family embed: no report kit, no admin loader
+  {
+    const html0 = readFileSync(join(src, FAMILY.tpl), 'utf8');
+    const open = html0.lastIndexOf('<script>'), close = html0.lastIndexOf('</script>');
+    const app = html0.slice(open + 8, close).replace('const D=__DATA__;', 'const D=window.__NSEA_D;');
+    if (/__DATA__|__COMMON__/.test(app) || /<\/script/i.test(app)) throw new Error(FAMILY.tpl + ': bad app script');
+    let html = html0.slice(0, open) + `<script type="text/x-report-app" id="rp-app">${app}</script>\n` + FAMILY_LOADER + html0.slice(close + 9);
+    html = html.replace('<head>', '<head>\n<!-- Built by scripts/build-report-pages.mjs from reports-src/' + FAMILY.tpl + ' (family version). Edit the source, then rebuild. No swimmer data in this file. -->\n<meta name="robots" content="noindex,nofollow">');
+    writeFileSync(join(root, FAMILY.out), html);
+    made.push('family:' + FAMILY.out);
   }
   return made;
 }

@@ -38,6 +38,35 @@ export function pickGuide(G, course, dist, stroke, sex, age) {
   return { age: age2, round: rnd, years: p.y, groups };
 }
 
+// A swim's 50 splits are used only when every 50 is there, the last cumulative split equals the final time and no 50 is under
+// half or over double the average 50 (the same rule the Split Profiles build uses).
+function segOf(s, n, time_cs) {
+  if (!s || s.length !== n) return null;
+  if (s.some((x, i) => x.idx !== 2 * (i + 1)) || s[n - 1].cum_cs !== time_cs) return null;
+  let prev = 0; const seg = s.map((x) => { const v = x.cum_cs - prev; prev = x.cum_cs; return v; });
+  const avg = time_cs / n; if (seg.some((v) => v < avg * 0.5 || v > avg * 2)) return null;
+  return seg;
+}
+
+// Every swim of one swimmer, 100 and over, with complete 50 splits, for the family Split Profiles page (worker/splits.mjs):
+// [name, sex, dist, stroke, course, date, meet, round (P or F), time_cs, 50 splits, age, level (null)], the shape of the coach report's overlay.
+export async function allSplitSwims(env, hubId, name, sex) {
+  const list = await rows(env.HUB.prepare(`SELECT x.id, x.course, x.distance, x.stroke, x.round, x.time_cs, x.age, COALESCE(x.swim_date, m.start_date) AS d, m.name AS meet
+    FROM rpt_result x JOIN hub_meet m ON m.id = x.meet_id
+    WHERE x.swimmer_id = ? AND x.distance >= 100 AND x.kind IN ('I','L') AND x.status = 'OK' AND x.time_cs > 0 AND x.course IN ('Y','L') AND x.stroke BETWEEN 1 AND 5 AND COALESCE(x.round,'') <> 'S'
+    ORDER BY d DESC, x.id DESC LIMIT 400`).bind(hubId));
+  if (!list.length) return [];
+  const sp = await rows(env.HUB.prepare(`SELECT x.id AS rid, p.idx, p.cum_cs FROM rpt_result x JOIN hub_split p ON p.swim_id = x.swim_id WHERE x.swimmer_id = ? AND x.distance >= 100
+    UNION ALL SELECT x.id, p.idx, p.cum_cs FROM rpt_result x JOIN rpt_split p ON p.result_id = x.id WHERE x.swimmer_id = ? AND x.distance >= 100 ORDER BY 1, 2`).bind(hubId, hubId));
+  const by = new Map(); for (const x of sp) { if (!by.has(x.rid)) by.set(x.rid, []); by.get(x.rid).push(x); }
+  const out = [];
+  for (const r of list) {
+    const seg = segOf(by.get(r.id), r.distance / 50, r.time_cs);
+    if (seg) out.push([name, sex, r.distance, r.stroke, r.course, String(r.d || '').slice(0, 10), r.meet || '', r.round === 'P' ? 'P' : 'F', r.time_cs, seg, r.age || 0, null]);
+  }
+  return out;
+}
+
 async function swims(env, hubId, course, dist, stroke) {
   const list = await rows(env.HUB.prepare(`SELECT x.id, x.time_cs, COALESCE(x.swim_date, m.start_date) AS d, m.name AS meet FROM rpt_result x JOIN hub_meet m ON m.id = x.meet_id
     WHERE x.swimmer_id = ? AND x.course = ? AND x.distance = ? AND x.stroke = ? AND x.kind IN ('I','L') AND x.status = 'OK' AND x.time_cs > 0 AND COALESCE(x.round,'') <> 'S'
@@ -49,10 +78,8 @@ async function swims(env, hubId, course, dist, stroke) {
   const by = new Map(); for (const s of sp) { if (!by.has(s.rid)) by.set(s.rid, []); by.get(s.rid).push(s); }
   const n = dist / 50, out = [];
   for (const r of list) {
-    const s = by.get(r.id); if (!s || s.length !== n) continue;
-    if (s.some((x, i) => x.idx !== 2 * (i + 1)) || s[n - 1].cum_cs !== r.time_cs) continue;
-    let prev = 0; const seg = s.map((x) => { const v = x.cum_cs - prev; prev = x.cum_cs; return v; });
-    const avg = r.time_cs / n; if (seg.some((v) => v < avg * 0.5 || v > avg * 2)) continue;
+    const s = by.get(r.id);
+    const seg = segOf(s, n, r.time_cs); if (!seg) continue;
     out.push({ date: r.d, meet: r.meet, time_cs: r.time_cs, seg, pct: seg.map((v) => Math.round(v / r.time_cs * 10000) / 100) });
   }
   return out;

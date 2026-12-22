@@ -39,10 +39,11 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .plan input{width:90px}
 .panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{min-width:0}.panel table{font-size:12px}.panel h4{margin:6px 0 2px;font:600 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--ink);border-bottom:2px solid var(--line);padding-bottom:3px}@media(max-width:900px){.panels{grid-template-columns:1fr}}
 .hide{display:none!important}
+.howto{background:#fff8e6;border-left:4px solid #f2a33a;padding:8px 12px;border-radius:4px;margin:8px 0;font-size:13.5px}.howto a{color:var(--tealD)}
 @media print{.ctl,.mast small{display:none}body{background:#fff}.sheet{border:0;margin:0;max-width:none;padding:0}}
 @media(max-width:600px){.sheet{padding:12px;margin:8px}.hd h2{font-size:20px}.ctl{padding:8px 10px}}
 </style></head><body>
-<div class="mast"><img id="lg" alt=""><h1>Split Profiles</h1><small id="asof"></small></div>
+<div class="mast nsea-standalone"><img id="lg" alt=""><h1>Split Profiles</h1><small id="asof"></small></div>
 <div class="ctl">
  <label>Course<select id="course"><option value="Y">SCY</option><option value="L">LCM</option></select></label>
  <label>Event<select id="ev"></select></label>
@@ -69,6 +70,10 @@ svg text{font-family:Inter,system-ui,sans-serif}
 <script type="text/x-report-app" id="rp-app">
 const D=window.__NSEA_D;
 const $=id=>document.getElementById(id);
+// Family version (jp, Dec 22 2026): the same page for swimmers and parents at /training/split-profiles/ (members only). Its loader sets
+// D.family and D.nsea = the family's own swims (never anyone else's). Leaves out the coach views: Meets mode, prelims vs finals, prelims -> finals.
+const FAM=!!D.family;
+if(FAM){document.querySelector('#by [data-b="ser"]').remove();document.querySelector('#rnd option[value="B"]').remove();$('who').parentNode.firstChild.textContent='My swimmer'}
 const ST={1:'Free',2:'Back',3:'Breast',4:'Fly',5:'IM'};
 const G=[['champ','Champion','#ee492f'],['top3','Top 3','#f2a33a'],['top8','Top 8','#008675'],['top16','Top 16','#3a8fc7'],['top24','Top 24','#8a6fc0'],['all','Everyone','#676d70']];
 const GL=Object.fromEntries(G.map(g=>[g[0],g[1]])),GC=Object.fromEntries(G.map(g=>[g[0],g[2]]));
@@ -99,6 +104,9 @@ function prof(age,r,ser){const{d,stk}=EV();return D.prof[[ser||$('ser').value,$(
 function lprof(age){const{d,stk}=EV();return(D.lvl||{})[[$('course').value,d,stk,$('sex').value,age].join('|')]}
 function chgOf(age,ser){const{d,stk}=EV();return D.chg[[ser||$('ser').value,$('course').value,d,stk,$('sex').value,age].join('|')]}
 let availAges=[];
+// The age group that matches the swimmer's age at the swim chosen first (family version), when the list has one.
+function famAge(list){const s=D.nsea[+$('swim').value];const a=s?s[10]:0;if(!a)return undefined;
+ const want=a<=10?['10&U','12&U']:a<=12?['11-12','12&U','11-14']:a<=14?['13-14','11-14']:a<=16?['15-16','15-18','Open']:a<=18?['17-18','15-18','Open']:['19&O','Open'];return want.find(x=>list.includes(x))}
 function refresh(){
  const c=$('course').value;
  const lv=st.by==='lvl';
@@ -114,7 +122,7 @@ function refresh(){
  $('sers').querySelectorAll('input').forEach(b=>b.onchange=()=>{b.checked?st.sers.add(b.value):st.sers.delete(b.value);refresh()});
  availAges=lv?[...new Set(lkeys.filter(x=>x.c===c&&x.d===d&&x.stk===stk&&x.sx===sx).map(x=>x.a))].sort((a,b)=>LVAGEO.indexOf(a)-LVAGEO.indexOf(b))
   :[...new Set(ks.filter(x=>st.by==='ser'?st.sers.has(x.s):x.s===$('ser').value).map(x=>x.a))].sort((a,b)=>AGEO.indexOf(a)-AGEO.indexOf(b));
- opts($('age'),availAges.map(a=>[a,a+(lv?(a==='Open'?' (15 & over)':''):SUB.has(a)?' (in Open events)':'')]));
+ opts($('age'),availAges.map(a=>[a,a+(lv?(a==='Open'?' (15 & over)':''):SUB.has(a)?' (in Open events)':'')]),FAM&&!st.ageSet?famAge(availAges):undefined);st.ageSet=1;
  if(!st.ages)st.ages=new Set(availAges.filter(a=>!SUB.has(a)));
  $('ages').innerHTML=availAges.map(a=>`<label><input type="checkbox" value="${a}" ${st.ages.has(a)?'checked':''}><span class="sw" style="background:${AC[a]||'#999'}"></span>${a}</label>`).join('');
  $('ages').querySelectorAll('input').forEach(b=>b.onchange=()=>{b.checked?st.ages.add(b.value):st.ages.delete(b.value);render()});
@@ -140,7 +148,7 @@ function linesFor(r){
 function val(p,k){return st.mode==='pct'?p:p*k}
 function chart(L,y0,y1,k,me,narrow){
  const sm=innerWidth<600||narrow,W=sm?460:900,H=sm?300:330,Lp=sm?44:54,R=sm?10:16,T=16,B=36;
- const X=i=>Lp+(k===1?0:(W-Lp-R)*i/(k-1)),Y=v=>T+(H-T-B)*((v-y0)/(y1-y0))   /* faster (a smaller share / below 100) is higher: one direction for every NSEA chart, Dec 2 2026 */;
+ const X=i=>Lp+(k===1?0:(W-Lp-R)*i/(k-1)),Y=v=>T+(H-T-B)*((y1-v)/(y1-y0))   /* smaller (a smaller share / below 100 = a faster 50) is lower, like any chart: jp, Dec 22 2026 */;
  const step=niceStep((y1-y0)/6);let g='';
  for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step)g+=`<line x1="${Lp}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef1f2"/><text x="${Lp-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#676d70">${v.toFixed(step<.1?2:step<1?1:0)}${st.mode==='pct'?'%':''}</text>`;
  if(st.mode==='idx'&&y0<100&&y1>100)g+=`<line x1="${Lp}" x2="${W-R}" y1="${Y(100)}" y2="${Y(100)}" stroke="#9aa5a8" stroke-dasharray="3 3"/><text x="${Lp}" dx="4" y="${Y(100)-4}" font-size="10.5" fill="#676d70">even pace</text>`;
@@ -191,6 +199,7 @@ function render(){
  else if(by==='lvl'&&KP.L.length>1){const h=Math.max(1,k/2|0);key=`<div class="key"><b>Average time</b> · `+KP.L.map(l=>`${l.lab} ${fmt(l.v[1])}`).join(' · ')+`<br><b>Share of the race in the first ${h*50}</b> · `+KP.L.map(l=>`${l.lab} ${l.v[4].slice(0,h).reduce((a,c)=>a+c,0).toFixed(2)}%`).join(' · ')+`<br><b>2nd half − 1st half</b> · `+KP.L.map(l=>`${l.lab} ${sgn(l.v[2])} (${l.v[3].toFixed(1)}%)`).join(' · ')+`</div>`}
  else if(KP.L.length>1){const h=Math.max(1,k/2|0);key=`<div class="key">${by==='ser'?`<b>${GL[st.one]}, ${RN[kr].toLowerCase()}: average time</b> · `+KP.L.map(l=>`${l.lab} ${fmt(l.v[1])}`).join(' · ')+'<br>':''}<b>${GL[st.one]}, ${RN[kr].toLowerCase()}: share of the race in the first ${h*50}</b> · `+KP.L.map(l=>`${l.lab} ${l.v[4].slice(0,h).reduce((a,c)=>a+c,0).toFixed(2)}%`).join(' · ')+`<br><b>2nd half − 1st half</b> · `+KP.L.map(l=>`${l.lab} ${sgn(l.v[2])} (${l.v[3].toFixed(1)}%)`).join(' · ')+`</div>`}
  const two=panels.length>1;
+ const howto=`<div class="howto"><b>How to read this.</b> Each coloured line shows how a group of championship swimmers <a href="/families/new-families/glossary/#split">split</a> this race: every 50 as a share of the final time. <b>Lower on the chart is a smaller share, which is a faster 50.</b> Pick one of your swimmer's swims under <i>My swimmer</i> to lay it over the groups as a dashed black line. These are patterns, not rules: every swimmer races a little differently, so ask your coach what suits yours. Turn a goal time into target splits below, or in the <a href="/training/race-planner/">Race Planner</a>. Words like <a href="/families/new-families/glossary/#negative-split">negative split</a> are in the <a href="/families/new-families/glossary/">Glossary</a>.${D.nsea.length?'':' Your swimmer\'s own swims show here once they have a swim with every 50 on record.'}</div>`;
  const pan=panels.map(p=>`<div class="panel">${two?`<h4>${RN[p.r]}</h4>`:''}${p.L.length?`<div>${legend(p.L,me)}</div>${chart(p.L,y0,y1,k,me,two)}`:'<div class="empty">No '+RN[p.r].toLowerCase()+' for this choice.</div>'}</div>`).join('');
  const tabs=two?`<div class="panels">${panels.map(p=>`<div class="panel"><h4 style="margin-top:12px">${RN[p.r]}</h4>${p.L.length?table(p.L,k,me):'<div class="empty">No '+RN[p.r].toLowerCase()+'.</div>'}</div>`).join('')}</div>`:table(panels[0].L,k,me);
  let fmp='';
@@ -198,21 +207,21 @@ function render(){
   if(rows)fmp=`<h3>Finals minus prelims, group by group</h3><p class="note">Each group's finals profile minus its prelims profile (${st.mode==='pct'?'points of the race':'pace-index points'}). Red = that 50 takes a bigger share of the race in finals. Avg time compares group averages; the swimmers in each group can differ between rounds.</p><div class="tw"><table><tr><th>${by==='grp'?'Group':by==='ser'?'Meet':'Age'}</th><th>n prelims / finals</th><th>Avg time</th>${Array.from({length:k},(_,i)=>`<th>${(i+1)*50}</th>`).join('')}<th>2nd − 1st half</th></tr>${rows}</table></div>`}
  function pfRow(col,lab,v){return`<tr><td><span class="sw" style="background:${col}"></span> ${lab}</td><td>${v[0]}</td><td>${sgn(v[1])}</td><td>${v[4]}%</td>${v[2].map((x,i)=>`<td>${sgn(x)}<span class="d ${v[3][i]>0?'pos':'neg'}">${v[3][i]>0?'+':'−'}${Math.abs(v[3][i]).toFixed(2)}%</span></td>`).join('')}</tr>`}
  let pf='';
- if(rnd!=='F'){let rows='';
+ if(rnd!=='F'&&!FAM){let rows='';
   if(by==='grp'){const C=chgOf($('age').value);if(C)rows=G.filter(([g])=>C[g]&&C[g][0]>=MINN).map(([g])=>pfRow(GC[g],GL[g]+' <span class="note">(final place)</span>',C[g])).join('')}
   else if(by==='ser')rows=sers().map(s=>{const C=chgOf($('age').value,s);return C&&C[st.one]&&C[st.one][0]>=MINN?pfRow(scol(s),SER[s]||s,C[st.one]):''}).join('');
   else rows=ages().map(a=>{const C=chgOf(a);return C&&C[st.one]&&C[st.one][0]>=MINN?pfRow(AC[a],a,C[st.one]):''}).join('');
-  if(rows)pf=`<h3>Prelims → finals: same swimmers</h3><p class="note">Swimmers who swam the event in both rounds${by!=='grp'?' ('+GL[st.one].toLowerCase()+' by final place)':''}. Change = final minus prelim (negative is faster). Under each 50: change in that 50's share of the race.</p><div class="tw"><table><tr><th>${by==='grp'?'Group':by==='ser'?'Meet':'Age'}</th><th>n</th><th>Total change</th><th>Faster in final</th>${Array.from({length:k},(_,i)=>`<th>${(i+1)*50}</th>`).join('')}</tr>${rows}</table></div>`}
+  if(rows&&!FAM)pf=`<h3>Prelims → finals: same swimmers</h3><p class="note">Swimmers who swam the event in both rounds${by!=='grp'?' ('+GL[st.one].toLowerCase()+' by final place)':''}. Change = final minus prelim (negative is faster). Under each 50: change in that 50's share of the race.</p><div class="tw"><table><tr><th>${by==='grp'?'Group':by==='ser'?'Meet':'Age'}</th><th>n</th><th>Total change</th><th>Faster in final</th>${Array.from({length:k},(_,i)=>`<th>${(i+1)*50}</th>`).join('')}</tr>${rows}</table></div>`}
  const planL=[];panels.forEach(p=>p.L.forEach(l=>planL.push({key:p.r+'|'+l.id,lab:l.lab+(two?' · '+RN[p.r].toLowerCase():''),v:l.v})));
  const defKey=st.pg&&planL.some(x=>x.key===st.pg)?st.pg:((by==='lvl'&&planL.find(x=>x.key===kr+'|'+baseId))||planL.find(x=>x.key===kr+'|champ')||planL.find(x=>x.key.startsWith(kr+'|'))||planL[0]).key;
  const plan=`<h3>Goal time → target splits</h3><div class="ctl plan" style="padding:0;border:0;background:none"><label>Goal time<input type="text" id="goal" placeholder="e.g. 1:52.00" value="${st.goal||''}"></label><label>Pace like<select id="pg">${planL.map(x=>`<option value="${x.key}" ${x.key===defKey?'selected':''}>${x.lab}</option>`).join('')}</select></label></div><div id="planOut"></div>`;
  const subNote=pAges.some(a=>SUB.has(a))?' 15-16, 17-18 and 19&O are swimmers of that age in Open events, with places ranked within the age (like age-group awards in an open event).':'';
- out.innerHTML=`<div class="hd"><div><h2>${title}</h2><div class="meta">${meta}</div></div><img class="logo" src="${D.logo}" alt=""></div>${key}
- <h3>Pace curve</h3><p class="note">${st.mode==='pct'?'Each 50 as a share of the final time.':'Each 50 compared with the swimmer\'s average 50 (100 = even pace; above 100 = slower than average).'} Higher on the chart = faster. The first 50 includes the start. ${by==='lvl'?'Each swim\'s level is the highest USA Swimming motivational standard (B to AAAA) its time reaches, at the swimmer\'s age on the meet\'s first day and with the standards in force on that date (2005-08 edition onward); C = slower than B. Open is everyone 15 and over; 19 and over are graded on the 17-18 standards. Dashed lines are championship groups (place in that round) for the meet\'s age group of the same name; 15-16 and 17-18 there are swimmers of that age in Open events.':'Places are the place in that round; the champion is the event winner (in prelims, the eventual winner\'s prelim swim).'+subNote}${two?' Both charts use the same scale.':''}</p>
+ out.innerHTML=`<div class="hd"><div><h2>${title}</h2><div class="meta">${meta}</div></div><img class="logo" src="${D.logo}" alt=""></div>${key}${FAM?howto:''}
+ <h3>Pace curve</h3><p class="note">${st.mode==='pct'?'Each 50 as a share of the final time.':'Each 50 compared with the swimmer\'s average 50 (100 = even pace; above 100 = slower than average).'} Lower on the chart = faster (a smaller share of the race). The first 50 includes the start. ${by==='lvl'?'Each swim\'s level is the highest USA Swimming motivational standard (B to AAAA) its time reaches, at the swimmer\'s age on the meet\'s first day and with the standards in force on that date (2005-08 edition onward); C = slower than B. Open is everyone 15 and over; 19 and over are graded on the 17-18 standards. Dashed lines are championship groups (place in that round) for the meet\'s age group of the same name; 15-16 and 17-18 there are swimmers of that age in Open events.':'Places are the place in that round; the champion is the event winner (in prelims, the eventual winner\'s prelim swim).'+subNote}${two?' Both charts use the same scale.':''}</p>
  <div class="${two?'panels':''}">${pan}</div>
  <h3>By 50</h3><p class="note">Small numbers under each value: difference from ${by==='grp'?GL[baseId]:by==='ser'?(SER[baseId]||baseId):by==='lvl'?(((panels[0].L.find(l=>l.isBase)||{}).lab||baseId)+(baseId.startsWith('ch:')?'':' swims')):baseId} in ${st.mode==='pct'?'points of the race':'pace-index points'} (red = a bigger share, green = a smaller share).</p>${tabs}
  ${fmp}${pf}${plan}
- <p class="note" style="margin-top:18px">${by==='lvl'?`Every meet with a full results file: ${(D.lvlUsed||0).toLocaleString()} of ${(D.lvlTotal||0).toLocaleString()} swims 100 and over have every 50 split and a standard for the swimmer's age.`:`Whole championship field from the results database: ${D.used.toLocaleString()} of ${D.total.toLocaleString()} championship swims 100 and over have every 50 split.`} Groups under ${MINN} swims are hidden; under ${SMALLN} are marked small sample. Coach-only.</p>`;
+ <p class="note" style="margin-top:18px">${by==='lvl'?`Every meet with a full results file: ${(D.lvlUsed||0).toLocaleString()} of ${(D.lvlTotal||0).toLocaleString()} swims 100 and over have every 50 split and a standard for the swimmer's age.`:`Whole championship field from the results database: ${D.used.toLocaleString()} of ${D.total.toLocaleString()} championship swims 100 and over have every 50 split.`} Groups under ${MINN} swims are hidden; under ${SMALLN} are marked small sample. ${FAM?'For NSEA swimmers and families.':'Coach-only.'}</p>`;
  $('goal').oninput=e=>{st.goal=e.target.value;drawPlan()};$('pg').onchange=e=>{st.pg=e.target.value;drawPlan()};drawPlan();
  function drawPlan(){const g=pc($('goal').value),x=planL.find(q=>q.key===$('pg').value),o=$('planOut');if(!g||!x){o.innerHTML='<p class="note">Type a goal time to see the 50 splits that match this pacing.</p>';return}
   const v=x.v,tot=v[4].reduce((a,b)=>a+b,0);let cum=0,acc=0;const seg=v[4].map((p,i)=>{let s=Math.round(g*p/tot);if(i===k-1)s=g-acc;acc+=s;return s});
@@ -230,7 +239,11 @@ $('mode').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.mode=b.dataset
 $('by').querySelectorAll('button').forEach(b=>b.onclick=()=>{st.by=b.dataset.b;$('by').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));refresh()});
 ['course','ev','sex','ser','who'].forEach(id=>$(id).onchange=()=>{if(id==='course'||id==='ev')st.goal='';refresh()});
 ['age','rnd','swim'].forEach(id=>$(id).onchange=render);
-$('ev').innerHTML='<option value="2001">200 Free</option>';refresh();
+$('ev').innerHTML='<option value="2001">200 Free</option>';
+if(FAM&&D.nsea.length){ // open on the family's most recent swim
+ const L=D.nsea.reduce((a,b)=>b[5]>=a[5]?b:a),i=D.nsea.indexOf(L);
+ $('course').value=L[4];$('sex').value=L[1];$('ev').innerHTML=`<option value="${L[2]*10+L[3]}"></option>`;$('who').innerHTML=`<option value="${L[0].replace(/"/g,'&quot;')}"></option>`;$('who').value=L[0];$('swim').innerHTML=`<option value="${i}"></option>`}
+refresh();
 </script>
 <script src="/js/report-kit.js"></script>
 <script>

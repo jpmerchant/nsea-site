@@ -13,7 +13,7 @@ const extra = {
 };
 const pick = (paths) => paths.map((x) => extra[x] || getPage(x)).filter(Boolean);
 const groups = [
-  { title: 'My swimmer', items: pick(['/account/swimmer/', '/times/data-hub/', '/training/race-planner/']) },
+  { title: 'My swimmer', items: pick(['/account/swimmer/', '/times/data-hub/', '/training/race-planner/', '/training/split-profiles/']) },
   { title: 'Meet weekend', items: pick(['meetday', '/meets/calendar/', '/meets/guide/', '/families/carpool/']),
     more: [['/meets/recaps/', 'Meet recaps']] },
   { title: 'Team results', items: pick(['/times/top-times/swimmers/', '/times/top-times/swims/', '/times/top-times/relays/', '/times/top-times/new-additions/', '/times/records/individual/', '/times/records/relays/', '/times/records/holders/', '/times/imx-imr/']),

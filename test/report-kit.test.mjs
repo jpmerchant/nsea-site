@@ -34,15 +34,15 @@ test('kit: times format and parse both ways; changes are signed', () => {
   assert.equal(K.seasonOf('2026-08-31'), '2025-26');
 });
 
-test('kit: on every chart the faster value is higher', () => {
+test('kit: on every chart the bigger value is higher (a faster time reads lower)', () => {
   const t = K.yTime(5000, 6000, 10, 210);   // times: smaller is faster
-  assert.ok(t(5000) < t(6000), 'faster time sits higher (smaller y)');
+  assert.ok(t(5000) > t(6000), 'faster time sits lower (bigger y)');
   const s = K.ySpeed(1.2, 1.8, 10, 210);    // speeds: bigger is faster
   assert.ok(s(1.8) < s(1.2));
   const svg = K.lineChart({ series: [{ label: 'A', values: [3000, 3300] }], xLabels: ['50', '100'], kind: 'time' });
   const ys = [...svg.matchAll(/<circle cx="[\d.]+" cy="([\d.]+)"/g)].map((m) => +m[1]);
-  assert.ok(ys[0] < ys[1], 'the 30.00 split is drawn above the 33.00 split');
-  assert.match(svg, /higher on the chart = faster/);
+  assert.ok(ys[0] > ys[1], 'the 30.00 split is drawn below the 33.00 split');
+  assert.match(svg, /lower on the chart = faster/);
 });
 
 test('kit: CSV quotes what needs quoting', () => {
