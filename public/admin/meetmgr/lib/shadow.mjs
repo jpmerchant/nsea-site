@@ -54,6 +54,46 @@ export function mergeProgram(have, next) {
   return { ...have, session: next.session, events: { ...have.events, ...next.events }, heats: { ...have.heats, ...next.heats } };
 }
 
+// Time Drops' own session log (“…-Friday-PM-results.txt”) lists the swimmer in every lane of every heat it timed.
+// MeetProg.htm only ever holds the latest session, so the log is where earlier sessions' names come from.
+export const LOG_NAME = /results\.txt$/i;
+export function parseLog(text) {
+  const out = { events: {}, heats: {} };
+  let lanes = null;
+  for (const line of String(text).split(/\r?\n/)) {
+    let m = line.match(/^Event #(\d+)\s+Heat (\d+)\s+Race \d+\s+(.*?)\s*\(Start:/);
+    if (m) {
+      lanes = null;
+      if (!+m[1]) continue; // the test event
+      out.events[+m[1]] = m[3];
+      lanes = out.heats[heatKey(+m[1], +m[2])] = {};
+    } else if (lanes && (m = line.match(/^\s*(\d{1,2})\s+\d+\s+(\S.*?)\s+(?:\d{1,2}:)?\d{1,2}\.\d{2}(?:\s|$)/))) {
+      if (m[2] !== 'NS') lanes[+m[1]] = m[2];
+    }
+  }
+  return out;
+}
+
+// The heat sheet with the gaps filled from session logs. Logs dated before `since` (in the file name) are another
+// meet's. A log has no ages, so they come from the same swimmer's lane on a heat sheet, where there is one.
+export function withLogs(program, logs, since = '') {
+  const wanted = logs.filter((f) => !since || (/^(\d{4}-\d{2}-\d{2})/.exec(f.name)?.[1] ?? since) >= since);
+  if (!wanted.length) return program;
+  const known = {};
+  for (const h of Object.values(program?.heats || {})) for (const s of Object.values(h.lanes)) known[s.name] = s;
+  const events = { ...program?.events }, heats = { ...program?.heats };
+  for (const f of wanted) {
+    const log = parseLog(f.text);
+    for (const [n, title] of Object.entries(log.events)) events[n] ||= title;
+    for (const [key, names] of Object.entries(log.heats)) {
+      if (program?.heats[key]) continue;
+      const [event, heat] = key.split('-').map(Number);
+      heats[key] = { event, heat, of: null, lanes: Object.fromEntries(Object.entries(names).map(([lane, name]) => [lane, { name, sex: known[name]?.sex || '', age: known[name]?.age ?? null }])) };
+    }
+  }
+  return { ...program, events, heats };
+}
+
 // `files` are { name, text, modified }. The test event (0) and files from before `since` (yyyy-mm-dd) are left out.
 // When a heat was run again, the highest race number wins.
 export function readRaces(files, since = '') {
