@@ -46,7 +46,7 @@ test('meet program: meet, events, heats and lanes', () => {
   assert.deepEqual([p.meet, p.start, p.session], ['2027 Test Intrasquad', '2027-01-08', 'Saturday AM']);
   assert.equal(p.events[10], 'Mixed 12 & Under 100 Yard IM');
   assert.deepEqual(Object.keys(p.heats['10-1'].lanes), ['2', '3', '4']);
-  assert.deepEqual(p.heats['10-1'].lanes[3], { name: 'Shore, Sandy', sex: 'F', age: 9, seed: 10364 });
+  assert.deepEqual(p.heats['10-1'].lanes[3], { name: 'Shore, Sandy', sex: 'F', age: 9, team: 'Nsea Swim-NC', seed: 10364 });
   const other = { ...p, events: { 1: 'x' }, heats: { '1-1': { event: 1, heat: 1, of: 1, lanes: {} } } };
   assert.deepEqual(Object.keys(mergeProgram(p, other).heats).sort(), ['1-1', '10-1']);
   assert.deepEqual(Object.keys(mergeProgram(p, { ...other, meet: 'Another' }).heats), ['1-1']);
@@ -101,8 +101,8 @@ test('session logs name the heats the heat sheet no longer has', () => {
   assert.deepEqual(parseLog(log).heats, { '1-2': { 2: 'Shore, Sandy', 3: 'Gull, Gus' } });
   const merged = withLogs(parseProgram(program), [{ name: '2027-01-08-Friday-PM-results.txt', text: log }], '2027-01-08');
   assert.equal(merged.events[1], 'Mixed 12 & Under 200 Yard IM');
-  assert.deepEqual(merged.heats['1-2'].lanes[2], { name: 'Shore, Sandy', sex: 'F', age: 9 });
-  assert.deepEqual(merged.heats['1-2'].lanes[3], { name: 'Gull, Gus', sex: '', age: null });
+  assert.deepEqual(merged.heats['1-2'].lanes[2], { name: 'Shore, Sandy', sex: 'F', age: 9, team: 'Nsea Swim-NC' });
+  assert.deepEqual(merged.heats['1-2'].lanes[3], { name: 'Gull, Gus', sex: '', age: null, team: '' });
   assert.ok(merged.heats['10-1']);
   assert.equal(withLogs(null, [{ name: '2026-05-30-results.txt', text: log }], '2027-01-08'), null);
 });
