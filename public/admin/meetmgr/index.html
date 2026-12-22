@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#008675">
+<title>NSEA Meet Manager (shadow)</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand">NSEA <span>Meet Manager</span></span>
+  <span class="tag">Shadow mode · reads only</span>
+  <span class="state" id="state" aria-live="polite">No folder</span>
+</header>
+<main>
+  <section class="card" id="setup">
+    <div class="row">
+      <button class="btn solid" id="pick" type="button">Choose Time Drops folder</button>
+      <button class="btn" id="again" type="button" hidden>Reconnect folder</button>
+      <label class="btn">Load copied files<input id="files" type="file" multiple hidden></label>
+      <label class="btn">Compare with Meet Manager<input id="results" type="file" accept=".zip,.cl2" hidden></label>
+    </div>
+    <div class="row">
+      <label>Race files from <input id="since" type="date"></label>
+      <label>Places by <select id="grouping">
+        <option value="age">age group</option>
+        <option value="age-sex">age group, girls and boys</option>
+        <option value="sex">girls and boys</option>
+        <option value="event">whole event</option>
+      </select></label>
+      <button class="btn ghost" id="export" type="button">Download results (CSV)</button>
+      <button class="btn ghost" id="reset" type="button">Start a new meet</button>
+    </div>
+    <p class="muted" id="meet">Choose the folder the Time Drops link app uses. Nothing is written to it, and nothing leaves this computer.</p>
+  </section>
+  <section id="compare" hidden></section>
+  <nav class="row" id="views">
+    <button class="btn sm solid" type="button" data-view="heats">Heats</button>
+    <button class="btn sm" type="button" data-view="places">Results</button>
+  </nav>
+  <section id="heats"></section>
+  <section id="places" hidden></section>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
