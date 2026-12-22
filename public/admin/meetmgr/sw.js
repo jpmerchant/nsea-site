@@ -1,5 +1,5 @@
 // Meet Manager service worker: the app files are cached so the screen opens with no internet. Network first.
-const SHELL = 'meetmgr-shell-v4';
+const SHELL = 'meetmgr-shell-v5';
 const FILES = ['./', 'index.html', 'app.mjs', 'app.css', 'lib/shadow.mjs', 'lib/timing.mjs', 'lib/scoring.mjs', '../meet/lib/dqcodes.mjs'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

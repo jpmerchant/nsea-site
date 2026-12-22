@@ -6,9 +6,9 @@ const $ = (id) => document.getElementById(id);
 const KEY = 'nsea-meetmgr-shadow';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
 // Bump when the heat sheet reader learns something new, so a remembered MeetProg.htm is read again.
-const READER = 2;
+const READER = 3;
 if (saved.reader !== READER) for (const [name, f] of Object.entries(saved.files || {})) if (f.text === undefined) delete saved.files[name];
-const S = { reader: READER, program: saved.program || null, files: saved.files || {}, rulings: saved.rulings || {}, since: saved.since || '', grouping: saved.grouping || 'age' };
+const S = { reader: READER, program: saved.program || null, files: saved.files || {}, rulings: saved.rulings || {}, relays: saved.relays || {}, since: saved.since || '', grouping: saved.grouping || 'age' };
 let theirs = null, folder = null, timer = null;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
@@ -19,6 +19,8 @@ const el = (tag, attrs = {}, ...kids) => {
   return n;
 };
 const table = (heads, rows) => el('table', {}, el('thead', {}, el('tr', {}, heads.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
+// A relay shows its swimmers under its letter, once a results file has named them.
+const who = (r, name) => [name, r.swimmers?.length ? el('div', { className: 'muted legs' }, r.swimmers.join(' · ')) : null];
 const FLAGS = { 'one-button': 'One button', 'buttons-apart': 'Check: buttons 0.30+ apart', 'no-buttons': 'No buttons', review: 'Check: watch 0.30+ apart', 'empty-lane': 'No swimmer listed', 'no-time': 'No time' };
 
 const WANTED = /\.gen$|^meetprog\.html?$|results\.txt$/i;
@@ -37,7 +39,7 @@ async function take(file) {
     S.program = mergeProgram(S.program, program);
     if (S.program && (!before || before.meet !== S.program.meet || before.start !== S.program.start)) {
       S.since = S.program.start || '';
-      if (before) S.rulings = {};
+      if (before) { S.rulings = {}; S.relays = {}; }
     }
   }
   return true;
@@ -117,6 +119,9 @@ $('results').onchange = async (e) => {
     const cl2 = list.find((f) => /\.cl2$/i.test(f.name));
     if (!cl2) throw new Error('No .cl2 results file in there');
     theirs = parseCl2(cl2.text);
+    // Heat sheets and Time Drops list a relay by team and letter only. The results file has who swam.
+    for (const [key, r] of Object.entries(theirs)) if (r.swimmers?.length) S.relays[key] = r.swimmers.filter(Boolean);
+    save();
     render();
   } catch (err) { $('state').textContent = err.message; }
 };
@@ -138,7 +143,9 @@ const heatsNow = () => {
   const files = Object.entries(S.files).filter(([, f]) => f.text !== undefined).map(([name, f]) => ({ name, text: f.text, modified: f.modified }));
   const { races, unread } = readRaces(files, S.since);
   const program = withLogs(S.program, files.filter((f) => LOG_NAME.test(f.name)), S.since);
-  return { heats: buildHeats(program, races, S.rulings), unread };
+  const heats = buildHeats(program, races, S.rulings);
+  for (const h of heats) for (const r of h.rows) if (/^Relay /.test(r.name)) r.swimmers = S.relays[r.key] || [];
+  return { heats, unread };
 };
 
 function rule(key, change) {
@@ -162,7 +169,7 @@ function laneRow(r) {
   };
   return el('tr', { className: r.flags.length ? 'look' : '' },
     el('td', {}, String(r.lane)),
-    el('td', {}, r.name, r.age === null ? '' : ` (${r.sex}${r.age})`),
+    el('td', {}, who(r, r.name), r.age === null ? '' : ` (${r.sex}${r.age})`),
     el('td', {}, r.team),
     el('td', {}, r.buttons.map(fmtCs).join(' · ')),
     el('td', {}, input('watch', 'watch')),
@@ -179,7 +186,7 @@ function renderHeats(heats) {
     el('h2', {}, `Event ${h.event} ${h.title} · Heat ${h.heat}${h.of ? ` of ${h.of}` : ''}`),
     h.runs > 1 ? el('p', { className: 'muted' }, `Run ${h.runs} times; showing the latest.`) : null,
     h.swum ? table(['Lane', 'Swimmer', 'Team', 'Buttons', 'Stopwatch', 'Use', 'Official', 'Status', ''], h.rows.map(laneRow))
-      : table(['Lane', 'Swimmer', 'Team'], h.rows.map((r) => el('tr', {}, el('td', {}, String(r.lane)), el('td', {}, r.name), el('td', {}, r.team)))))));
+      : table(['Lane', 'Swimmer', 'Team'], h.rows.map((r) => el('tr', {}, el('td', {}, String(r.lane)), el('td', {}, who(r, r.name)), el('td', {}, r.team)))))));
 }
 
 function renderPlaces(heats) {
@@ -187,7 +194,7 @@ function renderPlaces(heats) {
   $('places').replaceChildren(...(events.length ? events.map((e) => el('div', { className: 'card' },
     el('h2', {}, `Event ${e.event} ${e.title}`),
     e.groups.map((g) => [g.group ? el('h3', {}, g.group) : null,
-      table(['Place', 'Swimmer', 'Team', 'Age', 'Time'], g.results.map((r) => el('tr', {}, el('td', {}, r.place ? String(r.place) : ''), el('td', {}, r.name || `Heat ${r.heat} lane ${r.lane}`), el('td', {}, r.team),
+      table(['Place', 'Swimmer', 'Team', 'Age', 'Time'], g.results.map((r) => el('tr', {}, el('td', {}, r.place ? String(r.place) : ''), el('td', {}, who(r, r.name || `Heat ${r.heat} lane ${r.lane}`)), el('td', {}, r.team),
         el('td', {}, r.age === null ? '' : String(r.age)), el('td', {}, r.status === 'OK' ? fmtCs(r.time) : `${r.status}${r.code ? ` ${r.code}` : ''}`))))])))
     : [el('p', { className: 'muted' }, 'No results yet.')]));
 }
@@ -207,7 +214,7 @@ $('export').onclick = () => {
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`;
   const lines = [['Event', 'Title', 'Group', 'Place', 'Heat', 'Lane', 'Swimmer', 'Team', 'Age', 'Time', 'Status', 'DQ code']];
   for (const e of eventResults(heatsNow().heats, S.grouping)) for (const g of e.groups) for (const r of g.results) {
-    lines.push([e.event, e.title, g.group, r.place, r.heat, r.lane, r.name, r.team, r.age, r.status === 'OK' ? fmtCs(r.time) : '', r.status, r.code]);
+    lines.push([e.event, e.title, g.group, r.place, r.heat, r.lane, r.swimmers?.length ? `${r.name}: ${r.swimmers.join('; ')}` : r.name, r.team, r.age, r.status === 'OK' ? fmtCs(r.time) : '', r.status, r.code]);
   }
   const a = el('a', { href: URL.createObjectURL(new Blob([lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: 'shadow-results.csv' });
   a.click();
