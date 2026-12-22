@@ -1,5 +1,5 @@
 // Shadow mode screen. Everything stays in this browser: the folder is read, never written, and nothing is sent.
-import { parseProgram, mergeProgram, readRaces, buildHeats, eventResults, parseCl2, compare, unzip, fmtCs, toCs } from './lib/shadow.mjs';
+import { parseProgram, mergeProgram, withLogs, LOG_NAME, readRaces, buildHeats, eventResults, parseCl2, compare, unzip, fmtCs, toCs } from './lib/shadow.mjs';
 import { DQ_CODES } from '../meet/lib/dqcodes.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -18,14 +18,16 @@ const el = (tag, attrs = {}, ...kids) => {
 const table = (heads, rows) => el('table', {}, el('thead', {}, el('tr', {}, heads.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
 const FLAGS = { 'one-button': 'One button', 'buttons-apart': 'Check: buttons 0.30+ apart', 'no-buttons': 'No buttons', review: 'Check: watch 0.30+ apart', 'empty-lane': 'No swimmer listed', 'no-time': 'No time' };
 
+const WANTED = /\.gen$|^meetprog\.html?$|results\.txt$/i;
+
 // Takes a File from the folder or the picker. Returns true if anything changed.
 async function take(file) {
-  const isProgram = /^meetprog\.html?$/i.test(file.name), isRace = /\.gen$/i.test(file.name);
-  if (!isProgram && !isRace) return false;
+  const isProgram = /^meetprog\.html?$/i.test(file.name), isRace = /\.gen$/i.test(file.name), isLog = LOG_NAME.test(file.name);
+  if (!isProgram && !isRace && !isLog) return false;
   const have = S.files[file.name];
   if (have && have.modified === file.lastModified && have.size === file.size) return false;
   const text = new TextDecoder('windows-1252').decode(await file.arrayBuffer());
-  S.files[file.name] = { modified: file.lastModified, size: file.size, ...(isRace ? { text } : {}) };
+  S.files[file.name] = { modified: file.lastModified, size: file.size, ...(isProgram ? {} : { text }) };
   if (isProgram) {
     const program = parseProgram(text);
     const before = S.program;
@@ -42,7 +44,7 @@ async function scan() {
   if (!folder) return;
   try {
     let changed = false;
-    for await (const h of folder.values()) if (h.kind === 'file' && /\.gen$|^meetprog\.html?$/i.test(h.name)) changed = (await take(await h.getFile())) || changed;
+    for await (const h of folder.values()) if (h.kind === 'file' && WANTED.test(h.name)) changed = (await take(await h.getFile())) || changed;
     $('state').textContent = `Watching “${folder.name}” · ${new Date().toLocaleTimeString()}`;
     if (changed) { save(); render(); }
   } catch {
@@ -70,7 +72,7 @@ const idb = (mode, run) => new Promise((done, fail) => {
 const note = (text) => { $('note').textContent = text; $('note').hidden = !text; };
 const load = async (files) => {
   let found = 0;
-  for (const f of files) if (/\.gen$|^meetprog\.html?$/i.test(f.name)) { found++; await take(f); }
+  for (const f of files) if (WANTED.test(f.name)) { found++; await take(f); }
   save(); render();
   return found;
 };
@@ -93,14 +95,14 @@ $('whole').onchange = async (e) => {
   e.target.value = '';
   $('state').textContent = `Read once · ${new Date().toLocaleTimeString()}`;
   note(found ? 'This browser cannot keep watching a folder, so these are the files as they are now. Choose the folder again to refresh. On the meet laptop, use Chrome or Edge.'
-    : 'No Time Drops race files or MeetProg.htm in that folder.');
+    : 'No Time Drops files in that folder.');
 };
 $('again').onclick = async () => {
   const handle = await idb('readonly', (s) => s.get('folder')).catch(() => null);
   if (handle && (await handle.requestPermission({ mode: 'read' })) === 'granted') watch(handle);
 };
 $('files').onchange = async (e) => {
-  note(await load([...e.target.files]) ? '' : 'None of those are Time Drops race files (.gen) or MeetProg.htm.');
+  note(await load([...e.target.files]) ? '' : 'None of those are Time Drops race files (.gen), MeetProg.htm or session logs.');
   e.target.value = '';
 };
 $('results').onchange = async (e) => {
@@ -132,7 +134,8 @@ $('views').onclick = (e) => {
 const heatsNow = () => {
   const files = Object.entries(S.files).filter(([, f]) => f.text !== undefined).map(([name, f]) => ({ name, text: f.text, modified: f.modified }));
   const { races, unread } = readRaces(files, S.since);
-  return { heats: buildHeats(S.program, races, S.rulings), unread };
+  const program = withLogs(S.program, files.filter((f) => LOG_NAME.test(f.name)), S.since);
+  return { heats: buildHeats(program, races, S.rulings), unread };
 };
 
 function rule(key, change) {
@@ -215,6 +218,9 @@ function render() {
   $('since').value = S.since;
   $('grouping').value = S.grouping;
   if (S.program) $('meet').textContent = `${S.program.meet} · ${S.program.session || ''}. ${heats.filter((h) => h.swum).length} of ${heats.length} heats swum.${unread.length ? ` Could not read: ${unread.join(', ')}` : ''}`;
+  const nameless = [...new Set(heats.filter((h) => h.swum && h.rows.every((r) => !r.name)).map((h) => h.event))];
+  $('names').hidden = !nameless.length;
+  $('names').textContent = nameless.length ? `No names for event${nameless.length > 1 ? 's' : ''} ${nameless.join(', ')}. MeetProg.htm only holds the latest session. Add that session’s Time Drops log (its “results.txt” file) to fill them in.` : '';
   renderHeats(heats);
   renderPlaces(heats);
   renderCompare(heats);

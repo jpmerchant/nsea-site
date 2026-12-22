@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { parseProgram, mergeProgram, readRaces, buildHeats, eventResults, parseCl2, compare, unzip, toCs, fmtCs } from '../public/admin/meetmgr/lib/shadow.mjs';
+import { parseProgram, parseLog, withLogs, mergeProgram, readRaces, buildHeats, eventResults, parseCl2, compare, unzip, toCs, fmtCs } from '../public/admin/meetmgr/lib/shadow.mjs';
 
 const program = `<html><body><pre>
 Licensed to Test Team              HY-TEK's MEET MANAGER 8.0 1/8/2027 06:55 AM
@@ -90,4 +90,19 @@ test('reads a zip', async () => {
   const zip = Buffer.concat([local, name, data, dir, name, end]);
   const files = await unzip(zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.length));
   assert.deepEqual(files, [{ name: 'a.cl2', text: body.toString() }]);
+});
+
+test('session logs name the heats the heat sheet no longer has', () => {
+  const log = [
+    'Event #0   Heat 0    Race 1     Test Event   (Start: 5:13:00 PM)', '   1      1  TEST          15.78    15.77     15.79',
+    'Event #1   Heat 2    Race 3     Mixed 12 & Under 200 Yard IM    (Start: 5:38:52 PM)', '', 'LANE  PLACE  NAME    TIME   A   B   C',
+    '   1      0  NS                0.00', '   2      1  Shore, Sandy   3:01.64  3:01.61   3:01.67', '   3      0  Gull, Gus    0.00',
+  ].join('\r\n');
+  assert.deepEqual(parseLog(log).heats, { '1-2': { 2: 'Shore, Sandy', 3: 'Gull, Gus' } });
+  const merged = withLogs(parseProgram(program), [{ name: '2027-01-08-Friday-PM-results.txt', text: log }], '2027-01-08');
+  assert.equal(merged.events[1], 'Mixed 12 & Under 200 Yard IM');
+  assert.deepEqual(merged.heats['1-2'].lanes[2], { name: 'Shore, Sandy', sex: 'F', age: 9 });
+  assert.deepEqual(merged.heats['1-2'].lanes[3], { name: 'Gull, Gus', sex: '', age: null });
+  assert.ok(merged.heats['10-1']);
+  assert.equal(withLogs(null, [{ name: '2026-05-30-results.txt', text: log }], '2027-01-08'), null);
 });
