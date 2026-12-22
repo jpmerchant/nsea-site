@@ -39,6 +39,11 @@ export function parseProgram(html) {
       continue;
     }
     if (!heat) continue;
+    // A relay lane lists the team and the relay's letter, with no swimmers: “3  Some Club-NC  X0  'A'   NT”.
+    if ((m = line.match(/^\s{0,3}(\d{1,2})\s{2}(\S.*?)\s+(?:[A-Z]\d{1,3}\s+)?'([A-Z])'\s+(NT|NS|[BXJ]?(?:\d{1,2}:)?\d{1,2}\.\d{2})/))) {
+      heat.lanes[+m[1]] = { name: `Relay ${m[3]}`, sex: '', age: null, team: m[2].trim(), seed: toCs(m[4].replace(/^[BXJ]/, '')) };
+      continue;
+    }
     if ((m = line.match(/^\s{0,3}(\d{1,2})\s{2}(\S.*?)\s+([MFWBG]?)(\d{1,2})\s+(\S.*?)\s+(NT|NS|[BXJ]?(?:\d{1,2}:)?\d{1,2}\.\d{2})[YLS]?(?:\s+\S+)*\s*$/))) {
       const sex = { M: 'M', B: 'M', F: 'F', W: 'F', G: 'F' }[m[3]] || '';
       heat.lanes[+m[1]] = { name: m[2].trim(), sex, age: +m[4], team: m[5].trim(), seed: toCs(m[6].replace(/^[BXJ]/, '')) };
@@ -88,7 +93,12 @@ export function withLogs(program, logs, since = '') {
     for (const [key, names] of Object.entries(log.heats)) {
       if (program?.heats[key]) continue;
       const [event, heat] = key.split('-').map(Number);
-      heats[key] = { event, heat, of: null, lanes: Object.fromEntries(Object.entries(names).map(([lane, name]) => [lane, { name, sex: known[name]?.sex || '', age: known[name]?.age ?? null, team: known[name]?.team || '' }])) };
+      const relay = /relay/i.test(events[event] || '');
+      heats[key] = { event, heat, of: null, lanes: Object.fromEntries(Object.entries(names).map(([lane, name]) => {
+        const r = relay && /^(.*?)(?:\s+X\d+)?\s+([A-Z])$/.exec(name); // a log writes a relay as “BAC X0 B”
+        return [lane, r ? { name: `Relay ${r[2]}`, sex: '', age: null, team: r[1].trim() }
+          : { name, sex: known[name]?.sex || '', age: known[name]?.age ?? null, team: known[name]?.team || '' }];
+      })) };
     }
   }
   return { ...program, events, heats };
@@ -155,17 +165,31 @@ export function eventResults(heats, grouping = 'age') {
   return [...events.values()].map((e) => ({ event: e.event, title: e.title, groups: rank(e.rows, { groupBy: GROUPINGS[grouping] }) }));
 }
 
-// Meet Manager's results file (.cl2, SDIF D0 records). `group` is its event number with the award sub-event
-// letter, such as "16B". Keyed "event-heat-lane".
+// Meet Manager's results file (.cl2): D0 records are individual swims, E0 records are relays, and the F0 records
+// after an E0 are its swimmers. `group` is the event number with the award sub-event letter, such as "16B".
+// Keyed "event-heat-lane".
 export function parseCl2(text) {
   const out = {};
+  let relay = null;
   for (const l of String(text).split(/\r?\n/)) {
-    if (!l.startsWith('D0')) continue;
-    const group = l.slice(72, 76).trim(), event = parseInt(group, 10);
-    const heat = parseInt(l.slice(128, 130), 10), lane = parseInt(l.slice(130, 132), 10);
+    if (l.startsWith('F0') && relay) {
+      const leg = +l[78]; // 1 to 4; alternates have no number here
+      if (leg >= 1 && leg <= 8) relay.swimmers[leg - 1] = l.slice(22, 50).trim();
+      continue;
+    }
+    const isRelay = l.startsWith('E0');
+    if (isRelay) relay = null;
+    else if (l.startsWith('D0')) relay = null;
+    else continue;
+    // The two record types hold the same fields at different places.
+    const at = isRelay ? { group: 26, time: 72, heat: 85, lane: 87, place: 92 } : { group: 72, time: 115, heat: 128, lane: 130, place: 135 };
+    const group = l.slice(at.group, at.group + 4).trim(), event = parseInt(group, 10);
+    const heat = parseInt(l.slice(at.heat, at.heat + 2), 10), lane = parseInt(l.slice(at.lane, at.lane + 2), 10);
     if (!event || !heat || !lane) continue;
-    const final = l.slice(115, 123).trim(), time = toCs(final);
-    out[`${event}-${heat}-${lane}`] = { group, time, status: time ? 'OK' : final || 'NS', place: parseInt(l.slice(135, 138), 10) || null, name: l.slice(11, 39).trim() };
+    const final = l.slice(at.time, at.time + 8).trim(), time = toCs(final);
+    const row = { group, time, status: time ? 'OK' : final || 'NS', place: parseInt(l.slice(at.place, at.place + 3), 10) || null, name: isRelay ? `Relay ${l[11]}` : l.slice(11, 39).trim() };
+    if (isRelay) { row.swimmers = []; relay = row; }
+    out[`${event}-${heat}-${lane}`] = row;
   }
   return out;
 }

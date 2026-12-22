@@ -106,3 +106,21 @@ test('session logs name the heats the heat sheet no longer has', () => {
   assert.ok(merged.heats['10-1']);
   assert.equal(withLogs(null, [{ name: '2026-05-30-results.txt', text: log }], '2027-01-08'), null);
 });
+
+test('relays: team and letter from the heat sheet or log, swimmers from the results file', () => {
+  const sheet = parseProgram([
+    'Event 2  Mixed 11-99 200 Yard Freestyle Relay', 'Heat 1 of 1 Timed Finals  Starts at 06:03 PM',
+    "  1  Some Club-NC  X0  'C'                 NT", "  3  Other Club-NC  'A'              1:45.42",
+  ].join('\n'));
+  assert.deepEqual(sheet.heats['2-1'].lanes[1], { name: 'Relay C', sex: '', age: null, team: 'Some Club-NC', seed: null });
+  assert.deepEqual(sheet.heats['2-1'].lanes[3], { name: 'Relay A', sex: '', age: null, team: 'Other Club-NC', seed: 10542 });
+  const log = 'Event #5   Heat 1    Race 5     Mixed 11 & Over 200 Yard Medley Relay    (Start: 6:04:03 PM)\n   2      1  BAC X0 B          1:51.95  1:51.99   1:51.92';
+  const merged = withLogs(null, [{ name: 'results.txt', text: log }]);
+  assert.deepEqual(merged.heats['5-1'].lanes[2], { name: 'Relay B', sex: '', age: null, team: 'BAC' });
+  const rec = (start, fields) => { const l = Array(160).fill(' '); for (const [at, s] of [[0, start], ...fields]) [...s].forEach((c, i) => { l[at + i] = c; }); return l.join(''); };
+  const theirs = parseCl2([
+    rec('E0', [[11, 'A'], [26, '  2 '], [72, ' 1:45.42'], [85, ' 1'], [87, ' 3'], [92, '  1']]),
+    rec('F0', [[22, 'Reef, Rocco'], [78, '2']]), rec('F0', [[22, 'Shore, Sandy'], [78, '1']]), rec('F0', [[22, 'Spare, Sam'], [78, 'A']]),
+  ].join('\r\n'));
+  assert.deepEqual(theirs['2-1-3'], { group: '2', time: 10542, status: 'OK', place: 1, name: 'Relay A', swimmers: ['Shore, Sandy', 'Reef, Rocco'] });
+});
