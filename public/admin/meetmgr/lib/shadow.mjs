@@ -41,7 +41,7 @@ export function parseProgram(html) {
     if (!heat) continue;
     if ((m = line.match(/^\s{0,3}(\d{1,2})\s{2}(\S.*?)\s+([MFWBG]?)(\d{1,2})\s+(\S.*?)\s+(NT|NS|[BXJ]?(?:\d{1,2}:)?\d{1,2}\.\d{2})[YLS]?(?:\s+\S+)*\s*$/))) {
       const sex = { M: 'M', B: 'M', F: 'F', W: 'F', G: 'F' }[m[3]] || '';
-      heat.lanes[+m[1]] = { name: m[2].trim(), sex, age: +m[4], seed: toCs(m[6].replace(/^[BXJ]/, '')) };
+      heat.lanes[+m[1]] = { name: m[2].trim(), sex, age: +m[4], team: m[5].trim(), seed: toCs(m[6].replace(/^[BXJ]/, '')) };
     }
   }
   return out;
@@ -88,7 +88,7 @@ export function withLogs(program, logs, since = '') {
     for (const [key, names] of Object.entries(log.heats)) {
       if (program?.heats[key]) continue;
       const [event, heat] = key.split('-').map(Number);
-      heats[key] = { event, heat, of: null, lanes: Object.fromEntries(Object.entries(names).map(([lane, name]) => [lane, { name, sex: known[name]?.sex || '', age: known[name]?.age ?? null }])) };
+      heats[key] = { event, heat, of: null, lanes: Object.fromEntries(Object.entries(names).map(([lane, name]) => [lane, { name, sex: known[name]?.sex || '', age: known[name]?.age ?? null, team: known[name]?.team || '' }])) };
     }
   }
   return { ...program, events, heats };
@@ -129,7 +129,7 @@ export function buildHeats(program, races, rulings = {}) {
       if (race && !who && sheet) flags.push('empty-lane');
       if (race && t.time === null && !r.status) flags.push('no-time');
       const status = r.status || (t.time !== null ? 'OK' : race ? 'NS' : '');
-      return { key: `${key}-${lane}`, event, heat, lane, name: who?.name || '', age: who?.age ?? null, sex: who?.sex || '', buttons: timed?.buttons || [], primary: t.primary, watch, time: t.time, source: t.source, status, code: r.code || '', flags };
+      return { key: `${key}-${lane}`, event, heat, lane, name: who?.name || '', age: who?.age ?? null, sex: who?.sex || '', team: who?.team || '', buttons: timed?.buttons || [], primary: t.primary, watch, time: t.time, source: t.source, status, code: r.code || '', flags };
     });
     return { key, event, heat, of: sheet?.of || null, title: program?.events[event] || '', swum: !!race, runs: race?.runs || 0, rows };
   }).sort((a, b) => a.event - b.event || a.heat - b.heat);
