@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSEA Swim — Weekly Newsletter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal:#008675; --teal-dark:#006A5C; --coral:#ee492f; --coral-light:#FCE7E3;
+    --gray:#676d70; --gray-light:#9BA0A3; --line:#E4E7E8; --ink:#1B2325; --panel:#FAFBFB; --white:#FFFFFF;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:#EEF1F1;font-family:'Inter',sans-serif;color:var(--ink);}
+  .page{max-width:800px;margin:0 auto;padding:32px 16px;}
+  .sheet{background:var(--white);border-radius:10px;padding:40px 44px 32px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .header{display:flex;gap:20px;align-items:flex-start;}
+  .logo{width:76px;height:76px;flex-shrink:0;}
+  .eyebrow{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:4px;}
+  h1{font-family:'Oswald',sans-serif;font-weight:600;font-size:34px;margin:0 0 4px;color:var(--ink);}
+  .date{font-size:14px;color:var(--gray);margin-bottom:14px;}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;}
+  .pill-link{font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--teal);border:1px solid var(--teal);border-radius:20px;padding:5px 14px;text-decoration:none;background:var(--white);}
+  hr.divider{border:none;border-top:2px solid var(--coral);margin:22px 0 26px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:28px;}
+  .label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray);font-weight:700;margin-bottom:10px;}
+  .doc-pills{display:flex;flex-wrap:wrap;gap:10px;}
+  .doc-pill{font-size:13px;font-weight:500;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 12px;background:var(--white);}
+  h2{font-family:'Oswald',sans-serif;font-weight:600;font-size:24px;text-transform:uppercase;letter-spacing:.01em;margin:0 0 14px;padding-left:12px;border-left:4px solid var(--coral);color:var(--ink);}
+  .section{margin-bottom:30px;}
+  .cat-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray);font-weight:700;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line);}
+  .cat-label:first-of-type{margin-top:0;}
+  .tent{font-family:'Space Mono',monospace;font-size:10px;font-weight:700;color:var(--gray);background:var(--line);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle;}
+  .event-row{display:flex;align-items:center;gap:18px;border-left:3px solid var(--teal);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:4px;padding:12px 16px;margin-bottom:8px;background:var(--white);}
+  .event-date{font-family:'Space Mono',monospace;font-weight:700;font-size:13px;color:var(--teal);width:100px;flex-shrink:0;letter-spacing:.02em;}
+  .event-desc{flex:1;font-size:14.5px;color:var(--ink);}
+  .badge{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;color:var(--coral);background:var(--coral-light);border-radius:14px;padding:4px 10px;white-space:nowrap;}
+  .cal-row{display:flex;gap:18px;padding:10px 2px;border-bottom:1px solid var(--line);}
+  .cal-row:last-child{border-bottom:none;}
+  .cal-date{font-family:'Space Mono',monospace;font-weight:700;font-size:13px;color:var(--teal);width:100px;flex-shrink:0;}
+  .cal-desc{font-size:14.5px;color:var(--ink);}
+  .cal-list{margin:6px 0 2px;padding-left:18px;font-size:13.5px;color:var(--gray);line-height:1.6;}
+  .cal-list a{color:var(--teal);font-weight:600;}
+  .event-links{margin-top:6px;font-size:12px;}
+  .event-links a{color:var(--teal);font-weight:600;text-decoration:none;margin-right:14px;}
+  .event-links a:hover{text-decoration:underline;}
+  .event-main{flex:1;}
+  .cal-link-row{display:flex;align-items:center;gap:18px;padding:11px 2px;border-bottom:1px solid var(--line);}
+  .cal-link-row:last-child{border-bottom:none;}
+  .cal-link-label{font-family:'Space Mono',monospace;font-weight:700;font-size:13px;color:var(--teal);width:100px;flex-shrink:0;}
+  .cal-link-row a{color:var(--ink);font-weight:600;}
+  .pgm-note{font-size:12.5px;color:var(--gray);font-style:italic;margin:0 0 10px;}
+  .event-loc{font-size:12px;color:var(--gray);margin-top:2px;}
+  .sched-footnote{font-size:12px;color:var(--gray);margin-top:10px;padding-top:10px;border-top:1px solid var(--line);line-height:1.5;}
+  .bday-pills{display:flex;flex-wrap:wrap;gap:10px;}
+  .bday-pill{font-size:13px;font-weight:600;color:var(--coral);background:var(--coral-light);border-radius:20px;padding:6px 14px;}
+  table.sched{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table.sched th{background:var(--teal);color:var(--white);font-family:'Space Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:9px 6px;text-align:center;font-weight:700;}
+  table.sched th.group-h{text-align:left;padding-left:12px;}
+  table.sched td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);}
+  table.sched td.group{text-align:left;padding-left:12px;font-family:'Oswald',sans-serif;font-weight:600;color:var(--teal);text-transform:uppercase;font-size:13px;}
+  table.sched td.ampm{font-family:'Space Mono',monospace;font-size:11px;color:var(--gray);text-transform:uppercase;}
+  table.sched td.off{color:var(--gray-light);font-style:italic;}
+  table.sched td.event-hl{color:var(--coral);font-weight:700;}
+  table.sched tr:nth-child(even) td{background:var(--panel);}
+  .reminders{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .card{border:1px solid var(--line);border-radius:8px;padding:16px 18px;background:var(--white);}
+  .card h3{font-family:'Oswald',sans-serif;font-weight:600;font-size:17px;text-transform:uppercase;margin:0 0 8px;color:var(--ink);}
+  .card p{font-size:13.5px;color:var(--gray);line-height:1.5;margin:0;}
+  .card a{color:var(--teal);font-weight:600;}
+  .card.full{grid-column:1 / -1;}
+  .card ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--gray);line-height:1.7;}
+  .footer-sponsors{text-align:center;border-top:1px solid var(--line);padding-top:20px;margin-top:6px;}
+  .footer-label{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray-light);margin-bottom:10px;}
+  .sponsor-links{font-size:13px;}
+  .sponsor-links a{color:var(--ink);text-decoration:none;font-weight:600;}
+  .sponsor-links span{color:var(--line);margin:0 8px;}
+  .quick-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;}
+  .qt{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:10px;background:var(--teal);color:var(--white);text-decoration:none;}
+  .qt:nth-child(2){background:var(--teal-dark);}
+  .qt-icon{flex-shrink:0;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;color:var(--white);}
+  .qt-text{flex:1;display:flex;flex-direction:column;gap:2px;}
+  .qt-label{font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#CFEAE6;}
+  .qt-title{font-family:'Oswald',sans-serif;font-weight:600;font-size:17px;text-transform:uppercase;letter-spacing:.01em;line-height:1.2;}
+  .qt-arrow{font-size:18px;opacity:.8;}
+  .sched-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .foot-line{text-align:center;font-size:11.5px;color:var(--gray-light);margin-top:16px;}
+  @media (max-width:520px){
+    .sheet{padding:26px 18px;}
+    .reminders{grid-template-columns:1fr;}
+    .header{flex-direction:column;}
+    h1{font-size:26px;}
+    .event-row{flex-wrap:wrap;}
+  }
+  @media print{
+    @page{size:letter;margin:0.4in;}
+    body{background:var(--white);}
+    .page{max-width:none;padding:0;margin:0;}
+    .sheet{box-shadow:none;border-radius:0;padding:0;}
+    .section,.panel,.header,.card,table.sched,.bday-pills,.footer-sponsors{break-inside:avoid;page-break-inside:avoid;}
+    .event-row,.cal-row,.cal-link-row{break-inside:avoid;page-break-inside:avoid;}
+    h2,.cat-label{break-after:avoid;page-break-after:avoid;}
+    a{color:inherit;text-decoration:none;}
+    .pill-link,.event-links a,.cal-link-row a,.card a{text-decoration:underline;}
+    .qt{-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid;}
+    /* a long Meet Recap must be allowed to flow across pages (overrides .section break-avoid) */
+    .section.nsea-recap,.nsea-recap .rc-card{break-inside:auto;page-break-inside:auto;}
+  }
+
+  @media print{
+    .section.flow{break-inside:auto;page-break-inside:auto;}
+    .section{margin-bottom:20px;}
+    hr.divider{margin:16px 0 18px;}
+    .panel{padding:12px 16px;margin-bottom:18px;}
+    .event-row{padding:8px 14px;margin-bottom:6px;}
+    table.sched td{padding:5px 6px;}
+    table.sched th{padding:6px 6px;}
+    .card{padding:12px 16px;}
+    table.sched td{padding:3px 6px;}
+    .nsea-news .sn-item{padding:8px 12px;margin-bottom:6px;}
+    .nsea-att .na-card{padding:8px 12px;margin-bottom:8px;}
+    .nsea-road .rd-card{padding:10px 14px;}
+    h2{margin-bottom:10px;}
+    .qt{padding:10px 16px;}
+    .qt-icon{width:38px;height:38px;}
+    .footer-sponsors{padding-top:12px;margin-top:0;}
+    .foot-line{margin-top:8px;}
+    .sched-footnote{margin-top:6px;padding-top:6px;}
+  }
+</style>
+<style>@media print{.section{margin-bottom:16px}table.sched{font-size:12.5px}table.sched td{padding:3px 5px}.footer-label{margin-bottom:4px}.nsea-recap h2,.nsea-recap .rc-sub{break-after:avoid;page-break-after:avoid}.section.nsea-recap{break-before:page;page-break-before:always}.nsea-recap .rc-card,.nsea-recap .rc-pair,.nsea-recap figure{break-inside:avoid;page-break-inside:avoid}.section.nsea-news{break-inside:auto;page-break-inside:auto}.nsea-news .sn-item{break-inside:avoid;page-break-inside:avoid}.nsea-recap .rc-sub{margin-bottom:8px}.nsea-recap .rc-card,.nsea-recap .rc-pair{margin-top:8px !important}.nsea-recap .rc-stats{margin-bottom:10px}.nsea-recap .rc-agc-box{margin-bottom:8px;padding:12px 18px}.nsea-recap .rc-foot{margin:4px 0}.nsea-news .sn-lead{break-after:avoid;page-break-after:avoid}.foot-line{margin-top:6px}table.sched th{padding:6px 5px}hr.divider{margin:14px 0 16px}.panel{margin-bottom:16px;padding:12px 16px}.footer-sponsors{padding-top:10px;margin-top:0;break-inside:auto;page-break-inside:auto;break-before:avoid;page-break-before:avoid}.section.quick-tiles:last-of-type{margin-bottom:8px}.qt{padding:9px 14px}.qt-icon{width:34px;height:34px}.card{padding:10px 14px}.wk-note{margin-top:3px}}</style>
+<style>
+:root{--teal:#0f6b4f;--teal-dark:#0b4d39;--coral:#b3202a;--coral-light:#fbe9e9}
+body{background:#0b4d39}
+.xm-banner{margin-bottom:22px;border-radius:8px;overflow:hidden;line-height:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+hr.divider{border:none;height:6px;border-radius:3px;background:repeating-linear-gradient(135deg,#b3202a 0 10px,#fff 10px 16px,#0f6b4f 16px 26px,#fff 26px 32px);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h2{color:var(--teal-dark)}
+.xm-cta{border-radius:10px;padding:16px 20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:14px;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.xm-ice{background:#eaf4fb;border:2px solid #8cc3e6}
+.xm-red{background:#fbe9e9;border:2px dashed #b3202a;margin-bottom:28px}
+.xm-main{flex:1;min-width:240px}
+.xm-eyebrow{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#0b4d39;margin-bottom:2px}
+.xm-title{font-family:'Oswald',sans-serif;font-weight:600;font-size:23px;text-transform:uppercase;line-height:1.15;color:#b3202a;margin:0 0 6px}
+.xm-ice .xm-title{color:#14507a}
+.xm-text{font-size:13.5px;line-height:1.5;margin:0;color:#1B2325}
+.xm-btns{display:flex;flex-direction:column;gap:8px}
+.xm-btn{background:#b3202a;color:#fff !important;border:1px solid #b3202a;text-decoration:none !important;font-family:'Space Mono',monospace;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:20px;padding:9px 18px;white-space:nowrap;text-align:center}
+.xm-ice .xm-btn{background:#14507a;border-color:#14507a}
+.xm-btn.alt{background:#fff !important;color:#b3202a !important}
+.xm-ice .xm-btn.alt{color:#14507a !important}
+table.sched th{background:#0b4d39}
+.nsea-pcal{border-left-color:#0f6b4f !important}
+@media (max-width:520px){.xm-btns{width:100%}}
+@media print{body{background:#fff}.xm-banner{margin-bottom:12px}.xm-cta{margin-bottom:10px;padding:12px 16px}.xm-red{margin-bottom:16px}
+.xm-banner{width:88%;margin-left:auto;margin-right:auto}.section{margin-bottom:12px !important}h2{margin-bottom:8px;font-size:21px}.event-row{padding:7px 14px;margin-bottom:5px}.cat-label{margin:8px 0 5px}.cal-row{padding:6px 2px}.cal-list{line-height:1.4;margin:3px 0}.event-links{margin-top:3px}.card{padding:8px 14px !important}table.sched td{padding:2px 4px !important}.wk-note{margin:3px 0 0}.sched-footnote{margin-top:6px;padding-top:6px}.nsea-pcal{margin-top:8px !important;padding:7px 12px !important}.qt{padding:7px 14px !important}.sched-week{break-inside:avoid;page-break-inside:avoid}.footer-sponsors{break-before:avoid}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="sheet">
+
+    <!-- CHRISTMAS BANNER (per-issue theme) -->
+    <div class="xm-banner">
+      <svg viewBox="0 0 720 124" width="100%" role="img" aria-label="Merry Christmas from NSEA Swim">
+        <rect width="720" height="124" fill="#0b4d39"/>
+        <path d="M0 8 Q 40 30 80 8 Q 120 30 160 8 Q 200 30 240 8 Q 280 30 320 8 Q 360 30 400 8 Q 440 30 480 8 Q 520 30 560 8 Q 600 30 640 8 Q 680 30 720 8" fill="none" stroke="#cfd8d3" stroke-width="1.2"/><rect x="13.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="16.0" cy="24.0" rx="4.2" ry="6" fill="#e23b3b"/><rect x="37.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="40.0" cy="28.0" rx="4.2" ry="6" fill="#f2c14e"/><rect x="61.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="64.0" cy="24.0" rx="4.2" ry="6" fill="#4cc38a"/><rect x="93.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="96.0" cy="24.0" rx="4.2" ry="6" fill="#5ab0e8"/><rect x="117.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="120.0" cy="28.0" rx="4.2" ry="6" fill="#e23b3b"/><rect x="141.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="144.0" cy="24.0" rx="4.2" ry="6" fill="#f2c14e"/><rect x="173.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="176.0" cy="24.0" rx="4.2" ry="6" fill="#4cc38a"/><rect x="197.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="200.0" cy="28.0" rx="4.2" ry="6" fill="#5ab0e8"/><rect x="221.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="224.0" cy="24.0" rx="4.2" ry="6" fill="#e23b3b"/><rect x="253.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="256.0" cy="24.0" rx="4.2" ry="6" fill="#f2c14e"/><rect x="277.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="280.0" cy="28.0" rx="4.2" ry="6" fill="#4cc38a"/><rect x="301.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="304.0" cy="24.0" rx="4.2" ry="6" fill="#5ab0e8"/><rect x="333.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="336.0" cy="24.0" rx="4.2" ry="6" fill="#e23b3b"/><rect x="357.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="360.0" cy="28.0" rx="4.2" ry="6" fill="#f2c14e"/><rect x="381.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="384.0" cy="24.0" rx="4.2" ry="6" fill="#4cc38a"/><rect x="413.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="416.0" cy="24.0" rx="4.2" ry="6" fill="#5ab0e8"/><rect x="437.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="440.0" cy="28.0" rx="4.2" ry="6" fill="#e23b3b"/><rect x="461.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="464.0" cy="24.0" rx="4.2" ry="6" fill="#f2c14e"/><rect x="493.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="496.0" cy="24.0" rx="4.2" ry="6" fill="#4cc38a"/><rect x="517.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="520.0" cy="28.0" rx="4.2" ry="6" fill="#5ab0e8"/><rect x="541.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="544.0" cy="24.0" rx="4.2" ry="6" fill="#e23b3b"/><rect x="573.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="576.0" cy="24.0" rx="4.2" ry="6" fill="#f2c14e"/><rect x="597.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="600.0" cy="28.0" rx="4.2" ry="6" fill="#4cc38a"/><rect x="621.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="624.0" cy="24.0" rx="4.2" ry="6" fill="#5ab0e8"/><rect x="653.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="656.0" cy="24.0" rx="4.2" ry="6" fill="#e23b3b"/><rect x="677.5" y="19.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="680.0" cy="28.0" rx="4.2" ry="6" fill="#f2c14e"/><rect x="701.5" y="15.0" width="5" height="4" fill="#9aa5a0"/><ellipse cx="704.0" cy="24.0" rx="4.2" ry="6" fill="#4cc38a"/><g transform="translate(34,62)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-6" x2="0" y2="6" transform="rotate(0)"/><line x1="0" y1="-6" x2="0" y2="6" transform="rotate(60)"/><line x1="0" y1="-6" x2="0" y2="6" transform="rotate(120)"/></g><g transform="translate(96,84)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(0)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(60)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(120)"/></g><g transform="translate(150,56)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(0)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(60)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(120)"/></g><g transform="translate(585,58)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(0)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(60)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(120)"/></g><g transform="translate(640,86)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-6" x2="0" y2="6" transform="rotate(0)"/><line x1="0" y1="-6" x2="0" y2="6" transform="rotate(60)"/><line x1="0" y1="-6" x2="0" y2="6" transform="rotate(120)"/></g><g transform="translate(690,60)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(0)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(60)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(120)"/></g><g transform="translate(62,104)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(0)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(60)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(120)"/></g><g transform="translate(664,108)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(0)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(60)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(120)"/></g><g transform="translate(182,100)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(0)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(60)"/><line x1="0" y1="-4" x2="0" y2="4" transform="rotate(120)"/></g><g transform="translate(540,98)" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85"><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(0)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(60)"/><line x1="0" y1="-3" x2="0" y2="3" transform="rotate(120)"/></g>
+        <path d="M0 112 Q90 100 180 112 T360 112 T540 112 T720 112 V124 H0Z" fill="#fff"/>
+        <text x="360" y="75" text-anchor="middle" font-family="Oswald,sans-serif" font-weight="700" font-size="34" letter-spacing="2" fill="#fff">MERRY CHRISTMAS</text>
+        <text x="360" y="98" text-anchor="middle" font-family="'Space Mono',monospace" font-size="12" font-weight="700" letter-spacing="3" fill="#f2c14e">AND HAPPY HOLIDAYS FROM NSEA SWIM</text>
+      </svg>
+    </div>
+
+    <!-- HEADER -->
+    <div class="header">
+      <img class="logo" src="/assets/cdn/img/NEW_NSEA_Swim_Logo_-_Alex_Mojaverian-3-1920w.png" alt="NSEA Swim Sea Devils logo" onerror="this.style.display='none'">
+      <div class="header-text">
+        <div class="eyebrow">Weekly Newsletter</div>
+        <h1>NSEA Swim — Sea Devils</h1>
+        <div class="date">2026 – 2027 Season · Week of 12/24/2026</div>
+        <div class="pills">
+          <a class="pill-link" href="/" target="_blank">Website ↗</a>
+          <a class="pill-link" href="https://nseaswim.captyn.com" target="_blank">Captyn ↗</a>
+          <a class="pill-link" href="/families/newsletter/archive/" target="_blank">Newsletter Archive ↗</a>
+          <a class="pill-link" href="https://canva.link/yfffkdlhkd508pn" target="_blank">Foundation Newsletter ↗</a>
+        </div>
+      </div>
+    </div>
+    <hr class="divider">
+
+    <!-- ATTACHED DOCUMENTS (omit panel entirely if nothing attached that week) -->
+    <div class="panel">
+      <div class="label">Attached Documents</div>
+      <div class="doc-pills">
+        <div class="doc-pill">Full Newsletter</div>
+      </div>
+    </div>
+
+
+    <!-- POLAR PLUNGE CALL TO ACTION (per-issue) -->
+    <div class="section xm-cta xm-ice">
+      <div class="xm-main">
+        <div class="xm-eyebrow">Home meet · Sat, Jan 9 · Earl Jackson Pool</div>
+        <div class="xm-title">Sign Up for the Polar Plunge</div>
+        <p class="xm-text">Our intrasquad meet is for all groups. Warm-up is 3:30 PM and the meet starts at 4:15 PM. <strong>Sign-up closes Tue, 12/29 at 11 PM in Captyn, and there are no late entries.</strong></p>
+      </div>
+      <div class="xm-btns">
+        <a class="xm-btn" href="https://nseaswim.captyn.com/account/meets/cmxk8upd100nk5uobkgueo93e" target="_blank">Sign Up in Captyn &#8599;</a>
+        <a class="xm-btn alt" href="https://nseaswim.captyn.com/account/volunteers/cmxk9omp100ob5uobf1gycb0s" target="_blank">Volunteer &#8599;</a>
+      </div>
+    </div>
+
+    <!-- HOLIDAY WISHES CALL TO ACTION (current family wall) -->
+    <div class="section xm-cta xm-red">
+      <div class="xm-main">
+        <div class="xm-eyebrow">Family Wall · Open through Sat, Jan 9</div>
+        <div class="xm-title">Send Your Holiday Wishes</div>
+        <p class="xm-text">Our Merry Christmas and Happy New Year wall is open. Send a holiday wish to a teammate, a whole group, your coaches or the entire team, and see the notes from NSEA families as they're added.</p>
+      </div>
+      <div class="xm-btns">
+        <a class="xm-btn" href="https://beta.nseaswimteam.com/embeds/wall-form" target="_blank">Send a Holiday Wish &#8599;</a>
+        <a class="xm-btn alt" href="https://beta.nseaswimteam.com/embeds/wall" target="_blank">See the Wall &#8599;</a>
+      </div>
+    </div>
+
+    <!-- UPCOMING EVENTS & DEADLINES -->
+    <div class="section flow">
+      <h2>Upcoming Events &amp; Deadlines</h2>
+      <div class="cat-label">Meets</div>
+      <div class="event-row">
+        <div class="event-date">SAT, JAN 9</div>
+        <div class="event-main">
+          <div class="event-desc"><strong>2027 NSEA Swim Polar Plunge</strong></div>
+          <div class="event-loc">Earl Jackson Pool · Wilmington, NC · All groups</div>
+          <div class="event-links">
+            <a href="https://nseaswim.captyn.com/account/meets/cmxk8upd100nk5uobkgueo93e" target="_blank">Meet Sign Up</a>
+            <a href="https://nseaswim.captyn.com/account/volunteers/cmxk9omp100ob5uobf1gycb0s" target="_blank">Volunteer Sign Up</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=2027+NSEA+Swim+Polar+Plunge&amp;dates=20270109%2F20270110&amp;details=NSEA+Swim+intrasquad+meet.+Sign+up+in+Captyn+by+12%2F29%3A+https%3A%2F%2Fnseaswim.captyn.com%2Faccount%2Fmeets%2Fcmxk8upd100nk5uobkgueo93e&amp;location=Earl+Jackson+Pool%2C+750+Bess+St%2C+Wilmington%2C+NC+28401" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+        <div class="badge">Sign up by 12/29</div>
+      </div>
+      <div class="cat-label">Schedule</div>
+      <div class="event-row">
+        <div class="event-date">DEC 18–JAN 3</div>
+        <div class="event-main">
+          <div class="event-desc"><strong>Christmas / New Year's Practice Schedule &amp; Break</strong></div>
+          <div class="event-loc">All groups · See the practice schedule below and the holiday practice schedule sheet.</div>
+          <div class="event-links">
+            <a href="https://docs.google.com/spreadsheets/d/1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y/edit?usp=sharing" target="_blank">Holiday Practice Schedule</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Christmas+%2F+New+Year%27s+Practice+Schedule+%26+Break&amp;dates=20261218%2F20270104&amp;details=See+the+holiday+practice+schedule+sheet%3A+https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y%2Fedit%3Fusp%3Dsharing&amp;location=" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+      <div class="event-row">
+        <div class="event-date">MON, JAN 4</div>
+        <div class="event-main">
+          <div class="event-desc"><strong>The Normal Practice Schedule Starts Back Up</strong></div>
+          <div class="event-loc">All groups</div>
+          <div class="event-links">
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=NSEA+Swim%3A+normal+practice+schedule+starts+back+up&amp;dates=20270104%2F20270105&amp;details=The+normal+practice+schedule+starts+back+up+for+all+groups.&amp;location=" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+      <p class="pgm-note" style="margin-top:10px;break-before:avoid;page-break-before:avoid">Events are pulled from events.nseaswimteam.com (next 30 days).</p>
+    </div>
+
+    <!-- AROUND SWIMMING (approved items) -->
+    <style>
+.nsea-news{font-family:'Inter',system-ui,sans-serif;color:#1B2325}
+.nsea-news *{box-sizing:border-box}
+.nsea-news .sn-lead{font-size:13px;color:#676d70;margin:0 0 12px}
+.nsea-news .sn-item{display:flex;gap:16px;padding:12px 14px;border:1px solid #E4E7E8;border-left:3px solid #008675;border-radius:4px;margin-bottom:8px;background:#fff}
+.nsea-news .sn-item.hl{border-left-color:#ee492f;background:#FFF8F6}
+.nsea-news .sn-when{font-family:'Space Mono',monospace;font-weight:700;font-size:12.5px;color:#008675;width:96px;flex-shrink:0;letter-spacing:.02em}
+.nsea-news .sn-item.hl .sn-when{color:#ee492f}
+.nsea-news .sn-body{flex:1;min-width:0}
+.nsea-news .sn-head{font-size:14.5px;font-weight:600;margin:0 0 3px}
+.nsea-news .sn-text{font-size:13.5px;color:#676d70;line-height:1.5;margin:0}
+.nsea-news .sn-text b{color:#1B2325}
+.nsea-news .sn-links{margin-top:6px;font-size:12px}
+.nsea-news .sn-links a{color:#008675;font-weight:600;text-decoration:none;margin-right:14px;display:inline-block}
+.nsea-news .sn-io{display:block;margin-top:4px;font-size:12px;color:#9BA0A3;font-style:italic}
+.nsea-news .sn-src{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#9BA0A3;margin-top:5px}
+@media (max-width:520px){.nsea-news .sn-item{flex-direction:column;gap:4px}.nsea-news .sn-when{width:auto}}
+@media print{
+  .section.nsea-news{break-inside:auto;page-break-inside:auto}
+  .nsea-news .sn-item{break-inside:avoid;page-break-inside:avoid}
+  .nsea-news .sn-links a{text-decoration:underline}
+}
+</style>
+<div class="section nsea-news">
+  <h2>Around Swimming</h2>
+  <div class="sn-item">
+    <div class="sn-when">TUE, JAN 12</div>
+    <div class="sn-body">
+      <div class="sn-head">NC Athlete Mental Health Call</div>
+      <p class="sn-text">NC Swimming athletes are hosting a Zoom session at 8:00 PM on the importance of talking about mental health, with a special guest. Everyone is welcome.</p>
+      <div class="sn-links"><a href="https://zoom.us/j/95095161758?pwd=f1obXo8wTYBfHwb6VTNte0eFEJjOZD.1" target="_blank">Join on Zoom</a></div>
+      <div class="sn-src">Source: NC Swimming · Talk It Up Tuesday</div>
+    </div>
+  </div>
+  <div class="sn-item">
+    <div class="sn-when">NOW OPEN</div>
+    <div class="sn-body">
+      <div class="sn-head">The Road to the 2028 Olympic Trials</div>
+      <p class="sn-text">The qualifying window for the U.S. Olympic Team Trials in swimming is open: times count from Dec 2, 2026 through May 30, 2028. Trials are June 9–17, 2028 at Lucas Oil Stadium in Indianapolis.</p>
+      <div class="sn-links"><a href="https://usaswimming.org/TRIALS" target="_blank">Trials Information</a></div>
+      <div class="sn-src">Source: USA Swimming · Lane Lines</div>
+    </div>
+  </div>
+  <div class="sn-item">
+    <div class="sn-when">STARTS JAN 1</div>
+    <div class="sn-body">
+      <div class="sn-head">New Prohibited Substance List for 2027</div>
+      <p class="sn-text">The 2027 World Anti-Doping Code and Prohibited List take effect Jan 1. Athletes should check every medication, over-the-counter and prescription, before taking it.</p>
+      <div class="sn-links"><a href="https://www.globaldro.com/" target="_blank">Check a Medication (GlobalDRO)</a><a href="https://www.usada.org/" target="_blank">USADA</a></div>
+      <div class="sn-src">Source: USA Swimming · Lane Lines</div>
+    </div>
+  </div>
+</div>
+
+    <!-- VOLUNTEER OPPORTUNITIES -->
+    <div class="section flow">
+      <h2>Volunteer Opportunities</h2>
+      <div class="cal-row">
+        <div class="cal-date">SAT, JAN 9</div>
+        <div class="event-main">
+          <div class="cal-desc"><strong>Polar Plunge Meet Volunteers</strong> — help run our home intrasquad meet at Earl Jackson Pool. Volunteer by Fri, 1/8.</div>
+          <div class="event-links">
+            <a href="https://nseaswim.captyn.com/account/volunteers/cmxk9omp100ob5uobf1gycb0s" target="_blank">Volunteer Sign Up</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Volunteer%3A+2027+NSEA+Swim+Polar+Plunge&amp;dates=20270109%2F20270110&amp;details=Volunteer+sign+up%3A+https%3A%2F%2Fnseaswim.captyn.com%2Faccount%2Fvolunteers%2Fcmxk9omp100ob5uobf1gycb0s&amp;location=Earl+Jackson+Pool%2C+750+Bess+St%2C+Wilmington%2C+NC+28401" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+      <div class="cal-row">
+        <div class="cal-date">SAT, FEB 27</div>
+        <div class="event-main">
+          <div class="cal-desc"><strong>Marathon Aid Station #5</strong> <span style="color:var(--gray);">· NSEA Swim Foundation</span>
+            <ul class="cal-list"><li>6:30–10:30 AM on McRae Street near the Boys &amp; Girls Club and DC Virgo</li><li>Help us host the aid station for the marathon and half marathon</li><li>Task password: <strong>water</strong></li></ul></div>
+          <div class="event-links">
+            <a href="https://runsignup.com/Race/Volunteer/NC/Wilmington/WilmingtonMarathon#76173" target="_blank">Volunteer Sign Up</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Marathon+Aid+Station+%235+%28NSEA+volunteers%29&amp;dates=20270227T063000%2F20270227T103000&amp;details=Help+host+aid+station+%235+for+the+marathon+and+half+marathon.+Task+password%3A+water.+Sign+up%3A+https%3A%2F%2Frunsignup.com%2FRace%2FVolunteer%2FNC%2FWilmington%2FWilmingtonMarathon%2376173&amp;location=McRae+St+near+the+Boys+and+Girls+Club%2C+Wilmington%2C+NC" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AMERICAN RED CROSS TRAINING -->
+    <div class="section flow">
+      <h2>American Red Cross Training</h2>
+      <div class="reminders">
+        <div class="card full">
+          <h3>February Lifeguard Training</h3>
+          <ul class="cal-list">
+            <li><strong>Dates:</strong> February 26th–28th</li>
+            <li><strong>Times:</strong> Friday 4:30–8PM, Saturday and Sunday 8:30AM–6PM</li>
+            <li><strong>Cost:</strong> $250</li>
+          </ul>
+          <div class="event-links">
+            <a href="https://www.signupgenius.com/go/4090A4AACAA29ABF94-68050587-february#/" target="_blank">Register Here</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=American+Red+Cross+Lifeguard+Training&amp;dates=20270226%2F20270301&amp;details=Friday+4%3A30-8PM%2C+Saturday+and+Sunday+8%3A30AM-6PM.+Cost+%24250.+Register%3A+https%3A%2F%2Fwww.signupgenius.com%2Fgo%2F4090A4AACAA29ABF94-68050587-february%23%2F&amp;location=" target="_blank">+ Add to Calendar</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WEEKLY SCHEDULE (two weeks, from the Practice Schedule module, approved changes) -->
+    <style>.wk-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray);font-weight:700;margin:14px 0 6px}.wk-note{font-size:12px;color:var(--gray);margin:6px 0 0;line-height:1.45}
+    @media print{.sched-week{break-inside:avoid;page-break-inside:avoid}.wk-label{margin:8px 0 4px}}</style>
+    <div class="section flow">
+      <h2>Practice Schedule — Next Two Weeks</h2>
+      <div class="sched-week">
+      <div class="wk-label" style="margin-top:0">Week 1 · Dec 28 – Jan 3 · New Year holiday schedule</div>
+      <div class="sched-wrap"><table class="sched">
+        <tr>
+          <th class="group-h">Group</th><th></th>
+          <th>MON<br>12/28</th><th>TUE<br>12/29</th><th>WED<br>12/30</th><th>THU<br>12/31</th><th>FRI<br>1/1</th><th>SAT<br>1/2</th><th>SUN<br>1/3</th>
+        </tr>
+        <tr><td class="group">Splash</td><td class="ampm">PM</td><td class="event-hl">4:30–5:15</td><td>4:30–5:15</td><td>4:30–5:15</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Tidepool</td><td class="ampm">PM</td><td>4:30–5:30</td><td class="event-hl">4:30–5:30</td><td>4:30–5:30</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Riptide</td><td class="ampm">PM</td><td>5:15–6:45</td><td class="event-hl">5:15–6:15</td><td>5:15–6:15</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Breakers</td><td class="ampm">AM</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td>5:15–6:45</td><td class="event-hl">5:15–6:15</td><td class="event-hl">6:15–7:45</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Surge</td><td class="ampm">AM</td><td class="event-hl">6:30–8:30</td><td class="event-hl">6:30–8:30</td><td class="event-hl">6:30–8:30</td><td class="event-hl">6:30–8:30</td><td class="off">Off</td><td>6:30–8:30</td><td class="event-hl">6:30–8:30</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td>6:45–8:15</td><td class="event-hl">6:15–7:45</td><td class="event-hl">6:15–7:45</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Senior</td><td class="ampm">AM</td><td class="event-hl">6:30–8:30</td><td class="event-hl">6:30–8:30</td><td class="event-hl">6:30–8:30</td><td class="event-hl">6:30–8:30</td><td class="off">Off</td><td>6:30–8:30</td><td class="event-hl">6:30–8:30</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td>6:45–8:15</td><td class="event-hl">6:15–7:45</td><td>4:15–6:15</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+      </table></div>
+      <p class="wk-note"><strong style="color:var(--coral)">Holiday schedule:</strong> All groups practice Monday to Wednesday, with no dryland on Tuesday 12/29. Breakers swim 6:15–7:45 PM on Wednesday 12/30. Splash, Tidepool, Riptide and Breakers are off Thursday and Friday. <strong>Surge and Senior do swim New Year's Eve morning, 6:30–8:30 AM</strong>, then are off New Year's Day and back Saturday 1/2 and Sunday 1/3. Full break details are on the <a href="https://docs.google.com/spreadsheets/d/1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y/edit?usp=sharing" target="_blank" style="color:var(--teal);font-weight:600">Holiday Practice Schedule</a>.</p>
+      </div>
+      <div class="sched-week">
+      <div class="wk-label">Week 2 · Jan 4 – Jan 10 · Normal schedule</div>
+      <div class="sched-wrap"><table class="sched">
+        <tr>
+          <th class="group-h">Group</th><th></th>
+          <th>MON<br>1/4</th><th>TUE<br>1/5</th><th>WED<br>1/6</th><th>THU<br>1/7</th><th>FRI<br>1/8</th><th>SAT<br>1/9</th><th>SUN<br>1/10</th>
+        </tr>
+        <tr><td class="group">Splash</td><td class="ampm">PM</td><td class="off">Off</td><td>4:30–5:15</td><td>4:30–5:15</td><td>4:30–5:15</td><td>4:30–5:30</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Tidepool</td><td class="ampm">PM</td><td>4:30–5:30</td><td>4:30–6:00</td><td>4:30–5:30</td><td>4:30–6:00</td><td>4:30–5:30</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Riptide</td><td class="ampm">PM</td><td>5:15–6:45</td><td>5:15–6:45</td><td>5:15–6:15</td><td>5:15–6:45</td><td>5:30–7:00</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Breakers</td><td class="ampm">AM</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td>8:30–10:00</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td>5:15–6:45</td><td>5:15–6:45</td><td>6:15–8:15</td><td>5:15–6:45</td><td>5:30–7:00</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Surge</td><td class="ampm">AM</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td><td>5:30–7:00</td><td>6:30–8:30</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td>6:45–8:15</td><td>6:15–8:15</td><td>6:15–8:15</td><td>6:15–8:15</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+        <tr><td class="group">Senior</td><td class="ampm">AM</td><td class="off">Off</td><td>5:30–7:00</td><td class="off">Off</td><td>5:30–7:00</td><td>5:30–7:00</td><td>6:30–8:30</td><td class="off">Off</td></tr>
+        <tr><td class="group"></td><td class="ampm">PM</td><td>6:45–8:15</td><td>6:15–8:15</td><td>4:15–6:15</td><td>6:15–8:15</td><td class="off">Off</td><td class="off">Off</td><td class="off">Off</td></tr>
+      </table></div>
+      <p class="wk-note"><strong style="color:var(--coral)">The normal practice schedule starts back up Monday, Jan 4.</strong> Saturday 1/9 is Polar Plunge day, so check Captyn for any change to Saturday morning practice.</p>
+      </div>
+      <p class="sched-footnote">
+        This schedule is unofficial — Captyn is the source of truth for practice times. If the Newsletter and Captyn conflict, go with Captyn, or ask your child's group coach. Times in red are changes from the usual schedule.<br>
+        <strong>Deadlines:</strong> Polar Plunge sign-up closes Tue, 12/29.
+      </p>
+      <style>
+      .nsea-pcal{margin-top:12px;border:1px solid #E4E7E8;border-left:4px solid #008675;border-radius:6px;background:#FAFBFB;padding:10px 14px}
+      .nsea-pcal .pc-h{font-size:13.5px;font-weight:600;color:#1B2325;margin:0 0 2px}
+      .nsea-pcal .pc-t{font-size:12.5px;color:#676d70;margin:0 0 8px;line-height:1.45}
+      .nsea-pcal .pc-links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}
+      .nsea-pcal .pc-g{white-space:nowrap}
+      .nsea-pcal .pc-g b{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#006A5C;margin-right:4px}
+      .nsea-pcal a{color:#008675;font-weight:600;text-decoration:none;margin-right:6px}
+      @media print{.nsea-pcal{break-inside:avoid;page-break-inside:avoid}.nsea-pcal a{text-decoration:underline}}
+      </style>
+      <div class="nsea-pcal">
+        <div class="pc-h">&#128197; Add practices to your calendar</div>
+        <p class="pc-t">Subscribe once to your group's practice schedule and it stays up to date on its own, including cancellations and time changes (this week plus the next four). Captyn is still the source of truth.</p>
+        <div class="pc-links">
+<span class="pc-g"><b>All groups</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dall" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=all" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Splash</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dsplash" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=splash" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Tidepool</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dtidepool" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=tidepool" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Riptide</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Driptide" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=riptide" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Breakers</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dbreakers" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=breakers" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Surge</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dsurge" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=surge" target="_blank">iPhone / Outlook</a></span>
+<span class="pc-g"><b>Senior</b> <a href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fnsea-site.jp-a16.workers.dev%2Fapi%2Fcontent%2Fschedule.ics%3Fgroup%3Dsenior" target="_blank">Google</a> <a href="webcal://nsea-site.jp-a16.workers.dev/api/content/schedule.ics?group=senior" target="_blank">iPhone / Outlook</a></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEAM WEBSITE UPDATES & ADDITIONS (permanent block, no section header; bullets from the doc; swapped for the call-to-action banner above on issues where JP asks) -->
+    <div class="section">
+      <div class="card full">
+        <h3>Team Website Updates &amp; Additions</h3>
+        <ul>
+          <li>There are new tools and resources in development, so stay tuned. If you are interested in testing these tools and resources, please email Coach JP (<a href="mailto:jp@nseaswim.com">jp@nseaswim.com</a>).</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- PARKING (permanent full-width tile, every week — its own .quick-tiles so it spans the full width) -->
+    <div class="section quick-tiles" style="margin-bottom:12px">
+      <a class="qt" href="/about/practice-locations/parking/" target="_blank">
+        <span class="qt-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.5 17V7.5h3.2a2.7 2.7 0 0 1 0 5.4H9.5"/></svg></span>
+        <span class="qt-text"><span class="qt-label">Earl Jackson Pool</span><span class="qt-title">Parking Guidelines</span></span>
+        <span class="qt-arrow">↗</span>
+      </a>
+    </div>
+
+    <!-- TEAM CALENDARS & HOLIDAY PRACTICE SCHEDULE (persistent every week, static links — link tiles directly above sponsors) -->
+    <div class="section quick-tiles">
+      <a class="qt" href="/meets/calendar/" target="_blank">
+        <span class="qt-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg></span>
+        <span class="qt-text"><span class="qt-label">2026–2027</span><span class="qt-title">Calendar of Meets &amp; Team Events</span></span>
+        <span class="qt-arrow">↗</span>
+      </a>
+      <a class="qt" href="https://docs.google.com/spreadsheets/d/1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y/edit?usp=sharing" target="_blank">
+        <span class="qt-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4.2 7l15.6 10M4.2 17L19.8 7"/><path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></svg></span>
+        <span class="qt-text"><span class="qt-label">Holidays</span><span class="qt-title">Holiday Break Practice Schedules</span></span>
+        <span class="qt-arrow">↗</span>
+      </a>
+    </div>
+
+    <!-- SPONSORS / FOOTER (static, don't change unless JP says a sponsor changed) -->
+    <div class="footer-sponsors">
+      <div class="footer-label">Sponsors &amp; Friends of NSEA Swim</div>
+      <div class="sponsor-links">
+        <a href="https://www.finisswim.com/" target="_blank">FINIS</a><span>·</span>
+        <a href="https://www.swimmersbest.com/nsea-swim/" target="_blank">SwimmersBest</a><span>·</span>
+        <a href="https://www.tritonwear.com/" target="_blank">TritonWear</a><span>·</span>
+        <a href="http://elementallabs.refr.cc/jpmerchant" target="_blank">LMNT</a><span>·</span>
+        <a href="https://www.swimintel.com" target="_blank">SwimIntel</a><span>·</span>
+        <a href="https://time-drops.com/" target="_blank">Time-Drops</a><span>·</span>
+        <a href="https://www.myswimio.com/" target="_blank">MySwimIO</a><span>·</span>
+        <a href="https://makoswim.io/" target="_blank">MaKoSwim</a>
+      </div>
+      <div class="foot-line">Merry Christmas and Happy New Year! · NSEA Swim · Sea Devils — Northside Elite Aquatics — jp@nseaswim.com</div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>
