@@ -3598,5 +3598,22 @@
    "split",
    "negative-split"
   ]
+ },
+ {
+  "slug": "drag",
+  "term": "Drag",
+  "aka": [
+   "Resistance"
+  ],
+  "body": "The water’s resistance to a swimmer. It rises steeply with speed, so a little more speed costs a lot more effort; a long, streamlined body position lowers it.",
+  "url": "",
+  "url_label": "",
+  "tags": [
+   "training"
+  ],
+  "related": [
+   "streamline",
+   "fade"
+  ]
  }
 ]
