@@ -3567,5 +3567,36 @@
    "sectionals",
    "states"
   ]
+ },
+ {
+  "slug": "race-simulator",
+  "term": "Race Simulator",
+  "aka": [],
+  "body": "An NSEA tool that shows a virtual race: change a lane’s stroke count, tempo, underwaters or turns and watch what happens. It illustrates an idea rather than predicting a time. See the [Race Simulator](/training/race-sim/).",
+  "url": "",
+  "url_label": "",
+  "tags": [
+   "training"
+  ],
+  "related": [
+   "race-planner",
+   "stroke-rate",
+   "fade"
+  ]
+ },
+ {
+  "slug": "fade",
+  "term": "Fade",
+  "aka": [],
+  "body": "How much a swimmer slows as a race goes on, or as the race distance gets longer.",
+  "url": "",
+  "url_label": "",
+  "tags": [
+   "training"
+  ],
+  "related": [
+   "split",
+   "negative-split"
+  ]
  }
 ]

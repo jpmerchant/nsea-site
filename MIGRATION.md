@@ -1,10 +1,10 @@
 # NSEA Swim site rebuild: migration inventory
 
-_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 124 pages in the new structure._
+_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 127 pages in the new structure._
 
 Status key: **ready** = already built, HTML saved in `legacy/` · **pull** = lives on BUILD, content must be pulled · **rebuild** = exists today but merged/redesigned · **new** = does not exist yet.
 
-Counts: rebuild 15 · done 90 · ready 14 · new 5
+Counts: rebuild 15 · done 92 · ready 14 · new 6
 
 ## 1. Live page -> new location
 
@@ -169,6 +169,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/families/newsletter/` | Newsletter | hub | rebuild | `/current`, `/newsletters` | - |
 | `/families/newsletter/current/` | Current Issue 🔒 | tool | done | `/current` | Newest issue in src/data/newsletters.mjs (add issues with scripts/add-newsletter.mjs) |
 | `/families/newsletter/archive/` | Newsletter Archive 🔒 | page | done | `/newsletters` | Issues listed in src/data/newsletters.mjs; earlier PDF issues in src/content/families/newsletter/archive.md |
+| `/families/newsletter/issues/2026-12-24/` | Newsletter, Week of 12/24/2026 🔒 | page | done | - | - |
 | `/families/newsletter/issues/2026-12-18/` | Newsletter, Week of 12/18/2026 🔒 | page | done | - | - |
 | `/families/newsletter/issues/2026-12-11/` | Newsletter, Week of 12/11/2026 🔒 | page | done | - | - |
 | `/families/newsletter/issues/2026-12-04/` | Newsletter, Week of 12/04/2026 🔒 | page | done | - | - |
@@ -237,6 +238,8 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/training/zones/` | Training Zone Cheat Sheet 🔒 | tool | done | `/training-zone-cheat-sheet` | NSEASwim-KB-Repo/NSEA_Training_Zones_Cheat_Sheet.pdf |
 | `/training/rpe/` | RPE & Session RPE 🔒 | tool | done | `/rpe-information` | content/guides/rpe-session-rpe-handout.html; Project: claude/rpe-session-rpe-reference.md |
 | `/training/race-planner/` | Race Planner 🔒 | tool | done | - | Claude artifact: NSEA Race Pacer; Project: claude/race-data-extracts.md; Project: claude/race-planner-reference-notes.md |
+| `/training/split-profiles/` | Split Profiles 🔒 | tool | done | - | Family version of the coach report (nsea-site reports-src/split_profiles_template.html); data from /api/account/splits |
+| `/training/race-sim/` | Race Simulator 🔒 | tool | new | - | - |
 | `/training/technique-change/` | How Long Does a Technique Change Take? 🔒 | tool | done | - | Claude artifact: Technique Change Tank |
 | `/training/pace-clock/` | How to Read the Pace Clock 🔒 | tool | done | - | Claude artifact: Reading the Pace Clock |
 | `/training/same/` | S.A.M.E. 🔒 | hub | rebuild | - | - |
