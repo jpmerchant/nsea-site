@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSEA Race Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#1B2325;--dim:#5f6669;--teal:#008675;--teal-d:#006A5C;--tint:#E6F3F1;--coral:#ee492f;--line:#E4E7E8;--panel:#FAFBFB}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Inter,Arial,sans-serif;overflow-x:clip}
+a{color:var(--teal-d)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px max(2vw,12px) 40px}
+h1,h2,h3{font-family:Oswald,'Arial Narrow',Arial,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4vw,38px)}
+h2{font-size:19px;margin:22px 0 8px}
+.lede{color:var(--dim);max-width:80ch;margin:6px 0 14px}
+.mono,td,.clock{font-family:'Space Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.bar label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--dim)}
+select,input{font:16px Inter,Arial,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-height:40px}
+button{font:600 14px Inter,Arial,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button.primary{background:var(--coral);border-color:var(--coral);color:#fff;min-width:110px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:1px}
+canvas{display:block;width:100%;border-radius:12px}
+.play{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.clock{font-size:26px;font-weight:700;min-width:5.5em}
+.play input[type=range]{flex:1 1 180px;padding:0;border:0;accent-color:var(--teal)}
+.lanes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:10px}
+.lane{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;padding:10px 12px 12px}
+.lane header{display:flex;gap:8px;align-items:center}
+.lane header b{font:600 15px Oswald,sans-serif;color:var(--c);white-space:nowrap}
+.lane header input{flex:1;font-weight:600}
+.final{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0}
+.final strong{font:700 24px 'Space Mono',ui-monospace,monospace}
+.final span{font-size:13px;color:var(--dim)}
+.goal{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--dim);margin-bottom:6px}
+.goal input{width:100px;font-family:'Space Mono',monospace}
+.dial{display:grid;grid-template-columns:1fr 36px 72px 36px;gap:4px;align-items:center;margin-top:4px}
+.dial span{font-size:12.5px;font-weight:600;color:var(--dim);line-height:1.25}
+.dial button{min-height:36px;padding:0;font-size:18px}
+.dial output{text-align:center;font:700 14px 'Space Mono',monospace}
+.dial output.changed{color:var(--coral)}
+.info{font-size:12.5px;color:var(--dim);margin:8px 0 0}
+.flag{font-size:12.5px;background:#FDF6DD;color:#7a4f0c;border-radius:8px;padding:6px 8px;margin:8px 0 0}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.acts button{min-height:34px;font-size:12.5px;padding:0 10px}
+.hold{font-size:12.5px;margin-top:8px;display:flex;gap:6px;align-items:center;color:var(--dim)}
+.hold input{min-height:0;width:18px;height:18px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 9px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line);font-size:13px}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#fff;font-family:Inter,Arial,sans-serif;font-weight:600}
+td small{display:block;color:var(--dim);font-size:11px}
+.note{font-size:13px;color:var(--dim);max-width:95ch}
+.err{color:var(--coral)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nsea-standalone">
+    <h1>Race Simulator</h1>
+    <p class="lede">Change one thing in a lane and watch what it does to the race.</p>
+  </div>
+  <div class="bar">
+    <label>Course<select id="course"><option value="SCY">SCY (25 yd)</option><option value="LCM">LCM (50 m)</option></select></label>
+    <label>Swimmers<select id="sex"><option value="F">Female</option><option value="M">Male</option></select></label>
+    <label>Stroke<select id="stroke"><option value="FR">Freestyle</option><option value="BK">Backstroke</option><option value="BR">Breaststroke</option><option value="FL">Butterfly</option><option value="IM">IM</option></select></label>
+    <label>Distance<select id="dist"></select></label>
+    <label><span>Saved <a href="/training/race-planner/" target="_top">Race Planner</a> plan</span><select id="saved"></select></label>
+  </div>
+  <canvas id="pool" role="img" aria-label="Animated pool seen from above, one swimmer in each lane"></canvas>
+  <div class="play">
+    <button type="button" class="primary" id="go">Start race</button>
+    <button type="button" id="restart">Back to start</button>
+    <span class="clock" id="clock">0.00</span>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Move through the race">
+    <select id="speed" aria-label="Playback speed"><option value="0.5">½ speed</option><option value="1" selected>Real time</option><option value="2">2×</option><option value="5">5×</option></select>
+  </div>
+  <h2>Lanes</h2>
+  <div class="lanes" id="lanes"></div>
+  <div class="acts"><button type="button" id="add">Add a lane</button></div>
+  <h2>Splits</h2>
+  <div class="tw"><table id="splits"></table></div>
+  <h2>What this shows</h2>
+  <p class="note">This is arithmetic to illustrate an idea, not a prediction. A length is the time off the wall to the first stroke, plus the number of strokes times the <a href="/families/new-families/glossary/#stroke-rate" target="_top">tempo</a>. In the water, a faster tempo usually costs <a href="/families/new-families/glossary/#stroke-rate" target="_top">distance per stroke</a>; the dials only do that if you change the <a href="/families/new-families/glossary/#stroke-rate" target="_top">stroke count</a> too.</p>
+  <p class="note">Each lane starts from a goal time, worked out the same way as the <a href="/training/race-planner/" target="_top">Race Planner</a> (all ages). Tempo is seconds per cycle, as on a Tempo Trainer: two arm strokes in free and back, one in breast and fly. Strokes are counted per length, each arm in free and back. <a href="/families/new-families/glossary/#underwaters" target="_top">Underwater</a> distances are estimates: about 10 off the start and 5 off each turn before you change them, up to 15 m. <a href="/families/new-families/glossary/#fade" target="_top">Fade</a> is the slowing late in a race; the extra fade dial adds to what the goal time already has.</p>
+</div>
+<script src="race-planner-model.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLORS = ['#008675', '#ee492f', '#0B7FB3', '#6d3fc0', '#9a6412', '#1B2325'];
+const SHORT = { FR: 'Free', BK: 'Back', BR: 'Breast', FL: 'Fly', IM: 'IM' };
+const TYPICAL = { FR: 1.3, BK: 1.4, BR: 1.5, FL: 1.25 };            // sec/cycle, only where the data has no tempo
+const TEMPO_OK = { FR: [0.85, 2.2], BK: [0.95, 2.4], BR: [0.85, 2.6], FL: [0.85, 2.0] };
+const KEY = 'nsea-race-planner-v2';
+const ZERO = () => ({ strokes: 0, tempo: 0, under: 0, turn: 0, start: 0, fade: 0, kick: 0 });
+const R = { course: 'SCY', sex: 'F', stroke: 'FR', dist: 100 };      // the race every lane swims
+let DATA = null, lanes = [], t = 0, playing = false, last = 0;
+
+const parseT = (v) => { const p = String(v).trim().split(':'); if (!p[0]) return NaN; const x = p.length > 1 ? (+p[0]) * 60 + (+p[1]) : +p[0]; return isFinite(x) ? x : NaN; };
+const fmt = (s) => { if (s < 60) return s.toFixed(2); const c = Math.round(s * 100), m = Math.floor(c / 6000); return m + ':' + ((c % 6000) / 100).toFixed(2).padStart(5, '0'); };
+const event = () => DATA.events[`${R.course}_${R.sex}_${R.stroke}_${R.dist}`];
+const unit = () => (R.course === 'SCY' ? 'yd' : 'm');
+const poolLen = () => (R.course === 'SCY' ? 25 : 50);
+const maxUnder = () => (R.course === 'SCY' ? 16.4 : 15);
+const kickBase = () => (R.course === 'SCY' ? 1.8 : 1.6);
+
+// A lane's starting numbers, length by length, from the Race Planner's model at a goal time.
+function planFor(goal, picks, age, tier) {
+  const E = event();
+  const P = window.racePlanModel({ age: age || 'all', tier: tier || 'blend' });
+  const M = P.model(E, goal);
+  return M.sp.map((split, j) => {
+    const leg = E.legs[j], spc = P.SPC[leg];
+    const strokes = (picks && picks[j]) || M.pick[j] || Math.max(1, Math.round(M.swim[j] / TYPICAL[leg] * spc));
+    const tempo = M.swim[j] / (strokes / spc);
+    return { leg, spc, strokes, tempo, wall: split - M.swim[j] };
+  });
+}
+
+// The same lengths with the lane's dials applied.
+function swim(lane) {
+  const a = lane.adj, L = poolLen(), n = lane.base.length, kick = kickBase() + a.kick;
+  return lane.base.map((b, j) => {
+    const x = (lane.extra && lane.extra[j]) || { strokes: 0, tempo: 0 };   // left over from a released "keep the time"
+    const std = j === 0 ? 10 : 5;
+    const under = Math.min(maxUnder(), Math.max(1, std + a.under));
+    const surf0 = L - std, surf = L - under;
+    let strokes = Math.max(1, b.strokes + x.strokes + a.strokes) * surf / surf0;
+    let tempo = Math.max(0.4, b.tempo + x.tempo + a.tempo);
+    if (lane.hold) {                                                 // keep the swim time: the other dial gives way
+      const time = b.strokes / b.spc * b.tempo * surf / surf0;
+      if (lane.moved === 'tempo') strokes = time / tempo * b.spc; else tempo = time / (strokes / b.spc);
+    }
+    const f = Math.sqrt(1 + (n > 1 ? a.fade / 100 * j / (n - 1) : 0));   // half from tempo, half from shorter strokes
+    strokes *= f; tempo *= f;
+    const wall = Math.max(0.3, b.wall + (under - std) / kick + (j === 0 ? a.start : a.turn));
+    const sTime = strokes / b.spc * tempo;
+    return { leg: b.leg, spc: b.spc, under, wall, strokes, tempo, sTime, surf, time: wall + sTime };
+  });
+}
+const total = (ls) => ls.reduce((s, x) => s + x.time, 0);
+const avg = (ls, k) => { const u = ls.length > 1 ? ls.slice(1) : ls; return u.reduce((s, x) => s + x[k], 0) / u.length; };
+
+function defaultGoal() {
+  const E = event(), pace = E.pace && E.pace.ages.all;
+  if (pace) return pace.bins[Math.floor(pace.bins.length / 2)].T;    // the middle of real swims in the results database
+  return E.tiers[E.tiers.length - 1].T;
+}
+function newLane(name, goal, adj, opt) {
+  const o = opt || {};
+  return { name, goal, picks: o.picks, age: o.age, tier: o.tier, base: planFor(goal, o.picks, o.age, o.tier), adj: Object.assign(ZERO(), adj), hold: false, moved: 'strokes' };
+}
+function starterLanes() {
+  const g = defaultGoal();
+  lanes = [newLane('Starting point', g), newLane('Faster tempo', g, { tempo: -0.05 }), newLane('One fewer stroke', g, { strokes: -1 })];
+}
+
+// ---------- lane cards ----------
+const DIALS = [
+  ['strokes', 'Strokes per length', 1, (ls) => avg(ls, 'strokes').toFixed(1)],
+  ['tempo', 'Tempo, sec per cycle', 0.05, (ls) => avg(ls, 'tempo').toFixed(2)],
+  ['under', 'Underwater off each wall', 1, (ls) => avg(ls, 'under').toFixed(0) + ' ' + unit()],
+  ['kick', 'Underwater kick speed', 0.1, (ls, l) => (kickBase() + l.adj.kick).toFixed(1) + ' ' + unit() + '/s'],
+  ['turn', 'Turns', 0.1, (ls, l) => sign(l.adj.turn, 1) + ' s'],
+  ['start', 'Start', 0.05, (ls, l) => sign(l.adj.start, 2) + ' s'],
+  ['fade', 'Extra fade by the last length', 1, (ls, l) => l.adj.fade + '%'],
+];
+const sign = (v, d) => (v > 0.0001 ? '+' : '') + (Math.abs(v) < 0.0001 ? 0 : v).toFixed(d);
+const LIMIT = { strokes: [-20, 30], tempo: [-1, 2], under: [-9, 12], kick: [-0.8, 0.8], turn: [-1, 2], start: [-0.5, 1], fade: [0, 25] };
+
+function flags(ls) {
+  const out = [], top = R.course === 'SCY' ? 2.5 : 2.25;
+  if (ls.some((x) => x.tempo < TEMPO_OK[x.leg][0] - 0.001)) out.push('Tempo is quicker than swimmers can usually turn over.');
+  if (ls.some((x) => x.tempo > TEMPO_OK[x.leg][1] + 0.001)) out.push('Tempo is slower than a race stroke.');
+  if (ls.some((x) => x.surf / x.sTime > top)) out.push('This swims faster than elite swimmers do. Check the stroke count and tempo.');
+  return out;
+}
+function cards() {
+  $('lanes').innerHTML = lanes.map((l, i) => `<section class="lane" style="--c:${COLORS[i]}" data-i="${i}">
+    <header><b>Lane ${i + 1}</b><input class="name" value="${esc(l.name)}" maxlength="30" aria-label="Name for lane ${i + 1}"></header>
+    <div class="final"><strong></strong><span></span></div>
+    <label class="goal">Start from a goal of <input class="g" value="${fmt(l.goal)}" inputmode="decimal"></label>
+    ${DIALS.map(([k, label]) => `<div class="dial" data-k="${k}"><span>${label}</span><button type="button" data-d="-1" aria-label="${label}: less, lane ${i + 1}">−</button><output></output><button type="button" data-d="1" aria-label="${label}: more, lane ${i + 1}">+</button></div>`).join('')}
+    <label class="hold"><input type="checkbox" class="h" ${l.hold ? 'checked' : ''}> Keep the swim time (strokes and tempo trade off)</label>
+    <p class="info"></p><div class="fl"></div>
+    <div class="acts"><button type="button" class="reset">Reset dials</button><button type="button" class="copy"${lanes.length >= 6 ? ' disabled' : ''}>Copy lane</button><button type="button" class="del"${lanes.length <= 1 ? ' disabled' : ''}>Remove</button></div>
+  </section>`).join('');
+  $('add').disabled = lanes.length >= 6;
+  document.querySelectorAll('.lane').forEach((el) => {
+    const i = +el.dataset.i, l = lanes[i];
+    el.querySelector('.name').oninput = (e) => { l.name = e.target.value; update(); };
+    el.querySelector('.g').onchange = (e) => {
+      const g = parseT(e.target.value), d = defaultGoal();
+      if (!(g > d * 0.4 && g < d * 2.5)) { e.target.value = fmt(l.goal); return; }
+      l.goal = g; l.picks = null; l.extra = null; l.base = planFor(g, null, l.age, l.tier); update();
+    };
+    el.querySelectorAll('.dial button').forEach((b) => b.onclick = () => {
+      const k = b.parentElement.dataset.k, step = DIALS.find((d) => d[0] === k)[2];
+      if (k === 'strokes' || k === 'tempo') {
+        if (l.hold && l.moved !== k) absorb(l);
+        l.moved = k;
+      }
+      l.adj[k] = Math.round(Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], l.adj[k] + step * +b.dataset.d)) * 100) / 100;
+      update();
+    });
+    el.querySelector('.h').onchange = (e) => { if (!e.target.checked) absorb(l); l.hold = e.target.checked; update(); };
+    el.querySelector('.reset').onclick = () => { l.adj = ZERO(); l.extra = null; l.hold = false; cards(); };
+    el.querySelector('.copy').onclick = () => { lanes.splice(i + 1, 0, Object.assign({}, l, { name: l.name + ' (copy)', adj: Object.assign({}, l.adj) })); cards(); };
+    el.querySelector('.del').onclick = () => { lanes.splice(i, 1); cards(); };
+  });
+  update();
+}
+// While the swim time is held, one of strokes/tempo is worked out from the other: write it back into its dial so
+// switching dials (or letting go of the hold) does not jump.
+function absorb(l) {
+  if (!l.hold) return;
+  const other = l.moved === 'tempo' ? 'strokes' : 'tempo';
+  const held = swim(Object.assign({}, l, { adj: Object.assign({}, l.adj, { fade: 0, under: 0 }) }));
+  l.extra = held.map((h, j) => Object.assign({ strokes: 0, tempo: 0 }, l.extra && l.extra[j], { [other]: h[other] - l.base[j][other] }));
+  l.adj[other] = 0;
+}
+
+function update() {
+  const all = lanes.map(swim), best = Math.min(...all.map(total));
+  document.querySelectorAll('.lane').forEach((el) => {
+    const i = +el.dataset.i, l = lanes[i], ls = all[i], T = total(ls);
+    el.querySelector('.final strong').textContent = fmt(T);
+    el.querySelector('.final span').textContent = lanes.length < 2 ? '' : T - best < 0.005 ? 'Fastest' : '+' + (T - best).toFixed(2);
+    DIALS.forEach(([k, , , show]) => {
+      const o = el.querySelector(`.dial[data-k="${k}"] output`);
+      o.textContent = show(ls, l);
+      o.classList.toggle('changed', Math.abs(l.adj[k]) > 0.0001 || !!(l.extra && l.extra.some((x) => Math.abs(x[k] || 0) > 0.0001)));
+    });
+    const count = ls.reduce((s, x) => s + x.strokes, 0), dps = ls.reduce((s, x) => s + x.surf, 0) / ls.reduce((s, x) => s + x.strokes, 0);
+    el.querySelector('.info').textContent = `${Math.round(count)} strokes in all · each stroke carries ${dps.toFixed(2)} ${unit()}`;
+    el.querySelector('.fl').innerHTML = flags(ls).map((f) => `<p class="flag">${f}</p>`).join('');
+  });
+  table(all);
+  draw();
+}
+
+function table(all) {
+  const E = event(), n = E.n, per = R.course === 'SCY' ? (n > 20 ? 4 : n > 1 ? 2 : 1) : 1;   // SCY shows 50s (100s for the mile)
+  const cols = []; for (let j = per; j <= n; j += per) cols.push(j);
+  if (!cols.length || cols[cols.length - 1] !== n) cols.push(n);
+  const cum = all.map((ls) => { let s = 0; return ls.map((x) => (s += x.time)); });
+  const low = cols.map((c) => Math.min(...cum.map((x) => x[c - 1])));
+  $('splits').innerHTML = `<thead><tr><th>Lane</th>${cols.map((c) => `<th>${c * E.L}</th>`).join('')}</tr></thead><tbody>` + lanes.map((l, i) => `<tr><td style="color:${COLORS[i]}">${i + 1}. ${esc(l.name)}</td>${cols.map((c, k) => {
+    const now = cum[i][c - 1], prev = k ? cum[i][cols[k - 1] - 1] : 0;
+    return `<td>${fmt(now)}<small>${k ? fmt(now - prev) : ''}${lanes.length > 1 && now - low[k] > 0.005 ? ' +' + (now - low[k]).toFixed(2) : ''}</small></td>`;
+  }).join('')}</tr>`).join('') + '</tbody>';
+}
+
+// ---------- the pool ----------
+// Where a swimmer is at time x: distance raced, underwater or not, and how far through the stroke cycle.
+function at(ls, x) {
+  const L = poolLen();
+  let cycles = 0;
+  for (let j = 0; j < ls.length; j++) {
+    const s = ls[j];
+    if (x < s.time) {
+      if (x < s.wall) return { d: j * L + s.under * (x / s.wall), j, under: true, cycles };
+      const f = (x - s.wall) / s.sTime;
+      return { d: j * L + s.under + s.surf * f, j, under: false, cycles: cycles + f * s.strokes / s.spc };
+    }
+    x -= s.time; cycles += s.strokes / s.spc;
+  }
+  return { d: ls.length * L, j: ls.length - 1, done: true, under: false, cycles };
+}
+function draw() {
+  if (!DATA || !lanes.length) return;
+  const c = $('pool'), W = c.clientWidth, laneH = 46, H = laneH * lanes.length + 24, k = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); c.style.height = H + 'px'; }
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+  g.fillStyle = '#d7efef'; g.fillRect(0, 0, W, H);
+  const x0 = 14, x1 = W - 14, L = poolLen(), X = (m) => x0 + (x1 - x0) * m / L;
+  g.font = '11px Inter, Arial, sans-serif';
+  for (let m = 0; m <= L; m += L === 25 ? 5 : 10) {
+    g.strokeStyle = 'rgba(0,106,92,.18)'; g.beginPath(); g.moveTo(X(m), 18); g.lineTo(X(m), H - 6); g.stroke();
+    g.fillStyle = '#5f6669'; g.textAlign = m === 0 ? 'left' : m === L ? 'right' : 'center'; g.fillText(m, X(m), 12);
+  }
+  const all = lanes.map(swim), pos = all.map((ls) => at(ls, t)), lead = Math.max(...pos.map((p) => p.d));
+  const E = event(), race = E.n * L;
+  lanes.forEach((l, i) => {
+    const y = 18 + laneH * i + laneH / 2, p = pos[i], s = all[i][p.j], col = COLORS[i];
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(0, y + laneH / 2); g.lineTo(W, y + laneH / 2); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
+    const into = p.d - p.j * L, forward = p.j % 2 === 0, m = p.done ? (E.n % 2 ? L : 0) : forward ? into : L - into;
+    const dir = forward ? 1 : -1, x = Math.min(x1 - 9, Math.max(x0 + 9, X(m)));
+    g.save(); g.translate(x, y); g.scale(dir, 1); g.globalAlpha = p.under ? 0.45 : 1;
+    g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 3.5; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(-3, 0, 11, 4.5, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(11, 0, 4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(-13, 0); const kickY = Math.sin(t * 22) * 2.5; g.lineTo(-21, kickY - 2); g.moveTo(-13, 0); g.lineTo(-21, -kickY + 2); g.stroke();
+    if (p.under || p.done) { g.beginPath(); g.moveTo(13, -2); g.lineTo(23, 0); g.lineTo(13, 2); g.stroke(); }
+    else {
+      const together = s.leg === 'BR' || s.leg === 'FL';
+      [-1, 1].forEach((side) => {                                     // one full arm circle per cycle
+        const a = p.cycles * Math.PI * 2 + (side > 0 && !together ? Math.PI : 0);
+        g.beginPath(); g.moveTo(5, side * 4); g.lineTo(5 + Math.cos(a) * 11, side * (6 + Math.abs(Math.sin(a)) * 9)); g.stroke();
+      });
+    }
+    g.restore();
+    g.fillStyle = col; g.font = '600 12px Inter, Arial, sans-serif'; g.textAlign = 'left';
+    g.fillText(`${i + 1}. ${l.name}`, x0, y - laneH / 2 + 12);
+    g.textAlign = 'right'; g.font = '700 12px "Space Mono", monospace';
+    const gap = lead - p.d;
+    const label = p.done ? fmt(total(all[i])) : t > 0 && lanes.length > 1 && gap > 0.05 ? '−' + gap.toFixed(1) + ' ' + unit() : '';
+    g.fillText(label, x1, y - laneH / 2 + 12);
+  });
+  const end = Math.max(...all.map(total));
+  $('clock').textContent = fmt(Math.min(t, end));
+  $('scrub').value = Math.round(Math.min(1, t / end) * 1000);
+  $('go').textContent = playing ? 'Pause' : t >= end ? 'Race again' : t > 0 ? 'Resume' : 'Start race';
+  c.setAttribute('aria-label', `${race} ${unit()} ${SHORT[R.stroke]}. ` + lanes.map((l, i) => `Lane ${i + 1}, ${l.name}: ${fmt(total(all[i]))}`).join('. '));
+}
+const endTime = () => Math.max(...lanes.map((l) => total(swim(l))));
+function tick(now) {
+  if (!playing) return;
+  t += Math.min(0.1, (now - last) / 1000) * +$('speed').value; last = now;
+  if (t >= endTime()) { t = endTime(); playing = false; }
+  draw();
+  if (playing) requestAnimationFrame(tick);
+}
+$('go').onclick = () => {
+  if (playing) { playing = false; draw(); return; }
+  if (t >= endTime()) t = 0;
+  playing = true; last = performance.now(); draw(); requestAnimationFrame(tick);
+};
+$('restart').onclick = () => { playing = false; t = 0; draw(); };
+$('scrub').oninput = (e) => { playing = false; t = +e.target.value / 1000 * endTime(); draw(); };
+$('add').onclick = () => { const l = lanes[0]; lanes.push(newLane('Lane ' + (lanes.length + 1), l ? l.goal : defaultGoal())); cards(); };
+window.addEventListener('resize', draw);
+
+// ---------- race and Race Planner ----------
+function distOptions() {
+  const ds = Object.values(DATA.events).filter((e) => e.course === R.course && e.sex === R.sex && e.stroke === R.stroke).map((e) => e.dist).sort((a, b) => a - b);
+  if (!ds.includes(R.dist)) R.dist = ds.includes(100) ? 100 : ds.includes(200) ? 200 : ds[0];
+  $('dist').innerHTML = ds.map((d) => `<option value="${d}">${d} ${unit()}</option>`).join('');
+  $('dist').value = R.dist;
+}
+function syncControls() { $('course').value = R.course; $('sex').value = R.sex; $('stroke').value = R.stroke; distOptions(); }
+['course', 'sex', 'stroke', 'dist'].forEach((id) => $(id).onchange = () => {
+  R[id] = id === 'dist' ? +$(id).value : $(id).value;
+  distOptions(); playing = false; t = 0; starterLanes(); cards(); $('saved').value = '';
+});
+function saved() { try { return JSON.parse(localStorage.getItem(KEY) || '[]').filter((p) => DATA.events[`${p.course}_${p.sex}_${p.stroke}_${p.dist}`] && p.goal > 0); } catch (e) { return []; } }
+function savedOptions() {
+  const list = saved();
+  $('saved').innerHTML = `<option value="">${list.length ? 'Add to the race…' : 'None saved on this device'}</option>` + list.map((p, i) => `<option value="${i}">${esc(p.name || 'Plan')} · ${p.dist} ${SHORT[p.stroke]} ${p.course} ${fmt(p.goal)}</option>`).join('');
+  $('saved').disabled = !list.length;
+}
+// Put a Race Planner plan in lane 1. A plan for a different event changes the race, with two copies to adjust.
+function load(p) {
+  const same = R.course === p.course && R.sex === p.sex && R.stroke === p.stroke && R.dist === p.dist;
+  Object.assign(R, { course: p.course, sex: p.sex, stroke: p.stroke, dist: p.dist });
+  syncControls(); playing = false; t = 0;
+  const mine = newLane(p.name ? p.name.slice(0, 30) : 'My plan', p.goal, null, { picks: p.coach, age: p.age, tier: p.tier });
+  if (same && lanes.length && lanes.length < 6) lanes.push(mine);
+  else lanes = [mine, Object.assign({}, mine, { name: 'Faster tempo', adj: Object.assign(ZERO(), { tempo: -0.05 }) }), Object.assign({}, mine, { name: 'One fewer stroke', adj: Object.assign(ZERO(), { strokes: -1 }) })];
+  cards();
+}
+$('saved').onchange = () => { const p = saved()[+$('saved').value]; if ($('saved').value !== '' && p) load(p); $('saved').value = ''; };
+
+fetch('race-planner-data.json').then((r) => r.json()).then((d) => {
+  DATA = d; syncControls(); savedOptions();
+  // From the Race Planner's "Race it" button: ?course=SCY&sex=F&stroke=FR&dist=100&goal=65.32&name=Ava&picks={"0":8}
+  const q = new URLSearchParams(location.search);
+  const p = { course: q.get('course'), sex: q.get('sex'), stroke: q.get('stroke'), dist: +q.get('dist'), goal: parseT(q.get('goal') || ''), name: q.get('name') || '', age: q.get('age'), tier: q.get('tier') };
+  try { p.coach = JSON.parse(q.get('picks') || '{}'); } catch (e) { p.coach = {}; }
+  if (DATA.events[`${p.course}_${p.sex}_${p.stroke}_${p.dist}`] && p.goal > 0) load(p);
+  else { starterLanes(); cards(); }
+}).catch(() => { $('lanes').innerHTML = '<p class="err">The race data could not be loaded. Refresh the page to try again.</p>'; });
+}
+</script>
+</body>
+</html>

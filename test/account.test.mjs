@@ -244,11 +244,13 @@ test('admin: households list people with roles; remove and email a link', { skip
 test('gated list: the agreed members-only pages and their embeds; bragging boards and promo pages stay public', () => {
   for (const p of ['/training/', '/training/zones/', '/training/zones', '/training/zones/index.html', '/times/data-hub/', '/times/standards/', '/families/newsletter/archive/',
     '/families/new-families/faq/', '/families/how-to/opt-out-of-meets/', '/meets/recaps/', '/meets/guide/', '/tools/', '/families/carpool/', '/families/team-store/tech-suit-guide/',
-    '/embeds/data-hub.html', '/embeds/race-planner.html', '/embeds/scy-comparison-age-group.html', '/newsletters/2026-12-04.html'])
+    '/embeds/data-hub.html', '/embeds/race-planner.html', '/embeds/scy-comparison-age-group.html', '/newsletters/2026-12-04.html',
+    // the same files without .html, which static assets also serve
+    '/embeds/data-hub', '/embeds/race-planner', '/embeds/race%2Dplanner', '/newsletters/2026-12-04'])
     assert.equal(isGated(p), true, p);
   for (const p of ['/', '/about/', '/programs/fees/', '/programs/join/', '/times/imx-imr/', '/times/records/individual/', '/times/top-times/swimmers/', '/times/achievements/2025-26/',
     '/times/standards/national-qualifiers/', '/families/', '/families/newsletter/', '/families/newsletter/athlete-spotlights/', '/families/newsletter/family-thanks/',
-    '/families/new-families/water-safety/', '/meets/', '/embeds/thought-of-the-month.html', '/embeds/new-additions.html', '/embeds/wall.html', '/embeds/achievements-2025-26.html', '/account/'])
+    '/families/new-families/water-safety/', '/meets/', '/embeds/thought-of-the-month.html', '/embeds/thought-of-the-month', '/embeds/wall', '/embeds/new-additions.html', '/embeds/wall.html', '/embeds/achievements-2025-26.html', '/account/'])
     assert.equal(isGated(p), false, p);
 });
 

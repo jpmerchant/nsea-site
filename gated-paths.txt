@@ -9,6 +9,7 @@
 /families/how-to/session-opt-out/*
 /families/newsletter/current/*
 /families/newsletter/archive/*
+/families/newsletter/issues/2026-12-24/*
 /families/newsletter/issues/2026-12-18/*
 /families/newsletter/issues/2026-12-11/*
 /families/newsletter/issues/2026-12-04/*
@@ -46,6 +47,8 @@
 /training/zones/*
 /training/rpe/*
 /training/race-planner/*
+/training/split-profiles/*
+/training/race-sim/*
 /training/technique-change/*
 /training/pace-clock/*
 /training/same/*

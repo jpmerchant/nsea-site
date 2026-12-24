@@ -36,8 +36,9 @@ const SETS = gatedSets();
 // Is this request path members-only? Pages match with or without the trailing slash / index.html.
 export function isGated(pathname, sets = SETS) {
   let p = decodeURIComponent(pathname);
-  if (sets.files.has(p)) return true;
-  if (/^\/newsletters\/[^/]+\.html$/.test(p)) return true;          // every newsletter issue
+  // Static assets also answer without the .html (/embeds/x for /embeds/x.html), so both spellings are checked.
+  if (sets.files.has(p) || sets.files.has(p + '.html')) return true;
+  if (/^\/newsletters\/[^/]+$/.test(p)) return true;                 // every newsletter issue
   p = p.replace(/index\.html$/, '');
   if (!p.endsWith('/') && !/\.[a-z0-9]+$/i.test(p)) p += '/';
   return sets.paths.has(p);
