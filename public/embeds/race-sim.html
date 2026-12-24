@@ -46,6 +46,14 @@ canvas{display:block;width:100%;border-radius:12px}
 .flag{font-size:12.5px;background:#FDF6DD;color:#7a4f0c;border-radius:8px;padding:6px 8px;margin:8px 0 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .acts button{min-height:34px;font-size:12.5px;padding:0 10px}
+.phys{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.phys summary{font:600 15px Oswald,sans-serif;cursor:pointer}
+.phys .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px 18px;margin-top:8px}
+.phys label{display:block;font-size:13px;font-weight:600}
+.phys label output{float:right;font-family:'Space Mono',monospace}
+.phys label small{display:block;font-weight:400;color:var(--dim);line-height:1.35}
+.phys input[type=range]{width:100%;min-height:32px;padding:0;border:0;accent-color:var(--teal)}
+.hold[hidden]{display:none}
 .hold{font-size:12.5px;margin-top:8px;display:flex;gap:6px;align-items:center;color:var(--dim)}
 .hold input{min-height:0;width:18px;height:18px}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
@@ -78,14 +86,19 @@ td small{display:block;color:var(--dim);font-size:11px}
     <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Move through the race">
     <select id="speed" aria-label="Playback speed"><option value="0.5">½ speed</option><option value="1" selected>Real time</option><option value="2">2×</option><option value="5">5×</option></select>
   </div>
+  <details class="phys" id="phys" open>
+    <summary>Rough physics: how strong is each effect?</summary>
+    <div class="grid" id="sliders"></div>
+    <div class="acts"><button type="button" id="physStd">Back to 100%</button><button type="button" id="physOff">All off (plain arithmetic)</button></div>
+  </details>
   <h2>Lanes</h2>
   <div class="lanes" id="lanes"></div>
   <div class="acts"><button type="button" id="add">Add a lane</button></div>
   <h2>Splits</h2>
   <div class="tw"><table id="splits"></table></div>
   <h2>What this shows</h2>
-  <p class="note">This is arithmetic to illustrate an idea, not a prediction. A length is the time off the wall to the first stroke, plus the number of strokes times the <a href="/families/new-families/glossary/#stroke-rate" target="_top">tempo</a>. In the water, a faster tempo usually costs <a href="/families/new-families/glossary/#stroke-rate" target="_top">distance per stroke</a>; the dials only do that if you change the <a href="/families/new-families/glossary/#stroke-rate" target="_top">stroke count</a> too.</p>
-  <p class="note">Each lane starts from a goal time, worked out the same way as the <a href="/training/race-planner/" target="_top">Race Planner</a> (all ages). Tempo is seconds per cycle, as on a Tempo Trainer: two arm strokes in free and back, one in breast and fly. Strokes are counted per length, each arm in free and back. <a href="/families/new-families/glossary/#underwaters" target="_top">Underwater</a> distances are estimates: about 10 off the start and 5 off each turn before you change them, up to 15 m. <a href="/families/new-families/glossary/#fade" target="_top">Fade</a> is the slowing late in a race; the extra fade dial adds to what the goal time already has.</p>
+  <p class="note">A rough model to illustrate an idea, not a prediction. Each lane starts at its goal time. Change a dial and the lane has to live with the effects above: a faster <a href="/families/new-families/glossary/#stroke-rate" target="_top">tempo</a> shortens the stroke, speed costs effort because of <a href="/families/new-families/glossary/#drag" target="_top">drag</a>, and effort spent early comes back as fade. The sizes of these effects are chosen to behave sensibly, not measured from any swimmer. Turn them all off and a length is simply the time off the wall plus <a href="/families/new-families/glossary/#stroke-rate" target="_top">strokes</a> times tempo.</p>
+  <p class="note">Each lane starts from a goal time, worked out the same way as the <a href="/training/race-planner/" target="_top">Race Planner</a> (all ages). Tempo is seconds per cycle, as on a Tempo Trainer: two arm strokes in free and back, one in breast and fly. Strokes are counted per length, each arm in free and back. <a href="/families/new-families/glossary/#underwaters" target="_top">Underwater</a> distances are estimates, worked back from the goal time’s time off each wall and the swimmer’s speed; the dial moves the breakout from there, up to 15 m. Underwater kick speed starts a little below the swimmer’s surface speed. <a href="/families/new-families/glossary/#fade" target="_top">Fade</a> is the slowing late in a race; the extra fade dial adds to what the goal time already has.</p>
 </div>
 <script src="race-planner-model.js"></script>
 <script>
@@ -100,6 +113,15 @@ const KEY = 'nsea-race-planner-v2';
 const ZERO = () => ({ strokes: 0, tempo: 0, under: 0, turn: 0, start: 0, fade: 0, kick: 0 });
 const R = { course: 'SCY', sex: 'F', stroke: 'FR', dist: 100 };      // the race every lane swims
 let DATA = null, lanes = [], t = 0, playing = false, last = 0;
+// Strength of each rough-physics effect, 1 = as designed, 0 = off (all four off = plain arithmetic). The sizes are
+// chosen to behave sensibly, not measured.
+const EFFECTS = [
+  ['drag', 'Drag', 'Going a little faster costs a lot more effort. Felt through Energy.'],
+  ['rate', 'Tempo cost', 'Turning over faster shortens each stroke.'],
+  ['energy', 'Energy', 'Effort spent early is paid back as fade late.'],
+  ['walls', 'Walls', 'Push-off speed dies away to kick speed.'],
+];
+const S = { drag: 1, rate: 1, energy: 1, walls: 1 };
 
 const parseT = (v) => { const p = String(v).trim().split(':'); if (!p[0]) return NaN; const x = p.length > 1 ? (+p[0]) * 60 + (+p[1]) : +p[0]; return isFinite(x) ? x : NaN; };
 const fmt = (s) => { if (s < 60) return s.toFixed(2); const c = Math.round(s * 100), m = Math.floor(c / 6000); return m + ':' + ((c % 6000) / 100).toFixed(2).padStart(5, '0'); };
@@ -107,7 +129,6 @@ const event = () => DATA.events[`${R.course}_${R.sex}_${R.stroke}_${R.dist}`];
 const unit = () => (R.course === 'SCY' ? 'yd' : 'm');
 const poolLen = () => (R.course === 'SCY' ? 25 : 50);
 const maxUnder = () => (R.course === 'SCY' ? 16.4 : 15);
-const kickBase = () => (R.course === 'SCY' ? 1.8 : 1.6);
 
 // A lane's starting numbers, length by length, from the Race Planner's model at a goal time.
 function planFor(goal, picks, age, tier) {
@@ -122,23 +143,61 @@ function planFor(goal, picks, age, tier) {
   });
 }
 
-// The same lengths with the lane's dials applied.
+// Underwater kick speed before the dial: a little under the swimmer's own surface speed.
+function kickBase(lane) {
+  const L = poolLen(), u = lane.base.length > 1 ? lane.base.slice(1) : lane.base;
+  return 0.97 * u.reduce((s, b, i) => s + (L - (lane.base.length > 1 ? 5 : 10)) / (b.strokes / b.spc * b.tempo), 0) / u.length;
+}
+// Seconds to cover d underwater: a push-off faster than kick speed, dying away over about a second.
+function underTime(d, kick) {
+  const boost = kick * 0.6 * S.walls, tau = 0.8;
+  const dist = (x) => kick * x + boost * tau * (1 - Math.exp(-x / tau));
+  let lo = 0, hi = d / kick;
+  for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (dist(mid) < d) lo = mid; else hi = mid; }
+  return hi;
+}
+// How far underwater a swimmer gets in t seconds (the reverse of underTime).
+const underDist = (t, kick) => kick * t + kick * 0.6 * S.walls * 0.8 * (1 - Math.exp(-t / 0.8));
+const DIVE = { d: 4, t: 1 };                                           // flight off the block: about 4 yd or m in 1 s
+const physicsOn = () => S.drag || S.rate || S.energy || S.walls;
+
+// The same lengths with the lane's dials applied, then the rough physics. With every dial untouched the lane swims its
+// goal time exactly, whatever the strengths.
 function swim(lane) {
-  const a = lane.adj, L = poolLen(), n = lane.base.length, kick = kickBase() + a.kick;
+  const a = lane.adj, L = poolLen(), n = lane.base.length, kick = kickBase(lane) + a.kick;
+  const usualKick = kickBase(lane);
+  const raceTime = lane.base.reduce((s, b) => s + b.wall + b.strokes / b.spc * b.tempo, 0);
+  // A longer race pays more for overspending than a sprint does.
+  const k = 0.8 * S.energy * Math.min(1.3, Math.max(0.35, raceTime / 60));
+  let debt = 0;
   return lane.base.map((b, j) => {
     const x = (lane.extra && lane.extra[j]) || { strokes: 0, tempo: 0 };   // left over from a released "keep the time"
-    const std = j === 0 ? 10 : 5;
+    // Where the lane breaks out before any change: as far as its own time off the wall carries it at its own speed.
+    const std = j === 0 ? DIVE.d + underDist(Math.max(0.5, b.wall - DIVE.t), usualKick) : underDist(b.wall, usualKick);
     const under = Math.min(maxUnder(), Math.max(1, std + a.under));
+    const wallAt = (d, v) => (j === 0 ? underTime(Math.max(0, d - DIVE.d), v) : underTime(d, v));
     const surf0 = L - std, surf = L - under;
     let strokes = Math.max(1, b.strokes + x.strokes + a.strokes) * surf / surf0;
     let tempo = Math.max(0.4, b.tempo + x.tempo + a.tempo);
-    if (lane.hold) {                                                 // keep the swim time: the other dial gives way
+    if (lane.hold && !physicsOn()) {                                 // keep the swim time: the other dial gives way
       const time = b.strokes / b.spc * b.tempo * surf / surf0;
       if (lane.moved === 'tempo') strokes = time / tempo * b.spc; else tempo = time / (strokes / b.spc);
     }
-    const f = Math.sqrt(1 + (n > 1 ? a.fade / 100 * j / (n - 1) : 0));   // half from tempo, half from shorter strokes
-    strokes *= f; tempo *= f;
-    const wall = Math.max(0.3, b.wall + (under - std) / kick + (j === 0 ? a.start : a.turn));
+    // Tempo cost: a quicker turnover than usual loses some distance per stroke (and a slower one gains some).
+    let dps = surf / (strokes / b.spc) * Math.pow(tempo / b.tempo, 0.5 * S.rate);
+    let speed = dps / tempo;
+    // Drag: power rises with the cube of speed. Energy: what is spent over the plan so far slows the swimmer.
+    const usual = surf0 / (b.strokes / b.spc * b.tempo);
+    const effort = Math.pow(speed / usual, 3 * S.drag) - 1;
+    const spend = effort * (surf / speed) / raceTime + 0.0004 * Math.max(0, under - std) * S.energy;   // long underwaters cost air
+    const owed = debt + spend / 2;
+    debt += spend;
+    const tired = Math.min(1.03, Math.max(0.6, owed > 0 ? 1 - k * owed : 1 - 0.3 * k * owed));
+    // Extra fade is the coach's own dial, growing to the last length. Both kinds slow the tempo and shorten the stroke.
+    const slow = tired / (1 + (n > 1 ? a.fade / 100 * j / (n - 1) : 0));
+    tempo /= Math.sqrt(slow); dps *= Math.sqrt(slow);
+    strokes = surf / dps * b.spc;
+    const wall = Math.max(0.3, b.wall + wallAt(under, kick) - wallAt(std, usualKick) + (j === 0 ? a.start : a.turn));
     const sTime = strokes / b.spc * tempo;
     return { leg: b.leg, spc: b.spc, under, wall, strokes, tempo, sTime, surf, time: wall + sTime };
   });
@@ -165,7 +224,7 @@ const DIALS = [
   ['strokes', 'Strokes per length', 1, (ls) => avg(ls, 'strokes').toFixed(1)],
   ['tempo', 'Tempo, sec per cycle', 0.05, (ls) => avg(ls, 'tempo').toFixed(2)],
   ['under', 'Underwater off each wall', 1, (ls) => avg(ls, 'under').toFixed(0) + ' ' + unit()],
-  ['kick', 'Underwater kick speed', 0.1, (ls, l) => (kickBase() + l.adj.kick).toFixed(1) + ' ' + unit() + '/s'],
+  ['kick', 'Underwater kick speed', 0.1, (ls, l) => (kickBase(l) + l.adj.kick).toFixed(1) + ' ' + unit() + '/s'],
   ['turn', 'Turns', 0.1, (ls, l) => sign(l.adj.turn, 1) + ' s'],
   ['start', 'Start', 0.05, (ls, l) => sign(l.adj.start, 2) + ' s'],
   ['fade', 'Extra fade by the last length', 1, (ls, l) => l.adj.fade + '%'],
@@ -186,7 +245,7 @@ function cards() {
     <div class="final"><strong></strong><span></span></div>
     <label class="goal">Start from a goal of <input class="g" value="${fmt(l.goal)}" inputmode="decimal"></label>
     ${DIALS.map(([k, label]) => `<div class="dial" data-k="${k}"><span>${label}</span><button type="button" data-d="-1" aria-label="${label}: less, lane ${i + 1}">−</button><output></output><button type="button" data-d="1" aria-label="${label}: more, lane ${i + 1}">+</button></div>`).join('')}
-    <label class="hold"><input type="checkbox" class="h" ${l.hold ? 'checked' : ''}> Keep the swim time (strokes and tempo trade off)</label>
+    <label class="hold"${physicsOn() ? ' hidden' : ''}><input type="checkbox" class="h" ${l.hold ? 'checked' : ''}> Keep the swim time (strokes and tempo trade off)</label>
     <p class="info"></p><div class="fl"></div>
     <div class="acts"><button type="button" class="reset">Reset dials</button><button type="button" class="copy"${lanes.length >= 6 ? ' disabled' : ''}>Copy lane</button><button type="button" class="del"${lanes.length <= 1 ? ' disabled' : ''}>Remove</button></div>
   </section>`).join('');
@@ -255,6 +314,19 @@ function table(all) {
     return `<td>${fmt(now)}<small>${k ? fmt(now - prev) : ''}${lanes.length > 1 && now - low[k] > 0.005 ? ' +' + (now - low[k]).toFixed(2) : ''}</small></td>`;
   }).join('')}</tr>`).join('') + '</tbody>';
 }
+
+// ---------- physics strengths ----------
+function sliders() {
+  $('sliders').innerHTML = EFFECTS.map(([k, label, what]) => `<label>${label} <output id="o-${k}">${Math.round(S[k] * 100)}%</output><small>${what}</small><input type="range" min="0" max="200" step="25" value="${S[k] * 100}" data-k="${k}" aria-label="${label} strength"></label>`).join('');
+  document.querySelectorAll('#sliders input').forEach((el) => {
+    el.oninput = () => { S[el.dataset.k] = el.value / 100; $('o-' + el.dataset.k).textContent = el.value + '%'; showHold(); update(); };
+  });
+}
+function showHold() { document.querySelectorAll('.hold').forEach((el) => { el.hidden = !!physicsOn(); }); }
+function setAll(v) { EFFECTS.forEach(([k]) => { S[k] = v; }); sliders(); showHold(); if (DATA) update(); }
+$('physStd').onclick = () => setAll(1);
+$('physOff').onclick = () => setAll(0);
+sliders();
 
 // ---------- the pool ----------
 // Where a swimmer is at time x: distance raced, underwater or not, and how far through the stroke cycle.
