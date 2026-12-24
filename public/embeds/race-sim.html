@@ -53,6 +53,11 @@ canvas{display:block;width:100%;border-radius:12px}
 .phys label output{float:right;font-family:'Space Mono',monospace}
 .phys label small{display:block;font-weight:400;color:var(--dim);line-height:1.35}
 .phys input[type=range]{width:100%;min-height:32px;padding:0;border:0;accent-color:var(--teal)}
+.slide{display:block;margin-top:8px}
+.slide span{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600;color:var(--dim)}
+.slide output{color:var(--ink);font:700 14px 'Space Mono',monospace;white-space:nowrap}
+.slide output.changed{color:var(--coral)}
+.slide input{width:100%;min-height:32px;padding:0;border:0;accent-color:var(--c)}
 .hold[hidden]{display:none}
 .hold{font-size:12.5px;margin-top:8px;display:flex;gap:6px;align-items:center;color:var(--dim)}
 .hold input{min-height:0;width:18px;height:18px}
@@ -237,14 +242,15 @@ function starterLanes() {
 const DIALS = [
   ['strokes', 'Strokes per length', 1, (ls) => avg(ls, 'strokes').toFixed(1)],
   ['tempo', 'Tempo, sec per cycle', 0.05, (ls) => avg(ls, 'tempo').toFixed(2)],
-  ['under', 'Underwater off each wall', 0.5, (ls) => avg(ls, 'tu').toFixed(1) + ' s · ' + avg(ls, 'under').toFixed(0) + ' ' + unit()],
-  ['kick', 'Underwater kick speed', 0.1, (ls) => avg(ls, 'kick').toFixed(1) + ' ' + unit() + '/s'],
+  ['under', 'Underwater time off each wall', 0.5, (ls) => avg(ls, 'tu').toFixed(1) + ' s · ' + avg(ls, 'under').toFixed(0) + ' ' + unit()],
+  ['kick', 'Underwater speed (kick strength)', 0.1, (ls) => avg(ls, 'kick').toFixed(1) + ' ' + unit() + '/s'],
   ['turn', 'Turns', 0.1, (ls, l) => sign(l.adj.turn, 1) + ' s'],
   ['start', 'Start', 0.05, (ls, l) => sign(l.adj.start, 2) + ' s'],
   ['fade', 'Extra fade by the last length', 1, (ls, l) => l.adj.fade + '%'],
 ];
+const SLIDERS = ['under', 'kick'];                                  // the two underwater dials are sliders
 const sign = (v, d) => (v > 0.0001 ? '+' : '') + (Math.abs(v) < 0.0001 ? 0 : v).toFixed(d);
-const LIMIT = { strokes: [-20, 30], tempo: [-1, 2], under: [-3, 5], kick: [-0.8, 0.8], turn: [-1, 2], start: [-0.5, 1], fade: [0, 25] };
+const LIMIT = { strokes: [-20, 30], tempo: [-1, 2], under: [-3, 5], kick: [-0.5, 0.5], turn: [-1, 2], start: [-0.5, 1], fade: [0, 25] };
 
 function flags(ls) {
   const out = [], top = R.course === 'SCY' ? 2.5 : 2.25;
@@ -258,7 +264,7 @@ function cards() {
     <header><b>Lane ${i + 1}</b><input class="name" value="${esc(l.name)}" maxlength="30" aria-label="Name for lane ${i + 1}"></header>
     <div class="final"><strong></strong><span></span></div>
     <label class="goal">Start from a goal of <input class="g" value="${fmt(l.goal)}" inputmode="decimal"></label>
-    ${DIALS.map(([k, label]) => `<div class="dial" data-k="${k}"><span>${label}</span><button type="button" data-d="-1" aria-label="${label}: less, lane ${i + 1}">−</button><output></output><button type="button" data-d="1" aria-label="${label}: more, lane ${i + 1}">+</button></div>`).join('')}
+    ${DIALS.map(([k, label, step]) => SLIDERS.includes(k) ? `<label class="slide" data-k="${k}"><span>${label}<output></output></span><input type="range" min="${LIMIT[k][0]}" max="${LIMIT[k][1]}" step="${step}" value="${l.adj[k]}" aria-label="${label}, lane ${i + 1}"></label>` : `<div class="dial" data-k="${k}"><span>${label}</span><button type="button" data-d="-1" aria-label="${label}: less, lane ${i + 1}">−</button><output></output><button type="button" data-d="1" aria-label="${label}: more, lane ${i + 1}">+</button></div>`).join('')}
     <label class="hold"${physicsOn() ? ' hidden' : ''}><input type="checkbox" class="h" ${l.hold ? 'checked' : ''}> Keep the swim time (strokes and tempo trade off)</label>
     <p class="info"></p><div class="fl"></div>
     <div class="acts"><button type="button" class="reset">Reset dials</button><button type="button" class="copy"${lanes.length >= 6 ? ' disabled' : ''}>Copy lane</button><button type="button" class="del"${lanes.length <= 1 ? ' disabled' : ''}>Remove</button></div>
@@ -281,6 +287,7 @@ function cards() {
       l.adj[k] = Math.round(Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], l.adj[k] + step * +b.dataset.d)) * 100) / 100;
       update();
     });
+    el.querySelectorAll('.slide input').forEach((r) => { r.oninput = () => { l.adj[r.parentElement.dataset.k] = Math.round(+r.value * 100) / 100; update(); }; });
     el.querySelector('.h').onchange = (e) => { if (!e.target.checked) absorb(l); l.hold = e.target.checked; update(); };
     el.querySelector('.reset').onclick = () => { l.adj = ZERO(); l.extra = null; l.hold = false; cards(); };
     el.querySelector('.copy').onclick = () => { lanes.splice(i + 1, 0, Object.assign({}, l, { name: l.name + ' (copy)', adj: Object.assign({}, l.adj) })); cards(); };
@@ -305,7 +312,7 @@ function update() {
     el.querySelector('.final strong').textContent = fmt(T);
     el.querySelector('.final span').textContent = lanes.length < 2 ? '' : T - best < 0.005 ? 'Fastest' : '+' + (T - best).toFixed(2);
     DIALS.forEach(([k, , , show]) => {
-      const o = el.querySelector(`.dial[data-k="${k}"] output`);
+      const o = el.querySelector(`[data-k="${k}"] output`);
       o.textContent = show(ls, l);
       o.classList.toggle('changed', Math.abs(l.adj[k]) > 0.0001 || !!(l.extra && l.extra.some((x) => Math.abs(x[k] || 0) > 0.0001)));
     });
