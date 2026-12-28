@@ -7,10 +7,11 @@
 //   GET  /api/account/schools                 school names already entered, for suggestions
 import { json, fail, clean } from './util.mjs';
 import { accountAccess } from './account.mjs';
-import { isDemo, demoSwimmerPage, demoPlan, demoTechnique } from './demo-swimmer.mjs';
+import { isDemo, demoSwimmerPage, demoPlan, demoTechnique, demoHistory } from './demo-swimmer.mjs';
 import { swimmerTechnique } from './technique.mjs';
 import { racePlan } from './raceplan.mjs';
 import { imProgress } from './improgress.mjs';
+import { swimmerHistory } from './history.mjs';
 import { autoPatches, applyOverrides, givenPatches, swimmerResults, motRows, levelFinder, gradeOf, gradeLabel, LEVELS, FAMILIES, seasonEndYear } from './awards.mjs';
 
 const NOSTORE = { 'cache-control': 'private, no-store' };
@@ -146,7 +147,8 @@ export async function handleMySwimmer(env, me, method, path, body, query = new U
   if (method === 'GET' && m[2] === '/plan') return json(await swimmerPlan(env, a, usa, query), 200, NOSTORE);
   if (method === 'GET' && !m[2]) {
     const page = await swimmerPage(env, a.swimmer);
-    return json({ ...page, can: { edit: a.edit } }, 200, NOSTORE);
+    const history = isDemo(usa) ? demoHistory(usa) : await swimmerHistory(env, usa, { current: a.swimmer.status === 'active' ? a.swimmer.group : null, today: todayET() });
+    return json({ ...page, history, can: { edit: a.edit } }, 200, NOSTORE);
   }
   if (method === 'POST' && m[2] === '/profile') {
     if (!a.edit) return fail(403, 'Only a parent or guardian can change school and grade.');

@@ -159,9 +159,9 @@ export async function handleTechniqueAdmin(env, me, method, path, body, audit) {
   if (method === 'GET' && path === '/technique') {
     const [sessions, unmatched, roster, aliases] = await Promise.all([
       rows(env.DB.prepare(`SELECT t.id, t.usa_id, t.source, t.session_date, t.stroke, t.title, t.coach_note, t.imported_at, r.name FROM tech_session t LEFT JOIN roster_swimmer r ON r.usa_id = t.usa_id ORDER BY t.session_date DESC, t.id DESC LIMIT 400`)),
-      rows(env.DB.prepare(`SELECT source, label, n FROM tech_unmatched ORDER BY source, label`)),
+      rows(env.DB.prepare(`SELECT source, label, n FROM tech_unmatched WHERE source IN ('eo', 'tritonwear') ORDER BY source, label`)),
       rows(env.DB.prepare(`SELECT usa_id, name, status, grp FROM roster_swimmer WHERE status IN ('active','alumni') ORDER BY name`)),
-      rows(env.DB.prepare(`SELECT a.source, a.label, a.usa_id, r.name FROM tech_alias a LEFT JOIN roster_swimmer r ON r.usa_id = a.usa_id ORDER BY a.source, a.label`)),
+      rows(env.DB.prepare(`SELECT a.source, a.label, a.usa_id, r.name FROM tech_alias a LEFT JOIN roster_swimmer r ON r.usa_id = a.usa_id WHERE a.source IN ('eo', 'tritonwear') ORDER BY a.source, a.label`)),
     ]);
     return json({ sessions, unmatched, roster, aliases });
   }

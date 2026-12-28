@@ -62,7 +62,7 @@
   // The console is split: coaching tools first, club administration second. A heading shows only if its section has something you can open.
   var NAV = [['overview', 'Overview'],
     ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['coaching', 'Meet Coaching', 'coaching'], ['coach', 'Coach’s Corner', 'coach'], ['reports', 'Reports', 'reports'], ['technique', 'Technique Data', 'reports'],
-    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['alerts', 'Send an Alert', 'alerts'], ['awards', 'Awards & Patches', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
+    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['alerts', 'Send an Alert', 'alerts'], ['history', 'Groups & Attendance', 'families'], ['awards', 'Awards & Patches', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
     ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
   function allowed(n) {
     if (n[2] === 'alerts') return ['families', 'schedule'].some(function (m) { return me.modules.indexOf(m) >= 0; });   // Send an Alert: Families or Practice Schedule access
@@ -142,7 +142,7 @@
         el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
     refreshBell();
   }
-  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, alerts: vAlerts, awards: vAwards, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, technique: vTechnique, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, alerts: vAlerts, awards: vAwards, history: vHistory, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, technique: vTechnique, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -611,6 +611,89 @@
         el('div', { class: 'cp-panel' }, el('h3', null, 'Given (' + o.given.length + ')'), q, list),
         roster,
         el('div', { class: 'cp-panel' }, el('h3', null, 'Patches'), el('p', { class: 'cp-small' }, 'Edit any patch’s name, description or patch text, hide one, or add a new one.'), cat));
+    }).catch(function (e) { box.replaceChildren(msg('err', e.message)); });
+  }
+
+  // ---------- groups & attendance history (worker/history.mjs) ----------
+  var histMonth = null, histWho = '';
+  function vHistory() {
+    var box = el('div', null, loading()); shell(box);
+    var MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var monthName = function (m) { return MN[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); };
+    var TERMS = [['sc', 'Short Course (Sept–Mar)'], ['spring', 'Spring (Apr–May)'], ['summer', 'Summer (Jun–Aug)']];
+    var dash = function (v) { return v == null ? '—' : String(v); };
+    var of = function (a, b) { return b ? (a || 0) + ' of ' + b : ''; };
+    var pct = function (r) { return r.expected ? Math.round(100 * r.attended / r.expected) + '%' : '—'; };
+    function table(head, lines) {
+      return el('div', { style: 'overflow-x:auto' }, el('table', { style: 'width:100%;border-collapse:collapse;text-align:left;white-space:nowrap' },
+        el('thead', null, el('tr', null, head.map(function (h) { return el('th', { style: 'padding:4px 10px 4px 0' }, h); }))),
+        el('tbody', null, lines.map(function (c) { return el('tr', null, c.map(function (v) { return el('td', { style: 'padding:4px 10px 4px 0;border-top:1px solid #e4e7e8' }, v); })); }))));
+    }
+    var COLS = ['Group', 'Attendance', 'Attended', 'Late', 'Left early', 'Friday AM', 'Friday PM', 'Saturday AM'];
+    function cells(r) { return [r.grp || '', pct(r), of(r.attended, r.expected), dash(r.late), dash(r.left_early), of(r.fri_am, r.fri_am_held), of(r.fri_pm, r.fri_pm_held), of(r.sat_am, r.sat_am_held)]; }
+    api('GET', '/history').then(function (o) {
+      // import
+      var now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      var season = prev.getMonth() >= 8 ? prev.getFullYear() : prev.getFullYear() - 1;
+      var months = []; for (var y = season - 1; y <= season + 1; y++) for (var i = 1; i <= 12; i++) months.push(y + '-' + (i < 10 ? '0' : '') + i);
+      var def = prev.getFullYear() + '-' + (prev.getMonth() < 9 ? '0' : '') + (prev.getMonth() + 1);
+      var pick = el('select', { 'aria-label': 'Month' }, months.map(function (m) { return el('option', { value: m, selected: m === def ? 'selected' : null }, monthName(m)); }));
+      var input = el('input', { type: 'file', multiple: 'multiple', accept: '.md,.txt', 'aria-label': 'Report files' }), res = el('div');
+      var importer = el('div', { class: 'cp-panel' }, el('h3', null, 'Import a month'),
+        el('p', { class: 'cp-small' }, 'Choose the month, then all four MaKo reports from that month’s folder under NSEA Swim/attendance: full-team, Friday AM, Friday PM and Saturday AM. Importing a month again updates it. A group already recorded for a month is kept.'),
+        pick, input,
+        btn('Import', function () {
+          var files = Array.prototype.slice.call(input.files || []);
+          if (!files.length) { res.replaceChildren(msg('err', 'Choose the files first.')); return; }
+          res.replaceChildren(msg('info', 'Reading…'));
+          Promise.all(files.map(function (f) { return f.text().then(function (text) { return { name: f.name, text: text }; }); }))
+            .then(function (list) { return api('POST', '/history/import', { month: pick.value, files: list }); })
+            .then(function (r) { histMonth = pick.value; flash = 'Saved ' + r.saved + ' swimmers for ' + monthName(pick.value) + '.' + (r.unmatched.length ? ' ' + r.unmatched.length + ' name(s) to match below, then import again.' : '') + (r.problems.length ? ' ' + r.problems.join(' ') : ''); vHistory(); })
+            .catch(function (err) { res.replaceChildren(msg('err', err.message)); });
+        }), res);
+      var label = function (s) { return s.name + (s.status !== 'active' ? ' (' + s.status + ')' : s.grp ? ' (' + s.grp + ')' : ''); };
+      var picker = function () { return el('select', { 'aria-label': 'Swimmer' }, el('option', { value: '' }, 'Choose a swimmer…'), o.roster.map(function (s) { return el('option', { value: s.usa_id }, label(s)); })); };
+      var un = o.unmatched.length ? el('div', { class: 'cp-panel' }, el('h3', null, 'Names to match (' + o.unmatched.length + ')'),
+        el('p', { class: 'cp-small' }, 'These names in the reports are not on the roster. Say who each one is once, then import the month again.'),
+        o.unmatched.map(function (u) {
+          var sel = picker();
+          return el('div', { class: 'cp-btns' }, el('strong', null, u), sel, btn('Save', function () { if (!sel.value) return; api('POST', '/history/alias', { label: u, usa_id: sel.value }).then(function () { flash = u + ' matched.'; vHistory(); }).catch(function (e) { alert(e.message); }); }));
+        })) : null;
+      // one swimmer
+      var out = el('div'), who = picker();
+      function showWho() {
+        histWho = who.value; if (!histWho) { out.replaceChildren(); return; }
+        var usa = histWho;
+        api('GET', '/history/swimmer/' + encodeURIComponent(usa)).then(function (h) {
+          var y = el('select', { 'aria-label': 'Season' }), t = el('select', { 'aria-label': 'Term' }, TERMS.map(function (x) { return el('option', { value: x[0] }, x[1]); }));
+          for (var s = season + 1; s >= 2019; s--) y.appendChild(el('option', { value: String(s), selected: s === season ? 'selected' : null }, s + '-' + String(s + 1).slice(2)));
+          var g = el('select', { 'aria-label': 'Group' }, el('option', { value: '' }, 'As the reports say'), o.groups.map(function (x) { return el('option', { value: x }, x); }));
+          out.replaceChildren(
+            h.terms.length ? table(['Term', 'Group', ''], h.terms.slice().reverse().map(function (x) { return [x.label, x.group, x.set_by_hand ? 'set by hand' : '']; })) : el('p', { class: 'cp-empty' }, 'No group history yet.'),
+            el('div', { class: 'cp-btns' }, 'Set a term: ', y, t, g, btn('Save', function () { api('POST', '/history/term', { usa_id: usa, season: y.value, term: t.value, grp: g.value }).then(showWho).catch(function (e) { alert(e.message); }); })),
+            h.months.length ? table(['Month'].concat(COLS), h.months.map(function (r) { return [monthName(r.month)].concat(cells(r)); })) : el('p', { class: 'cp-empty' }, 'No attendance yet.'),
+            el('a', { href: '/account/swimmer/?id=' + encodeURIComponent(usa), target: '_blank', rel: 'noopener' }, 'Open My Swimmer'));
+        }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
+      }
+      who.addEventListener('change', showWho);
+      var one = el('div', { class: 'cp-panel' }, el('h3', null, 'One swimmer'), who, out);
+      if (histWho) { who.value = histWho; showWho(); }
+      // one month, everyone
+      var all = el('div');
+      function showMonth(m) {
+        histMonth = m;
+        api('GET', '/history/month/' + m).then(function (r) {
+          all.replaceChildren(table(['Swimmer'].concat(COLS), r.rows.map(function (x) { return [x.name].concat(cells(x)); })),
+            btn('Remove this month', function () { if (confirm('Remove all attendance for ' + monthName(m) + '?')) api('POST', '/history/month/' + m + '/remove', {}).then(function () { histMonth = null; flash = 'Removed.'; vHistory(); }); }, 'ghost'));
+        }).catch(function (e) { all.replaceChildren(msg('err', e.message)); });
+      }
+      var chosen = o.months.some(function (m) { return m.month === histMonth; }) ? histMonth : o.months[0] && o.months[0].month;
+      var mp = el('select', { 'aria-label': 'Month to show', onchange: function (e) { showMonth(e.target.value); } }, o.months.map(function (m) { return el('option', { value: m.month, selected: m.month === chosen ? 'selected' : null }, monthName(m.month) + ' (' + m.swimmers + ' swimmers)'); }));
+      var month = el('div', { class: 'cp-panel' }, el('h3', null, 'One month'), o.months.length ? [mp, all] : el('p', { class: 'cp-empty' }, 'Nothing imported yet.'));
+      if (chosen) showMonth(chosen);
+      box.replaceChildren.apply(box, [el('h2', null, 'Groups & Attendance'),
+        el('p', { class: 'cp-small' }, 'Each swimmer’s practice group by term and attendance by month. Families see their own swimmer’s history on My Swimmer.'),
+        importer, un, one, month].filter(Boolean));
     }).catch(function (e) { box.replaceChildren(msg('err', e.message)); });
   }
 

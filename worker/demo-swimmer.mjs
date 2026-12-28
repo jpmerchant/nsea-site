@@ -4,6 +4,7 @@
 // in the console (award_given) still show on top, so patch giving can be demoed too.
 import { GROUP_CODES } from './planner.mjs';
 import { LEVELS, FAMILIES, gradeOf, gradeLabel } from './awards.mjs';
+import { termLabel } from './history.mjs';
 
 export const isDemo = (usa) => /^DEMO-\d+$/i.test(String(usa || ''));
 
@@ -89,6 +90,19 @@ export async function demoSwimmerPage(env, sw, usa, today, givenPatches) {
     im: imProgress(swims.map(([swim_date, course, distance, stroke, time_cs, meet]) => ({ status: 'OK', kind: 'I', course, distance, stroke, time_cs, swim_date, meet, age: P.age })), P.age, today),
     patches: [...patches, ...givenPatches], families: FAMILIES, demo: true,
   };
+}
+
+// Made-up group and attendance history for the demo swimmers.
+export function demoHistory(usa) {
+  const P = PEOPLE[String(usa).toUpperCase()]; if (!P) return { terms: [], months: [] };
+  const older = P.group === 'Senior' ? 'Surge' : 'Tidepool';
+  const terms = [[2025, 'sc', older], [2025, 'spring', P.group], [2025, 'summer', P.group], [2026, 'sc', P.group]]
+    .map(([season, term, group]) => ({ season, term, group, label: termLabel(season, term), set_by_hand: false }));
+  const months = [['2026-11', 14, 16, 1, 0, 2, 2], ['2026-10', 17, 19, 0, 1, 3, 3], ['2026-09', 13, 17, 2, 0, 1, 4]].map(([month, attended, expected, late, left_early, fri, held]) => ({
+    month, grp: P.group, attended, expected, late, left_early,
+    ...(P.group === 'Senior' ? { fri_am: fri, fri_am_held: held, sat_am: fri, sat_am_held: held } : { fri_pm: fri, fri_pm_held: held }),
+  }));
+  return { terms, months };
 }
 
 // ---------- demo technique data and plan (made up, like the rest of the demo page) ----------

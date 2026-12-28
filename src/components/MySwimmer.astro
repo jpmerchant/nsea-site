@@ -259,6 +259,30 @@
     return panel.apply(null, kids);
   }
 
+  // ---------- groups and attendance by month ----------
+  function historyPanel() {
+    var h = d.history || { terms: [], months: [] };
+    var glossary = '/families/new-families/glossary/';
+    var kids = [el('h2', null, 'Groups and attendance')];
+    if (h.terms.length) kids.push(el('ul', { class: 'ms-terms' }, h.terms.slice().reverse().map(function (x) { return el('li', null, el('span', { class: 'ms-msub' }, x.label), el('strong', null, x.group)); })));
+    if (h.months.length) {
+      var blank = function (v) { return v == null ? '—' : v; };
+      var of = function (a, b) { return b ? (a || 0) + ' of ' + b : ''; };
+      var monthName = function (m) { return new Date(m + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); };
+      kids.push(el('div', { class: 'ms-tablewrap' }, el('table', { class: 'ms-table' },
+        el('thead', null, el('tr', null, ['Month', 'Group', 'Attendance', 'Late', 'Left early', 'Friday AM', 'Friday PM', 'Saturday AM'].map(function (x) { return el('th', null, x); }))),
+        el('tbody', null, h.months.map(function (m) {
+          return el('tr', { style: 'cursor:default' }, el('td', null, monthName(m.month)), el('td', null, m.grp || ''),
+            el('td', { class: 'num' }, m.expected ? Math.round(100 * m.attended / m.expected) + '% (' + m.attended + ' of ' + m.expected + ')' : '—'),
+            el('td', { class: 'num' }, blank(m.late)), el('td', { class: 'num' }, blank(m.left_early)),
+            el('td', { class: 'num' }, of(m.fri_am, m.fri_am_held)), el('td', { class: 'num' }, of(m.fri_pm, m.fri_pm_held)), el('td', { class: 'num' }, of(m.sat_am, m.sat_am_held)));
+        })))),
+        el('p', { class: 'cp-small' }, 'From the team’s ', el('a', { href: glossary + '#mako' }, 'MaKo'), ' attendance, September 2026 on. Late and left-early practices count as attended; ', el('a', { href: glossary + '#planned-absence' }, 'planned absences'), ' are not counted against you. A dash means it was not recorded.'));
+    } else kids.push(el('p', { class: 'cp-empty' }, 'No attendance recorded yet.'));
+    kids.push(el('p', { class: 'cp-small' }, 'Terms: ', el('a', { href: glossary + '#short-course' }, 'Short Course'), ' is September to March, Spring is April and May, Summer is June to August. Goal times and video from MaKo are still to come.'));
+    return panel.apply(null, kids);
+  }
+
   function meets() {
     if (!d.meets.length) return null;
     return panel(el('h2', null, 'Recent meets'), el('ul', { class: 'ms-meets' }, d.meets.map(function (m) {
@@ -273,8 +297,8 @@
       d.demo ? el('p', { class: 'cp-msg info' }, 'Demo swimmer: the meets, times and patches here are made up so the page can be shown without a real swimmer.') : null,
       !d.results ? el('p', { class: 'cp-msg info' }, 'We have no meet results for this swimmer yet. Times and patches appear after their first meet.') : null,
       patches(), d.results ? bests() : null, imPanel(), planPanel(), d.results ? chart() : null, techPanel(), meets(),
-      panel(el('h2', null, 'Goals and attendance'), el('p', { class: 'cp-small' }, 'Goal times, practice attendance and video from MaKo will show here once the team’s MaKo link is set up in January.'),
-        el('p', { class: 'cp-small' }, 'More: ', el('a', { href: '/times/data-hub/?q=' + encodeURIComponent(d.name) }, 'All ' + d.name.split(' ')[0] + '’s swims in the Data Hub'), ' · ', el('a', { href: '/training/race-planner/' }, 'Race Planner'), ' · ', el('a', { href: '/times/achievements/' }, 'Achievements by Season'), ' · ', el('a', { href: '/times/imx-imr/' }, 'IMX / IMR')))]
+      historyPanel(),
+      panel(el('p', { class: 'cp-small' }, 'More: ', el('a', { href: '/times/data-hub/?q=' + encodeURIComponent(d.name) }, 'All ' + d.name.split(' ')[0] + '’s swims in the Data Hub'), ' · ', el('a', { href: '/training/race-planner/' }, 'Race Planner'), ' · ', el('a', { href: '/times/achievements/' }, 'Achievements by Season'), ' · ', el('a', { href: '/times/imx-imr/' }, 'IMX / IMR')))]
       .filter(function (x) { return x != null; }));
   }
   function load() {
@@ -365,6 +389,8 @@
   .ms-diff .slow { color: #B8361F; font-weight: 600; } .ms-diff .fast { color: var(--teal-dark); font-weight: 600; }
   .ms-sugg { padding-left: 18px; } .ms-sugg li { margin: 0 0 8px; }
   .ms-note { background: #F4F8F8; border-left: 3px solid var(--teal); padding: 8px 12px; margin: 8px 0; }
+  .ms-terms { list-style: none; margin: 4px 0 12px; padding: 0; }
+  .ms-terms li { display: grid; grid-template-columns: 170px 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
   .ms-meets { list-style: none; margin: 0; padding: 0; }
   .ms-meets li { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
   .ms-mdate, .ms-msub { color: var(--gray); font-size: 13.5px; }
