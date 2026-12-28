@@ -21,6 +21,7 @@ import { handleFormsAdmin } from './forms.mjs';
 import { handleAlertsAdmin } from './alerts.mjs';
 import { handleAwardsAdmin } from './awards.mjs';
 import { handleTechniqueAdmin } from './technique.mjs';
+import { handleHistoryAdmin } from './history.mjs';
 import { handleThanksAdmin, pendingThanks } from './thanks.mjs';
 
 export const MODULES = ['carpool', 'families', 'events', 'schedule', 'content', 'assessment', 'reports', 'meetday'];
@@ -207,6 +208,13 @@ export async function handleAdmin(req, env, url) {
     if (path === '/awards' || path.startsWith('/awards/')) {
       if (!can(me, 'families')) return fail(403, 'You do not have access to Awards & Patches.');
       const r = await handleAwardsAdmin(env, me, method, path, body, audit);
+      if (r) return r;
+    }
+
+    // ----- groups and attendance history (Families module) -----
+    if (path === '/history' || path.startsWith('/history/')) {
+      if (!can(me, 'families')) return fail(403, 'You do not have access to Groups & Attendance.');
+      const r = await handleHistoryAdmin(env, me, method, path, body, audit);
       if (r) return r;
     }
 
