@@ -3,6 +3,14 @@
   "name": "nsea-site",
   "main": "worker/index.mjs",
   "compatibility_date": "2026-10-23",
+  // Error tracking: Workers Logs keeps error messages for 7 days and Issues groups failures (alerts are set in the dashboard).
+  // Request logs stay off and query strings are redacted, because sign-in, family and feed links carry private keys.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "issues": { "enabled": true }
+  },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page",
