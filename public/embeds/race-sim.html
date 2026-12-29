@@ -249,8 +249,11 @@ const DIALS = [
   ['fade', 'Extra fade by the last length', 1, (ls, l) => l.adj.fade + '%'],
 ];
 const SLIDERS = ['under', 'kick'];                                  // the two underwater dials are sliders
+// The speed slider is set to the speed itself (the lane stores the change from its starting average).
+const speedRange = () => (R.course === 'SCY' ? [0.5, 4] : [0.5, 3.7]);
+const startSpeed = (l) => avg(swim(Object.assign({}, l, { adj: Object.assign({}, l.adj, { kick: 0 }) })), 'kick');
 const sign = (v, d) => (v > 0.0001 ? '+' : '') + (Math.abs(v) < 0.0001 ? 0 : v).toFixed(d);
-const LIMIT = { strokes: [-20, 30], tempo: [-1, 2], under: [-3, 5], kick: [-0.5, 0.5], turn: [-1, 2], start: [-0.5, 1], fade: [0, 25] };
+const LIMIT = { strokes: [-20, 30], tempo: [-1, 2], under: [-3, 5], turn: [-1, 2], start: [-0.5, 1], fade: [0, 25] };
 
 function flags(ls) {
   const out = [], top = R.course === 'SCY' ? 2.5 : 2.25;
@@ -264,7 +267,7 @@ function cards() {
     <header><b>Lane ${i + 1}</b><input class="name" value="${esc(l.name)}" maxlength="30" aria-label="Name for lane ${i + 1}"></header>
     <div class="final"><strong></strong><span></span></div>
     <label class="goal">Start from a goal of <input class="g" value="${fmt(l.goal)}" inputmode="decimal"></label>
-    ${DIALS.map(([k, label, step]) => SLIDERS.includes(k) ? `<label class="slide" data-k="${k}"><span>${label}<output></output></span><input type="range" min="${LIMIT[k][0]}" max="${LIMIT[k][1]}" step="${step}" value="${l.adj[k]}" aria-label="${label}, lane ${i + 1}"></label>` : `<div class="dial" data-k="${k}"><span>${label}</span><button type="button" data-d="-1" aria-label="${label}: less, lane ${i + 1}">−</button><output></output><button type="button" data-d="1" aria-label="${label}: more, lane ${i + 1}">+</button></div>`).join('')}
+    ${DIALS.map(([k, label, step]) => SLIDERS.includes(k) ? `<label class="slide" data-k="${k}"><span>${label}<output></output></span><input type="range" min="${k === 'kick' ? speedRange()[0] : LIMIT[k][0]}" max="${k === 'kick' ? speedRange()[1] : LIMIT[k][1]}" step="${step}" value="${l.adj[k]}" aria-label="${label}, lane ${i + 1}"></label>` : `<div class="dial" data-k="${k}"><span>${label}</span><button type="button" data-d="-1" aria-label="${label}: less, lane ${i + 1}">−</button><output></output><button type="button" data-d="1" aria-label="${label}: more, lane ${i + 1}">+</button></div>`).join('')}
     <label class="hold"${physicsOn() ? ' hidden' : ''}><input type="checkbox" class="h" ${l.hold ? 'checked' : ''}> Keep the swim time (strokes and tempo trade off)</label>
     <p class="info"></p><div class="fl"></div>
     <div class="acts"><button type="button" class="reset">Reset dials</button><button type="button" class="copy"${lanes.length >= 6 ? ' disabled' : ''}>Copy lane</button><button type="button" class="del"${lanes.length <= 1 ? ' disabled' : ''}>Remove</button></div>
@@ -287,7 +290,7 @@ function cards() {
       l.adj[k] = Math.round(Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], l.adj[k] + step * +b.dataset.d)) * 100) / 100;
       update();
     });
-    el.querySelectorAll('.slide input').forEach((r) => { r.oninput = () => { l.adj[r.parentElement.dataset.k] = Math.round(+r.value * 100) / 100; update(); }; });
+    el.querySelectorAll('.slide input').forEach((r) => { r.oninput = () => { const k = r.parentElement.dataset.k; l.adj[k] = k === 'kick' ? +r.value - startSpeed(l) : Math.round(+r.value * 100) / 100; update(); }; });
     el.querySelector('.h').onchange = (e) => { if (!e.target.checked) absorb(l); l.hold = e.target.checked; update(); };
     el.querySelector('.reset').onclick = () => { l.adj = ZERO(); l.extra = null; l.hold = false; cards(); };
     el.querySelector('.copy').onclick = () => { lanes.splice(i + 1, 0, Object.assign({}, l, { name: l.name + ' (copy)', adj: Object.assign({}, l.adj) })); cards(); };
@@ -316,6 +319,7 @@ function update() {
       o.textContent = show(ls, l);
       o.classList.toggle('changed', Math.abs(l.adj[k]) > 0.0001 || !!(l.extra && l.extra.some((x) => Math.abs(x[k] || 0) > 0.0001)));
     });
+    el.querySelector('.slide[data-k="kick"] input').value = avg(ls, 'kick');
     const count = ls.reduce((s, x) => s + x.strokes, 0), dps = ls.reduce((s, x) => s + x.surf, 0) / ls.reduce((s, x) => s + x.strokes, 0);
     el.querySelector('.info').textContent = `${Math.round(count)} strokes in all · each stroke carries ${dps.toFixed(2)} ${unit()}`;
     el.querySelector('.fl').innerHTML = flags(ls).map((f) => `<p class="flag">${f}</p>`).join('');
