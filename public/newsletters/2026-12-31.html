@@ -155,6 +155,14 @@ table.sched th{background:#10263f}
 @media print{body{background:#fff}.ny-banner{width:80%;margin:0 auto 10px}.ny-quote{padding:8px 18px}.ny-quote p{font-size:12px;line-height:1.45;margin-bottom:4px}.ny-title{font-size:24px;margin-bottom:4px}.ny-cta{margin-bottom:10px;padding:10px 16px}.ny-teal{margin-bottom:16px}.section{margin-bottom:12px !important}h2{margin-bottom:8px;font-size:21px}.event-row{padding:7px 14px;margin-bottom:5px}.cat-label{margin:8px 0 5px}.cal-row{padding:6px 2px}.cal-list{line-height:1.4;margin:3px 0}.card{padding:8px 14px !important}table.sched td{padding:2px 4px !important}.sched-footnote{margin-top:6px;padding-top:6px}.nsea-pcal{margin-top:8px !important;padding:7px 12px !important}.qt{padding:7px 14px !important}.footer-sponsors{break-before:avoid}}
 @media print{.sheet{zoom:.86}.ny-sched{break-before:page;page-break-before:always}.nsea-news .sn-item{padding-top:5px !important;padding-bottom:5px !important;margin-bottom:5px !important}}
 </style>
+<style>
+.ny-top{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;margin-bottom:28px}
+.ny-top .panel{flex:1;min-width:200px;margin:0}
+.ny-resume{flex:2;min-width:240px;display:flex;flex-direction:column;justify-content:center;text-align:center;border-radius:8px;background:#ee492f;color:#fff;padding:14px 18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ny-resume span{font-family:'Oswald',sans-serif;font-weight:600;font-size:17px;text-transform:uppercase;line-height:1.2}
+.ny-resume strong{font-family:'Oswald',sans-serif;font-size:24px;line-height:1.3}
+@media print{.ny-top{margin-bottom:12px}.ny-page{break-before:page;page-break-before:always}}
+</style>
 </head>
 <body>
 <div class="page">
@@ -187,13 +195,15 @@ table.sched th{background:#10263f}
     <hr class="divider">
 
     <!-- ATTACHED DOCUMENTS (omit panel entirely if nothing attached that week) -->
+    <div class="ny-top">
     <div class="panel">
       <div class="label">Attached Documents</div>
       <div class="doc-pills">
         <div class="doc-pill">Full Newsletter</div>
       </div>
     </div>
-
+    <div class="ny-resume"><span>Normal Practice Schedule Resumes</span><strong>Monday 01/04/2027</strong></div>
+    </div>
 
     <!-- THOUGHT FOR THE NEW YEAR -->
     <div class="section ny-quote">
@@ -234,7 +244,7 @@ table.sched th{background:#10263f}
     </div>
 
     <!-- UPCOMING EVENTS & DEADLINES -->
-    <div class="section flow">
+    <div class="section flow ny-page">
       <h2>Upcoming Events &amp; Deadlines</h2>
       <div class="cat-label">Meets</div>
       <div class="event-row">
@@ -444,11 +454,7 @@ table.sched th{background:#10263f}
         <span class="qt-text"><span class="qt-label">2026–2027</span><span class="qt-title">Calendar of Meets &amp; Team Events</span></span>
         <span class="qt-arrow">↗</span>
       </a>
-      <a class="qt" href="https://docs.google.com/spreadsheets/d/1PnEukw-c0GVkrEFhYK4A-sXXShC2Vg6AnqlF0ztQx6Y/edit?usp=sharing" target="_blank">
-        <span class="qt-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4.2 7l15.6 10M4.2 17L19.8 7"/><path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></svg></span>
-        <span class="qt-text"><span class="qt-label">Holidays</span><span class="qt-title">Holiday Break Practice Schedules</span></span>
-        <span class="qt-arrow">↗</span>
-      </a>
+    
     </div>
 
     <!-- SPONSORS / FOOTER (static, don't change unless JP says a sponsor changed) -->
@@ -456,12 +462,10 @@ table.sched th{background:#10263f}
       <div class="footer-label">Sponsors &amp; Friends of NSEA Swim</div>
       <div class="sponsor-links">
         <a href="https://www.finisswim.com/" target="_blank">FINIS</a><span>·</span>
-        <a href="https://www.swimmersbest.com/nsea-swim/" target="_blank">SwimmersBest</a><span>·</span>
         <a href="https://www.tritonwear.com/" target="_blank">TritonWear</a><span>·</span>
         <a href="http://elementallabs.refr.cc/jpmerchant" target="_blank">LMNT</a><span>·</span>
         <a href="https://www.swimintel.com" target="_blank">SwimIntel</a><span>·</span>
         <a href="https://time-drops.com/" target="_blank">Time-Drops</a><span>·</span>
-        <a href="https://www.myswimio.com/" target="_blank">MySwimIO</a><span>·</span>
         <a href="https://makoswim.io/" target="_blank">MaKoSwim</a>
       </div>
       <div class="foot-line">Happy New Year! · NSEA Swim · Sea Devils — Northside Elite Aquatics — jp@nseaswim.com</div>
