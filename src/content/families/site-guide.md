@@ -1,6 +1,8 @@
 The team site at [beta.nseaswimteam.com](https://beta.nseaswimteam.com/) has a public side and a members side for current NSEA families, swimmers, coaches and alumni. This page is the short tour.
 
-**Captyn has not changed.** Meet sign-ups, payments and team messages stay there.
+**This is a beta.** The site is still a work in progress, and we are continuing to build and refine its tools. If something looks wrong or doesn't work, email [jp@nseaswim.com](mailto:jp@nseaswim.com).
+
+**It adds to what you already use.** These tools give you your swimmer's data. They don't replace Captyn or MaKo. Meet sign-ups, payments and team messages stay in Captyn.
 
 ## Getting in
 
