@@ -230,11 +230,12 @@ export function changeLine(c) {
     : c.kind === 'cancel' ? 'cancelled' : c.kind === 'time' ? `now ${c.value}` : c.kind === 'replace' ? `replaced: ${c.value}` : c.kind === 'add' ? `added: ${c.value}` : c.value;
   return `${when}: ${what}${c.note ? ` (${c.note})` : ''}`;
 }
-// The practice changes of a queued practice alert that still stand (one rejected or replaced since drops out).
+// The practice changes of a queued practice alert that still stand. One rejected or replaced since drops out, and so does
+// one whose day has arrived: day-of news goes out through Captyn only (JP, Dec 30 2026).
 async function practiceChanges(env, ids) {
   if (!ids || !ids.length) return [];
-  return (await env.DB.prepare(`SELECT id, date, group_name, session, part, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND id IN (${ids.map(() => '?').join(',')}) ORDER BY date, session, group_name`)
-    .bind(...ids).all()).results;
+  return (await env.DB.prepare(`SELECT id, date, group_name, session, part, kind, value, note FROM sched_changes WHERE status = 'approved' AND kind != 'info' AND date > ? AND id IN (${ids.map(() => '?').join(',')}) ORDER BY date, session, group_name`)
+    .bind(todayET(new Date()), ...ids).all()).results;
 }
 function byGroup(changes) {
   const byCode = {};
@@ -266,7 +267,7 @@ export async function deliverQueued(env, id, fetchImpl = fetch) {
   try {
     if (a.kind === 'practice') {
       const changes = await practiceChanges(env, payload.ids);
-      if (!changes.length) { await finish(env, id, {}, 'cancelled'); await env.DB.prepare(`UPDATE alert_send SET changed_by = 'practice changes withdrawn' WHERE id = ?`).bind(id).run(); return { people: 0, pushed: 0, emailed: 0 }; }
+      if (!changes.length) { await finish(env, id, {}, 'cancelled'); await env.DB.prepare(`UPDATE alert_send SET changed_by = 'practice changes withdrawn or now day-of' WHERE id = ?`).bind(id).run(); return { people: 0, pushed: 0, emailed: 0 }; }
       const byCode = byGroup(changes);
       people = inGroups(people.filter((p) => !p.staff || p.groups.size), Object.keys(byCode));
       if (!a.edited) perPerson = (p) => practiceText(byCode, p.groups);
@@ -316,14 +317,14 @@ async function since(env, now) {
   return s;
 }
 
-// Newly approved changes to practices in the coming week join the practice alert waiting to go (unless someone edited
+// Newly approved changes to practices from tomorrow through the coming week (never same-day) join the practice alert waiting to go (unless someone edited
 // its text), or start one that goes after the set delay, so a coach can still adjust or cancel it.
 export async function runPracticeAlerts(env, fetchImpl = fetch, now = new Date()) {
   const from = await since(env, now);
   const today = todayET(now);
   const r = await env.DB.prepare(
     `SELECT id, date, group_name, session, part, kind, value, note FROM sched_changes
-      WHERE status = 'approved' AND kind != 'info' AND decided_at >= ? AND date >= ? AND date <= ?
+      WHERE status = 'approved' AND kind != 'info' AND decided_at >= ? AND date > ? AND date <= ?
         AND NOT EXISTS (SELECT 1 FROM alert_send a WHERE a.key = 'sched:' || sched_changes.id)
       ORDER BY date, session, group_name`).bind(from, today, addDays(today, 7)).all();
   if (!r.results.length) return { queued: 0 };

@@ -168,6 +168,16 @@ test('practice changes: queued after the set delay, joined while waiting, withdr
   env.db.exec(`UPDATE sched_changes SET status = 'rejected' WHERE date = '${day(3)}'; UPDATE alert_send SET send_at = datetime('now', '-1 minute') WHERE id = ${q2.id}`);
   await A.runDueAlerts(env, pushFake());
   assert.equal(env.db.prepare(`SELECT status FROM alert_send WHERE id = ?`).get(q2.id).status, 'cancelled');
+  // Same-day changes are never sent from here (Captyn covers day-of news).
+  env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, status, decided_at) VALUES ('${day(0)}','Surge','PM','cancel','','Weather','approved', datetime('now'))`);
+  assert.equal((await A.runPracticeAlerts(env, pushFake(), new Date())).queued, 0);
+  // One still waiting when its day arrives is dropped, not sent.
+  env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, status, decided_at) VALUES ('${day(1)}','Surge','AM','cancel','','Holiday','approved', datetime('now'))`);
+  const q3 = await A.runPracticeAlerts(env, pushFake(), new Date());
+  assert.equal(q3.queued, 1);
+  env.db.exec(`UPDATE sched_changes SET date = '${day(0)}' WHERE note = 'Holiday'; UPDATE alert_send SET send_at = datetime('now', '-1 minute') WHERE id = ${q3.id}`);
+  await A.runDueAlerts(env, pushFake());
+  assert.equal(env.db.prepare(`SELECT status FROM alert_send WHERE id = ?`).get(q3.id).status, 'cancelled');
   // Settings: off means nothing is queued.
   env.db.exec(`INSERT INTO meetday_setting (k, v) VALUES ('alerts_cfg', '{"practice":{"on":false}}')`);
   env.db.exec(`INSERT INTO sched_changes (date, group_name, session, kind, value, note, status, decided_at) VALUES ('${day(2)}','Surge','AM','cancel','','','approved', datetime('now'))`);
