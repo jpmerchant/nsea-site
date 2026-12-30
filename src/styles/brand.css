@@ -524,3 +524,7 @@ button.cs-p.cs-takebtn:hover,button.cs-p.cs-takebtn:focus{background:#2b5cb8;col
 .related span:first-child{font:500 12px var(--f-mono);color:var(--gray);text-transform:uppercase;letter-spacing:.6px;margin-right:4px}
 .related a{display:inline-block;padding:6px 12px;border:1px solid var(--tint-line);background:var(--tint);border-radius:999px;font-size:14px;text-decoration:none;color:var(--teal-dark)}
 .related a:hover{background:#fff;border-color:var(--teal)}
+
+/* Site how-to guides: phone screenshots */
+.prose figure.guide-shot{margin:16px 0 22px;max-width:390px}
+.guide-shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px}

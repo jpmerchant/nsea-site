@@ -1,10 +1,10 @@
 # NSEA Swim site rebuild: migration inventory
 
-_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 127 pages in the new structure._
+_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 134 pages in the new structure._
 
 Status key: **ready** = already built, HTML saved in `legacy/` · **pull** = lives on BUILD, content must be pulled · **rebuild** = exists today but merged/redesigned · **new** = does not exist yet.
 
-Counts: rebuild 15 · done 92 · ready 14 · new 6
+Counts: rebuild 15 · done 99 · ready 14 · new 6
 
 ## 1. Live page -> new location
 
@@ -154,6 +154,13 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/programs/financial-assistance/` | Scholarships & Financial Assistance | page | done | `/scholarships-and-financial-assistance` | - |
 | `/programs/join/` | Free Assessment | page | ready | - | - |
 | `/families/` | Family Guide | hub | rebuild | - | - |
+| `/families/site-guide/` | Using the NSEA Site | hub | done | - | - |
+| `/families/site-guide/sign-in/` | Sign In and Add Your Family | page | done | - | - |
+| `/families/site-guide/phone-alerts/` | Phone App and Alerts 🔒 | page | done | - | - |
+| `/families/site-guide/meet-day/` | Using Meet Day 🔒 | page | done | - | - |
+| `/families/site-guide/my-swimmer/` | Using My Swimmer 🔒 | page | done | - | - |
+| `/families/site-guide/forms/` | Signing Forms 🔒 | page | done | - | - |
+| `/families/site-guide/carpool/` | Using the Carpool Board 🔒 | page | done | - | - |
 | `/families/new-families/` | New to Swimming | hub | new | - | - |
 | `/families/new-families/faq/` | FAQ 🔒 | page | done | `/FAQ` | - |
 | `/families/new-families/glossary/` | Glossary 🔒 | page | done | `/glossary` | - |
