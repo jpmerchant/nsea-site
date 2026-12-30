@@ -196,6 +196,7 @@
       el('label', null, 'Seats offered / swimmers needing a ride', el('input', { name: 'seats', type: 'number', min: 1, max: 8, value: 1 })),
       el('label', null, 'Cost sharing (optional)', el('input', { name: 'cost', maxlength: 80, placeholder: 'e.g. Gas split, or free' })),
       el('label', null, 'Note (optional)', el('input', { name: 'note', maxlength: 200, placeholder: 'No phone numbers or addresses' })),
+      el('p', { class: 'cp-small' }, 'The weekly team newsletter may list new posts so more families see them. It shows only offer or need, practice group, days, direction and general area, never names or notes.'),
       el('div', { class: 'cp-out' }),
       el('div', { class: 'cp-btns' }, el('button', { class: 'btn', type: 'submit' }, 'Post to the board'), el('button', { class: 'btn ghost', type: 'submit', 'data-another': '1' }, 'Post and add another')));
     function syncDriver() { form.querySelector('.cp-driver').style.display = form.kind.value === 'offer' ? '' : 'none'; form.querySelector('.cp-swimmer-rules').style.display = form.kind.value === 'offer' && form.driver.value === 'swimmer' ? '' : 'none'; }
