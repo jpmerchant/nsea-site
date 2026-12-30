@@ -390,7 +390,7 @@
           .catch(function (err) { sout.replaceChildren(msg('err', err.message)); });
       } },
         el('div', { class: 'ac-al-auto' }, check('pon', A.practice.on, 'Practice changes'), el('label', null, 'Goes', delay)),
-        el('p', { class: 'cp-small' }, 'Approved changes to practices in the next 7 days. Changes approved while one is waiting join it. A change rejected or replaced before it goes drops out.'),
+        el('p', { class: 'cp-small' }, 'Approved changes to practices from tomorrow through the next 7 days. Same-day changes are not sent from here; use Captyn alerts. Changes approved while one is waiting join it. A change rejected or replaced before it goes drops out.'),
         el('div', { class: 'ac-al-auto' }, check('non', A.newsletter.on, 'New newsletter'), el('label', null, 'Goes on the issue’s date at', nlTime)),
         el('div', { class: 'ac-al-auto' }, check('fon', A.forms.on, 'Form reminders'), el('label', null, 'Goes on the reminder day at', fmTime)),
         sout, el('button', { class: 'btn small', type: 'submit' }, 'Save settings'));
