@@ -31,9 +31,9 @@ import { GROUP_CODES } from './planner.mjs';
 import { newsletters } from '../src/data/newsletters.mjs';
 
 export const TOPICS = [
-  { id: 'practice', label: 'Practice changes', help: 'Cancelled, moved or changed practices for your swimmers’ groups, in the coming week.', email: true },
+  { id: 'practice', label: 'Practice changes', help: 'Scheduled changes for your swimmers’ groups, such as for meets and holidays. Day-of and weather changes come from Captyn.', email: true },
   { id: 'meetday', label: 'Meet Day news', help: 'Warm-up changes, reminders and news from coaches before and during meets.', email: true },
-  { id: 'team', label: 'Team announcements', help: 'Weather closings and other news for the whole team.', email: true },
+  { id: 'team', label: 'Team announcements', help: 'News for the whole team. Day-of and weather changes come from Captyn.', email: true },
   { id: 'newsletter', label: 'New newsletter', help: 'When each week’s newsletter is out. (The newsletter email still comes as usual.)', email: false },
   { id: 'forms', label: 'Form deadlines', help: 'Opt-out and intent form reminders. (The reminder emails still come as usual.)', email: false, guardianOnly: true },
 ];

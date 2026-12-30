@@ -1,4 +1,6 @@
-Put the site on your Home Screen and it opens like an app. Turn on alerts to hear about practice changes, meet news, team announcements, new newsletters and form deadlines.
+Put the site on your Home Screen and it opens like an app. Turn on alerts to hear about scheduled practice changes, meet news, team announcements, new newsletters and form deadlines.
+
+**Practice changes here are the scheduled ones,** such as for swim meets and holidays. Day-of, weather and other last-minute changes still come through Captyn alerts, so keep those on.
 
 ## iPhone (iOS 16.4 or newer)
 
@@ -21,6 +23,6 @@ If the app ever asks you to sign in again, ask for a sign-in email and type the 
 
 Tick or untick each kind under **Which alerts you get**. Each person chooses their own. Tap **Send a test** to check your phone.
 
-Until you turn alerts on for a device, practice changes, meet news and team announcements come by email.
+Until you turn alerts on for a device, scheduled practice changes, meet news and team announcements come by email.
 
 Alerts about your swimmer's own races are switched on inside [Meet Day](/families/site-guide/meet-day/).

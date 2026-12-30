@@ -2,7 +2,7 @@ The team site at [beta.nseaswimteam.com](https://beta.nseaswimteam.com/) has a p
 
 **This is a beta.** The site is still a work in progress, and we are continuing to build and refine its tools. If something looks wrong or doesn't work, email [jp@nseaswim.com](mailto:jp@nseaswim.com).
 
-**It adds to what you already use.** These tools give you your swimmer's data. They don't replace Captyn or MaKo. Meet sign-ups, payments and team messages stay in Captyn.
+**It adds to what you already use.** These tools give you your swimmer's data. They don't replace Captyn or MaKo. Meet sign-ups, payments and team messages stay in Captyn, and so do alerts for day-of, weather and other last-minute practice changes.
 
 ## Getting in
 
@@ -12,7 +12,7 @@ Go to [My Family](/account/) and enter your email. We send a link; no password. 
 
 **For families**
 
-* **[My Family](/account/):** add family members, sign opt-out and intent forms, choose your alerts.
+* **[My Family](/account/):** add family members, sign opt-out and intent forms, choose your alerts, including scheduled practice changes for meets and holidays.
 * **Meet Day:** heats, lanes, times and warm-ups on your phone at a meet. Guardians and helpers.
 * **My Swimmer:** best times, next cuts, progress and [patches](/families/new-families/glossary/#award-patches).
 * **[Carpool Board](/families/carpool/):** offer or find rides to practice. Parents and helpers.
