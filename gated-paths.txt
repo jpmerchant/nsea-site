@@ -1,3 +1,8 @@
+/families/site-guide/phone-alerts/*
+/families/site-guide/meet-day/*
+/families/site-guide/my-swimmer/*
+/families/site-guide/forms/*
+/families/site-guide/carpool/*
 /families/new-families/faq/*
 /families/new-families/glossary/*
 /families/new-families/books/*

@@ -101,6 +101,13 @@ export const pages = [
 
   // ------------------------------------------------------------- FAMILIES ----
   { path: '/families/', type: 'hub', title: 'Family Guide', desc: 'Everything current and new families need, in one place.', status: 'rebuild' },
+  { path: '/families/site-guide/', type: 'hub', title: 'Using the NSEA Site', desc: 'What is here and how to use it.', status: 'done' },
+  { path: '/families/site-guide/sign-in/', type: 'page', title: 'Sign In and Add Your Family', desc: 'Get in with your email and add the people who need access.', status: 'done' },
+  { path: '/families/site-guide/phone-alerts/', gated: true, type: 'page', title: 'Phone App and Alerts', desc: 'Add the site to your Home Screen and get practice and meet alerts.', status: 'done' },
+  { path: '/families/site-guide/meet-day/', gated: true, type: 'page', title: 'Using Meet Day', desc: 'Heats, lanes, times and sharing with relatives.', status: 'done' },
+  { path: '/families/site-guide/my-swimmer/', gated: true, type: 'page', title: 'Using My Swimmer', desc: 'Best times, next cuts, progress and patches.', status: 'done' },
+  { path: '/families/site-guide/forms/', gated: true, type: 'page', title: 'Signing Forms', desc: 'Opt-out and intent forms, signed online.', status: 'done' },
+  { path: '/families/site-guide/carpool/', gated: true, type: 'page', title: 'Using the Carpool Board', desc: 'Offer or find rides to practice.', status: 'done' },
   { path: '/families/new-families/', type: 'hub', title: 'New to Swimming', desc: 'Start here: the basics of club swimming.', status: 'new' },
   { path: '/families/new-families/faq/', gated: true, type: 'page', title: 'FAQ', desc: 'Answers to the questions we hear most.', status: 'done', from: ['/FAQ'] },
   { path: '/families/new-families/glossary/', gated: true, type: 'page', title: 'Glossary', desc: 'Swim words, decoded. Search, or pick a topic.', glossary: true, status: 'done', from: ['/glossary'] },
