@@ -220,10 +220,19 @@ async function improve(env, q) {
   const f = filters(q);
   if (!f.meets.length && !f.swimmers.length && !q.get('season') && !q.get('from')) return fail(400, 'Choose meets, swimmers, a season or a start date');
   const pb = q.get('pb') === '0' ? '' : ' AND x.id IN (SELECT result_id FROM rpt_improve WHERE drop_pct > 0)';
+  // tester=1 (the weight tester): also the two other season starting points and the B-AAAA ladder, so the browser can
+  // re-score with a different reference time. first_ref = the best of the first day this season the event was swum,
+  // last_ref = last season's best; both from swims before this one, under the same rules as the scores.
+  const tester = q.get('tester') === '1';
+  const earlier = `FROM rpt_result p WHERE p.swimmer_id = x.swimmer_id AND p.course = x.course AND p.distance = x.distance
+      AND p.stroke = x.stroke AND p.status = 'OK' AND p.time_cs > 0 AND p.swim_date < x.swim_date AND COALESCE(p.scope,'') NOT IN ${OUT_SCOPES}`;
+  const seasonStart = "((CASE WHEN substr(x.swim_date,6,2) >= '09' THEN CAST(substr(x.swim_date,1,4) AS INTEGER) ELSE CAST(substr(x.swim_date,1,4) AS INTEGER) - 1 END) || '-09-01')";
+  const extra = tester ? `, (SELECT p.time_cs ${earlier} AND p.swim_date >= ${seasonStart} ORDER BY p.swim_date, p.time_cs LIMIT 1) AS first_ref,
+      (SELECT MIN(p.time_cs) ${earlier} AND p.swim_date < ${seasonStart} AND p.swim_date >= date(${seasonStart}, '-1 year')) AS last_ref` : '';
   const list = await rows(env.HUB.prepare(`SELECT x.id, x.meet_id, x.swimmer_id, s.first, s.last, s.sex, r.practice_group, r.status AS member,
       x.kind, x.distance, x.stroke, x.course, x.round, x.time_cs, x.age, x.swim_date, x.scope, m.name AS meet,
       i.basis, i.ref_time, i.ref_date, rm.name AS ref_meet, i.drop_pct, i.age_band, i.norm_pct, i.base_pts, i.level, i.level_band, i.m_level,
-      i.n_prior, i.exp_band, i.m_exp, i.gap_days, i.gap_band, i.m_gap, i.score, i.champ, i.backed, i.aaaa_cs, i.perf_pts
+      i.n_prior, i.exp_band, i.m_exp, i.gap_days, i.gap_band, i.m_gap, i.score, i.champ, i.backed, i.aaaa_cs, i.perf_pts${extra}
     ${FROM} JOIN rpt_improve i ON i.result_id = x.id LEFT JOIN hub_meet rm ON rm.id = i.ref_meet_id
     WHERE ${f.where} AND x.status = 'OK'${pb} ORDER BY x.id, i.basis LIMIT 40001`).bind(...f.b));
   const more = list.length > 40000; if (more) list.pop();
@@ -235,7 +244,25 @@ async function improve(env, q) {
     if (!by.has(r.id)) by.set(r.id, { ...swim, n_prior, gap_days, champ, backed, L: null, S: null });
     by.get(r.id)[basis] = { ref_time, ref_date, ref_meet, drop_pct, age_band, norm_pct, base_pts, level, level_band, m_level, exp_band, m_exp, gap_band, m_gap, score };
   }
-  return ok({ swims: [...by.values()], more });
+  const out = { swims: [...by.values()], more };
+  if (tester) out.ladder = await ladder(env);
+  return ok(out);
+}
+
+// The current motivational times per event and age group: [course, sex, distance, stroke, age_lo, age_hi, B..AAAA].
+const LADDER = ['MOT_B', 'MOT_BB', 'MOT_A', 'MOT_AA', 'MOT_AAA', 'MOT_AAAA'];
+async function ladder(env) {
+  const list = await rows(env.HUB.prepare(`SELECT s.code, t.course, t.sex, t.age_lo, t.age_hi, t.distance, t.stroke, t.time_cs
+    FROM hub_benchmark_time t JOIN hub_benchmark_set s ON s.id = t.set_id
+    WHERE s.code IN (${LADDER.map((c) => `'${c}'`).join(',')}) AND s.is_current = 1 AND t.is_relay = 0 AND t.time_cs > 0`));
+  const by = new Map();
+  for (const r of list) {
+    const key = [r.course, r.sex, r.distance, r.stroke, r.age_lo, r.age_hi];
+    const id = key.join('|');
+    if (!by.has(id)) by.set(id, { key, t: [] });
+    by.get(id).t[LADDER.indexOf(r.code)] = r.time_cs;
+  }
+  return [...by.values()].filter((v) => v.t.filter(Boolean).length === LADDER.length).map((v) => [...v.key, ...v.t]);
 }
 
 // Data for the report pages that open in the console (public/admin/reports/pages/*.html, Phase 3, Dec 2 2026): the JSON
