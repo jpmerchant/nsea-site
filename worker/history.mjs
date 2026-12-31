@@ -3,6 +3,7 @@
 // A coach imports a month's MaKo attendance exports (markdown) in the Admin Console: the full-team report and the Friday AM,
 // Friday PM and Saturday AM reports (or the older one-file-per-group layout). Each swimmer gets one row per month; the group
 // history by term is worked out from those months, and can be set by hand for a term (also for seasons before the exports).
+// 2025-26 was loaded once from Captyn's per-practice activity exports (no late or left-early there).
 //
 //   GET  /api/admin/history                          months loaded, names to match, roster
 //   GET  /api/admin/history/month/:ym                everyone's row for one month
@@ -17,7 +18,7 @@ import { matcher, nameKey } from './technique.mjs';
 import { GROUP_CODES } from './planner.mjs';
 
 const rows = async (stmt) => (await stmt.all()).results || [];
-export const GROUPS = ['Splash', 'Tidepool', 'Riptide', 'Breakers', 'Surge', 'Senior'];
+export const GROUPS = ['Splash', 'Tidepool', 'Riptide', 'Breakers', 'Surge', 'Senior', 'College'];
 const TEST_ACCOUNTS = new Set(['lewis merchant']);                 // dummy account in MaKo
 const NAME_FIXES = { 'behrett petroff': 'Behr Petroff' };          // one swimmer, two spellings in MaKo
 const SOURCE = 'attendance';
