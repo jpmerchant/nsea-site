@@ -25,7 +25,10 @@
     if (typeof o === 'string') {
       var s = clean(o);
       if (s.indexOf(',') >= 0) { var i = s.indexOf(','); return { first: clean(s.slice(i + 1)), last: clean(s.slice(0, i)) }; }
-      var w = s.split(' '); return w.length > 1 ? { first: w.slice(0, -1).join(' '), last: w[w.length - 1] } : { first: '', last: s };
+      var w = s.split(' '), n = 1;
+      if (w.length > 2 && /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w[w.length - 1])) n = 2;              // "Sam Lee Jr" sorts under Lee
+      if (w.length > n + 1 && /(^| )rodriguez fuentes$/i.test(s)) n = 2;                            // two-word surnames on the team
+      return w.length > n ? { first: w.slice(0, -n).join(' '), last: w.slice(-n).join(' ') } : { first: '', last: s };
     }
     if (o.last != null || o.first != null) return { first: clean(o.first), last: clean(o.last) };
     if (o.ln != null || o.n != null) return { first: clean(o.n), last: clean(o.ln) };

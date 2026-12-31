@@ -11,6 +11,7 @@
 //   POST /api/admin/history/alias      { label, usa_id }
 //   POST /api/admin/history/term       { usa_id, season, term, grp }     grp '' goes back to what the exports say
 //   POST /api/admin/history/month/:ym/remove
+import { byPerson } from './names.mjs';
 import { json, fail, clean } from './util.mjs';
 import { matcher, nameKey } from './technique.mjs';
 import { GROUP_CODES } from './planner.mjs';
@@ -195,11 +196,11 @@ export async function handleHistoryAdmin(env, me, method, path, body, audit) {
       rows(env.DB.prepare(`SELECT label FROM tech_unmatched WHERE source = ? ORDER BY label`).bind(SOURCE)),
       rows(env.DB.prepare(`SELECT usa_id, name, status, grp FROM roster_swimmer WHERE usa_id NOT LIKE 'DEMO-%' ORDER BY name`)),
     ]);
-    return json({ months, unmatched: unmatched.map((u) => u.label), roster, groups: GROUPS });
+    return json({ months, unmatched: unmatched.map((u) => u.label).sort(byPerson((l) => l)), roster: roster.sort(byPerson((s) => s.name)), groups: GROUPS });
   }
   let m = path.match(/^\/history\/month\/(\d{4}-\d{2})$/);
   if (method === 'GET' && m) {
-    return json({ rows: await rows(env.DB.prepare(`SELECT a.*, COALESCE(r.name, a.usa_id) AS name FROM attendance_month a LEFT JOIN roster_swimmer r ON r.usa_id = a.usa_id WHERE a.month = ? ORDER BY name`).bind(m[1])) });
+    return json({ rows: (await rows(env.DB.prepare(`SELECT a.*, COALESCE(r.name, a.usa_id) AS name FROM attendance_month a LEFT JOIN roster_swimmer r ON r.usa_id = a.usa_id WHERE a.month = ?`).bind(m[1]))).sort(byPerson((r) => r.name)) });
   }
   m = path.match(/^\/history\/swimmer\/([A-Za-z0-9-]{1,20})$/);
   if (method === 'GET' && m) {

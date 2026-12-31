@@ -5,6 +5,7 @@
 // Since Dec 14 2026 each person has their own sign-in, grouped in a household with a role (worker/account.mjs); a
 // household's swimmers are its guardians' links. Captyn's Account Email becomes a guardian on first sign-in.
 // Gating itself is switched on with the FAMILY_GATE = "on" variable; until then this only reports eligibility.
+import { byPerson, byFamily } from './names.mjs';
 import { json, fail, clean } from './util.mjs';
 import { newMemberInvite } from './carpool.mjs';
 import { ensureAccount, activateGuardian, removePerson, emailSignin } from './account.mjs';
@@ -19,7 +20,7 @@ export async function familySwimmers(env, email) {
   const r = await env.DB.prepare(
     `SELECT f.usa_id, f.source, s.name, s.status, s.grp FROM family_swimmer f LEFT JOIN roster_swimmer s ON s.usa_id = f.usa_id
       WHERE f.email = ? ORDER BY s.name`).bind(String(email || '').toLowerCase()).all();
-  return r.results.map((x) => ({ usa_id: x.usa_id, name: x.name || '(not on the roster)', status: x.status || 'unknown', group: x.grp || null, source: x.source }));
+  return r.results.map((x) => ({ usa_id: x.usa_id, name: x.name || '(not on the roster)', status: x.status || 'unknown', group: x.grp || null, source: x.source })).sort(byPerson((s) => s.name));
 }
 export async function familyAccess(env, email) {
   const swimmers = await familySwimmers(env, email);
@@ -31,9 +32,10 @@ export async function familyAccess(env, email) {
 async function searchRoster(env, q) {
   const words = clean(q, 60).toLowerCase().split(' ').filter((w) => w.length >= 2).slice(0, 3);
   if (!words.length) return [];
-  const r = await env.DB.prepare(`SELECT usa_id, name, status, grp FROM roster_swimmer WHERE ${words.map(() => 'lower(name) LIKE ?').join(' AND ')} ORDER BY status = 'active' DESC, name LIMIT 15`)
+  const r = await env.DB.prepare(`SELECT usa_id, name, status, grp FROM roster_swimmer WHERE ${words.map(() => 'lower(name) LIKE ?').join(' AND ')} ORDER BY status = 'active' DESC, name`)
     .bind(...words.map((w) => '%' + w + '%')).all();
-  return r.results;
+  const name = byPerson((s) => s.name);
+  return r.results.sort((a, b) => (b.status === 'active') - (a.status === 'active') || name(a, b)).slice(0, 15);
 }
 
 export async function handleFamiliesAdmin(env, me, method, path, body, audit, origin) {
@@ -63,15 +65,15 @@ export async function handleFamiliesAdmin(env, me, method, path, body, audit, or
       if (m.role === 'guardian') for (const s of byEmail[m.email.toLowerCase()] || []) if (!h.swimmers.has(s.usa_id) || s.source === 'manual') h.swimmers.set(s.usa_id, { ...s, via: m.id });
     }
     const households = [...hh.values()].map((h) => {
-      const swimmers = [...h.swimmers.values()];
+      const swimmers = [...h.swimmers.values()].sort(byPerson((s) => s.name));
       return { ...h, swimmers, eligible: swimmers.some((s) => ELIGIBLE.includes(s.status)), linkTo: (h.people.find((p) => p.role === 'guardian') || {}).id || null };
-    }).sort((a, b) => a.name.localeCompare(b.name));
+    }).sort(byFamily((h) => h.name));
     const removed = await env.DB.prepare(`SELECT id, email, family_name, person_name, role FROM members WHERE status = 'disabled' ORDER BY family_name, id`).all();
     return ok({
-      removed: removed.results, gate: gateOn(env), mail: mailReady(env), import: imp || null,
+      removed: removed.results.sort(byFamily((m) => m.person_name || m.family_name)), gate: gateOn(env), mail: mailReady(env), import: imp || null,
       roster: Object.fromEntries(counts.results.map((c) => [c.status, c.n])),
       unclaimed: unclaimed.n,
-      members: members.results.filter((m) => m.status === 'pending').map((m) => {
+      members: members.results.filter((m) => m.status === 'pending').sort(byFamily((m) => m.family_name)).map((m) => {
         const sw = byEmail[m.email.toLowerCase()] || [];
         return { ...m, linked: sw, eligible: sw.some((s) => ELIGIBLE.includes(s.status)) };
       }),
@@ -90,8 +92,8 @@ export async function handleFamiliesAdmin(env, me, method, path, body, audit, or
         WHERE NOT EXISTS (SELECT 1 FROM members m WHERE m.email = r.email)
         GROUP BY r.email HAVING max(s.status IN ('active','alumni')) = 1
            AND (? = '' OR lower(r.family_name) LIKE ? OR lower(group_concat(s.name)) LIKE ?)
-        ORDER BY r.family_name LIMIT 60`).bind(q, '%' + q + '%', '%' + q + '%').all();
-    return ok({ families: r.results });
+        ORDER BY r.family_name`).bind(q, '%' + q + '%', '%' + q + '%').all();
+    return ok({ families: r.results.sort(byFamily((f) => f.family_name)).slice(0, 60) });
   }
 
   // Make a sign-in for a Captyn family that has not asked yet. Creates the family account (active) and a one-time link.

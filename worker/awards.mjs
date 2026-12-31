@@ -7,6 +7,7 @@
 //   coach   given by a coach in the console (award_given rows), from the award_patch list coaches can add to.
 //   import  attendance patches, also award_given rows (given by hand until the monthly attendance import is wired up).
 // School patches (High School Swimmer, Senior Swimmer, Graduate) use the graduation year guardians enter (swimmer_profile).
+import { byPerson } from './names.mjs';
 import { json, fail, clean } from './util.mjs';
 
 export const FAMILIES = [
@@ -357,6 +358,8 @@ export async function handleAwardsAdmin(env, me, method, path, body, audit) {
     const ov = await rows(env.DB.prepare(`SELECT base, name, blurb, glyph, hidden FROM award_override`));
     const ovBy = new Map(ov.map((o) => [o.base, o]));
     const auto = AUTO.map(([base, family, name, glyph, blurb]) => { const o = ovBy.get(base) || {}; return { base, family, name: o.name || name, glyph: o.glyph || glyph, blurb: o.blurb || blurb, hidden: !!o.hidden, edited: !!ovBy.get(base), templated: base === 'debut' || base === 'level', default: { name, glyph, blurb } }; });
+    const name = byPerson((s) => s.name);
+    swimmers.sort((a, b) => a.status.localeCompare(b.status) || name(a, b));
     return json({ patches, given, swimmers, auto, families: FAMILIES });
   }
   if (method === 'POST' && path === '/awards/give') {

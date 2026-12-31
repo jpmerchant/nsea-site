@@ -29,6 +29,7 @@
 //   POST /api/account/meetday                            guardian/helper: the family's Meet Day link (made if missing)
 //   POST /api/account/meetday/share   { reset? }         guardian/helper: the view-only relatives link (made if missing; reset = new one)
 //   GET  /api/account/swimmer/:usa, POST .../profile, GET /api/account/schools   My Swimmer (worker/myswimmer.mjs)
+import { byPerson } from './names.mjs';
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
 import { ELIGIBLE, gateOn } from './families.mjs';
 import { sendMail, mailReady } from './mail.mjs';
@@ -73,7 +74,7 @@ export async function householdSwimmers(env, householdId) {
        JOIN family_swimmer f ON f.email = m.email LEFT JOIN roster_swimmer s ON s.usa_id = f.usa_id
       WHERE m.household_id = ? AND m.role = 'guardian' AND m.status = 'active'
       GROUP BY f.usa_id ORDER BY s.name`).bind(householdId).all();
-  return r.results.map((x) => ({ usa_id: x.usa_id, name: x.name || '(not on the roster)', status: x.status || 'unknown', group: x.grp || null, source: x.source }));
+  return r.results.map((x) => ({ usa_id: x.usa_id, name: x.name || '(not on the roster)', status: x.status || 'unknown', group: x.grp || null, source: x.source })).sort(byPerson((s) => s.name));
 }
 // What a signed-in person may see: their swimmers and whether they get into the members area.
 export async function accountAccess(env, m) {

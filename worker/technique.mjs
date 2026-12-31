@@ -11,6 +11,7 @@
 //   POST /api/admin/technique/note      { id, note }          the coach's takeaways for one session
 //   POST /api/admin/technique/session/:id/remove
 //   (My Swimmer, worker/myswimmer.mjs: GET /swimmer/:usa/technique and /swimmer/:usa/plan)
+import { byPerson } from './names.mjs';
 import { json, fail, clean } from './util.mjs';
 
 const rows = async (stmt) => (await stmt.all()).results || [];
@@ -163,7 +164,9 @@ export async function handleTechniqueAdmin(env, me, method, path, body, audit) {
       rows(env.DB.prepare(`SELECT usa_id, name, status, grp FROM roster_swimmer WHERE status IN ('active','alumni') ORDER BY name`)),
       rows(env.DB.prepare(`SELECT a.source, a.label, a.usa_id, r.name FROM tech_alias a LEFT JOIN roster_swimmer r ON r.usa_id = a.usa_id WHERE a.source IN ('eo', 'tritonwear') ORDER BY a.source, a.label`)),
     ]);
-    return json({ sessions, unmatched, roster, aliases });
+    unmatched.sort((a, b) => a.source.localeCompare(b.source) || byPerson((u) => u.label)(a, b));
+    aliases.sort((a, b) => a.source.localeCompare(b.source) || byPerson((x) => x.name || x.label)(a, b));
+    return json({ sessions, unmatched, roster: roster.sort(byPerson((s) => s.name)), aliases });
   }
   if (method === 'POST' && path === '/technique/import') return importFile(env, me, body, audit);
   if (method === 'POST' && path === '/technique/alias') {
