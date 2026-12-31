@@ -64,7 +64,7 @@
   // A heading (a plain string) shows only if something under it does.
   var NAV = [{ label: 'Home', tabs: [['overview', 'Home']] },
     'Team',
-    { label: 'Families', tabs: [['families', 'Families', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['history', 'Groups & Attendance', 'families']] },
+    { label: 'Families', tabs: [['families', 'Families', 'families'], ['swimmers', 'Swimmers', 'families'], ['addfamily', 'Add a Family', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['history', 'Groups & Attendance', 'families']] },
     { label: 'Recognition', tabs: [['awards', 'Awards & Patches', 'families'], ['recognition', 'Monthly Recognition', 'content'], ['achievements', 'Season Achievements', 'content'], ['spotlights', 'Athlete Spotlights', 'content']] },
     { label: 'Assessments', tabs: [['assessment', 'Assessments', 'assessment']] },
     { label: 'Carpool', tabs: [['carpool', 'Carpool', 'carpool']] },
@@ -176,7 +176,7 @@
         el('div', { class: 'ac-main' }, sectionTabs(), msg('ok', flash), showLink(), content)));
     refreshBell();
   }
-  function go(v) { if (RECOG.indexOf(v) >= 0) { ctab = v; v = 'content'; } else if (v === 'content' && RECOG.indexOf(ctab) >= 0) ctab = 'thoughts'; view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, alerts: vAlerts, awards: vAwards, history: vHistory, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, technique: vTechnique, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { if (RECOG.indexOf(v) >= 0) { ctab = v; v = 'content'; } else if (v === 'content' && RECOG.indexOf(ctab) >= 0) ctab = 'thoughts'; view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, swimmers: vSwimmers, addfamily: vAddFamily, forms: vForms, alerts: vAlerts, awards: vAwards, history: vHistory, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, technique: vTechnique, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -268,14 +268,10 @@
   }
   // ---------- families: edit swimmers and add families (worker/roster-edit.mjs) ----------
   // The console decides Active / Alumni / Inactive and group (JP, Dec 31 2026); roster imports do not overwrite it.
-  var famTab = 'families', swFilter = { q: '', status: 'active', edited: false }, swPicked = {};
-  function famTabs() {
-    var tab = function (id, label) { return el('button', { class: 'btn small ' + (famTab === id ? '' : 'ghost'), type: 'button', 'aria-pressed': famTab === id ? 'true' : 'false', onclick: function () { famTab = id; flash = ''; go('families'); } }, label); };
-    return el('div', { class: 'cp-btns fam-tabs' }, tab('families', 'Families'), tab('swimmers', 'Swimmers'), tab('add', 'Add a family'));
-  }
+  var swFilter = { q: '', status: 'active', edited: false }, swPicked = {};
   // Post a change, say what happened, and redraw.
   function famPost(path, body, done) {
-    return api('POST', path, body).then(function (r) { flash = done(r); go('families'); }).catch(function (e) { alert(e.message); });
+    return api('POST', path, body).then(function (r) { flash = done(r); go(view); }).catch(function (e) { alert(e.message); });
   }
   function statusSelect(value, blank, label) {
     var sel = el('select', { 'aria-label': label }, blank ? el('option', { value: '' }, blank) : null,
@@ -337,7 +333,7 @@
       }
       [q, st, ed].forEach(function (n) { n.addEventListener(n === q ? 'input' : 'change', draw); });
       all.addEventListener('change', function () { shown.forEach(function (s) { swPicked[s.usa_id] = all.checked; }); var a = all.checked; draw(); all.checked = a; });
-      box.replaceChildren(el('h2', null, 'Families'), famTabs(),
+      box.replaceChildren(el('h2', null, 'Swimmers'),
         el('div', { class: 'cp-panel' },
           el('p', { class: 'cp-small' }, 'What you set here decides who can use the members area and who counts as on the team, and roster imports leave it alone. Captyn is not changed. A family is Active when any of its swimmers is.'),
           el('div', { class: 'cp-btns' }, q, st, el('label', { class: 'fam-sw-name' }, ed, 'Only changed or added here')),
@@ -380,7 +376,7 @@
             matches.replaceChildren.apply(matches, r.swimmers.length ? [el('p', { class: 'cp-small' }, 'Already on the roster? Pick them:')].concat(r.swimmers.slice(0, 5).map(function (x) {
               return btn(x.name + ' · ' + ROSTER_LABEL[x.status], function () {
                 picked = x; matches.replaceChildren();
-                fields.replaceChildren(el('strong', null, x.name), el('span', { class: 'cp-small' }, 'from the roster · ' + ROSTER_LABEL[x.status] + ' (change it under Swimmers)'),
+                fields.replaceChildren(el('strong', null, x.name), el('span', { class: 'cp-small' }, 'from the roster · ' + ROSTER_LABEL[x.status] + ' (change it on the Swimmers tab)'),
                   el('button', { class: 'cp-link', type: 'button', onclick: function () { line.remove(); } }, 'Remove'));
               }, 'ghost');
             })).concat([el('label', { class: 'fam-sw-name' }, same, 'Different swimmer with the same name')]) : []);
@@ -407,16 +403,15 @@
       el('div', { class: 'cp-btns' }, go2));
   }
   function added(r) {
-    famTab = 'families';
     flash = r.mailError || ('Saved the ' + r.family + ' family' + (r.sent ? ' and emailed ' + r.sent + ' sign-in link' + (r.sent === 1 ? '' : 's') : '') + '.' + (r.people && !r.sent ? ' Send a sign-in link from their card below.' : ''));
     go('families');
   }
   function vAddFamily() {
     var box = el('div', null, loading()); shell(box);
     Promise.all([api('GET', '/families/swimmers'), api('GET', '/families')]).then(function (r) {
-      box.replaceChildren(el('h2', null, 'Families'), famTabs(),
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Add a family'),
-          el('p', { class: 'cp-small' }, 'For a family that is not in a Captyn export yet. They can sign in at /account/ with the email you enter. A swimmer without a USA Swimming ID can have it added later under Swimmers.'),
+      box.replaceChildren(el('h2', null, 'Add a family'),
+        el('div', { class: 'cp-panel' },
+          el('p', { class: 'cp-small' }, 'For a family that is not in a Captyn export yet. They can sign in at /account/ with the email you enter. A swimmer without a USA Swimming ID can have it added later on the Swimmers tab.'),
           familyForm(r[0].groups, r[1].mail, null, added)));
     }).catch(function (e) { fail(box, e); });
   }
@@ -436,8 +431,6 @@
       }, 'ghost')), slot);
   }
   function vFamilies() {
-    if (famTab === 'swimmers') return vSwimmers();
-    if (famTab === 'add') return vAddFamily();
     var box = el('div', null, loading()); shell(box);
     api('GET', '/families').then(function (o) {
       var pending = o.members.filter(function (m) { return m.status === 'pending'; });
@@ -463,7 +456,7 @@
         }).catch(function (e) { capOut.replaceChildren(msg('err', e.message)); });
       }
       var ct = null; capQ.addEventListener('input', function () { clearTimeout(ct); ct = setTimeout(loadCaptyn, 250); });
-      box.replaceChildren.apply(box, [el('h2', null, 'Families'), famTabs(),
+      box.replaceChildren.apply(box, [el('h2', null, 'Families'),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Roster'),
           o.import ? el('p', null, 'From the Captyn export of ' + o.import.exported_at + ' and the results database (loaded ' + date(o.import.loaded_at).slice(0, 10) + '): ',
             el('strong', null, String(rc.active || 0)), ' active, ', el('strong', null, String(rc.alumni || 0)), ' alumni, ', String(rc.inactive || 0) + ' inactive swimmers; ' + o.import.families + ' Captyn families.')

@@ -89,7 +89,7 @@ A subdomain is optional. Use the free `workers.dev` address Cloudflare assigns w
 
 ### Editing the roster from the console
 
-Admin Console › Families › **Swimmers** and **Add a family** (`worker/roster-edit.mjs`, migration 0049). The console
+Admin Console › Families › the **Swimmers** and **Add a Family** tabs (`worker/roster-edit.mjs`, migration 0049). The console
 decides Active / Alumni / Inactive and practice group (JP, Dec 31 2026). Edits are kept in `roster_edit`; database triggers
 put them back on top of every roster import, so `roster/d1_roster.sql` is loaded as before. A swimmer added without a
 USA Swimming ID gets a temporary `NEW-…` id until one is entered. The results database reads the edits at its next
