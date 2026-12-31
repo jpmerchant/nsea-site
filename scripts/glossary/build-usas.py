@@ -23,8 +23,10 @@ def text(name):
     head, items = [], []
     for line in usas[name].split('\n'):
         line = line.strip()
-        if line[:1] in '•º':
+        if line[:1] == '•':
             items.append('- ' + line[1:].strip())
+        elif line[:1] == 'º':  # a sub-bullet joins the bullet above it
+            items[-1] += ('' if items[-1].endswith(':') else ',') + ' ' + line[1:].strip()
         elif re.match(r'^(LONG COURSE|SHORT COURSE|DECK-SEED|PRE-SEED) —', line):
             k, v = line.split(' — ', 1)
             items.append(f'- {k.title()}: {v}')
@@ -214,15 +216,14 @@ for slug, (src, note, term, aka) in UPDATE.items():
         sets.append(f'term = {q(term)}')
     if aka or term:
         sets.append(f"aka = {q(chr(10).join(akas))}")
-    sets += [f"url_label = CASE WHEN COALESCE(url, '') = '' THEN {q(LABEL)} ELSE url_label END",
-             f"url = CASE WHEN COALESCE(url, '') = '' THEN {q(URL)} ELSE url END",
-             "updated_by = 'usas-2026'", "updated_at = datetime('now')"]
+    sets += ["updated_by = 'usas-2026'", "updated_at = datetime('now')"]
     out.append(f"UPDATE glossary_terms SET {', '.join(sets)} WHERE slug = {q(slug)};")
 rows = [f"({q(slug)}, {q(term)}, {q(chr(10).join(aka))}, {q(body(entry, note))}, {q(topics)})"
         for entry, (term, slug, topics, aka, note) in NEW.items()]
-# One URL for every new row, set after the insert to keep the file short.
 out.append('INSERT OR IGNORE INTO glossary_terms (slug, term, aka, body, tags) VALUES\n' + ',\n'.join(rows) + ';')
-out.append(f"UPDATE glossary_terms SET url = {q(URL)}, url_label = {q(LABEL)}, created_by = 'usas-2026' WHERE slug IN ({', '.join(q(v[1]) for v in NEW.values())}) AND COALESCE(url, '') = '';")
+out.append(f"UPDATE glossary_terms SET created_by = 'usas-2026' WHERE slug IN ({', '.join(q(v[1]) for v in NEW.values())}) AND created_by IS NULL;")
+# A "learn more" link to the rulebook on every entry that has no link of its own.
+out.append(f"UPDATE glossary_terms SET url = {q(URL)}, url_label = {q(LABEL)} WHERE (updated_by = 'usas-2026' OR created_by = 'usas-2026') AND COALESCE(url, '') = '';")
 sql = '\n'.join(out) + '\n'
 open(os.path.join(here, '..', '..', 'migrations', '0048_glossary_usas.sql'), 'w').write(sql)
 print(len(UPDATE), 'updated,', len(NEW), 'added,', len(sql), 'bytes')
