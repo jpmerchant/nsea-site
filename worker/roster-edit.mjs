@@ -7,6 +7,7 @@
 //   POST /families/swimmers/reset           { usa_id }      drop the edit, back to the import's values
 //   POST /families/swimmers/set-id          { usa_id, new_id }   a temporary NEW-… id gets its USA Swimming ID
 //   POST /families/add                      { household_id?, family?, guardians: [], swimmers: [], send? }
+import { byPerson } from './names.mjs';
 import { json, fail, clean, rand, EMAIL } from './util.mjs';
 import { activateGuardian, emailSignin } from './account.mjs';
 import { mailReady } from './mail.mjs';
@@ -60,12 +61,12 @@ async function listSwimmers(env) {
   for (const l of links.results) (by[l.usa_id] ||= []).push(l);
   return {
     groups: GROUP_CHOICES,
-    swimmers: sw.results.map((s) => ({
+    swimmers: sw.results.sort(byPerson((s) => s.name)).map((s) => ({
       usa_id: s.usa_id, name: s.name, status: s.status, grp: s.grp || '', temp: isTemp(s.usa_id), added: !!s.added,
       edited: s.set_status != null || s.set_grp != null,
       importStatus: s.import_status && s.set_status && s.import_status !== s.set_status ? s.import_status : null,
       importGrp: s.set_grp != null && s.import_grp != null && s.import_grp !== s.set_grp && s.status === 'active' ? s.import_grp : null,
-      families: [...new Set((by[s.usa_id] || []).map((l) => l.family).filter(Boolean))],
+      families: [...new Set((by[s.usa_id] || []).map((l) => l.family).filter(Boolean))].sort(),
       emails: [...new Set((by[s.usa_id] || []).map((l) => l.email))],
     })),
   };

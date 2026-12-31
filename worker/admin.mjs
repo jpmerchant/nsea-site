@@ -1,6 +1,7 @@
 // NSEA Swim admin console API (/api/admin/*). One login, per-module roles, audit log.
 // Sign-in: Cloudflare Access (when ACCESS_TEAM_DOMAIN and ACCESS_AUD are set) or, until then, single-use admin invite links.
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
+import { byFamily } from './names.mjs';
 import { handleContentAdmin } from './content.mjs';
 import { handleCoachAdmin, isEditor } from './coach.mjs';
 import { handleAssessmentAdmin } from './assessment.mjs';
@@ -155,7 +156,7 @@ export async function handleAdmin(req, env, url) {
           env.DB.prepare(`SELECT p.id, p.kind, p.days, p.time_label, p.direction, p.area, p.seats, p.cost_note, p.note, p.swimmer, p.driver, p.groups, p.status, p.created_at, p.expires_at, m.family_name FROM posts p JOIN members m ON m.id = p.member_id ORDER BY p.created_at DESC LIMIT 200`).all(),
           env.DB.prepare(`SELECT c.id, c.status, c.created_at, c.updated_at, p.kind, p.area, pm.family_name AS poster, rm.family_name AS requester FROM connections c JOIN posts p ON p.id = c.post_id JOIN members pm ON pm.id = p.member_id JOIN members rm ON rm.id = c.requester_id ORDER BY c.updated_at DESC LIMIT 200`).all(),
         ]);
-        return json({ riders: riders.results, posts: posts.results, connections: conns.results });
+        return json({ riders: riders.results.sort(byFamily((r) => r.family_name)), posts: posts.results, connections: conns.results });
       }
       const m = path.match(/^\/carpool\/posts\/(\d+)\/close$/);
       if (method === 'POST' && m) {

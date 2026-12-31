@@ -118,3 +118,11 @@ test('kit: standard achieved uses the edition in force on the swim date; records
   assert.equal(R.standing(5650, 'F', 13, 100, 1, '2026-11-13', ['NCAG']).made.label, 'NC AG', 'an undated standard applies any date');
   assert.equal(R.records('NSEA_REC', 'F', 13, 100, 1).length, 2, '13-14 and Open');
 });
+
+test('names: suffixes, two-word surnames and family names sort under the last name', async () => {
+  const { byPerson, byFamily } = await import('../worker/names.mjs');
+  const kids = ['Eli Rodriguez Fuentes', 'Zed Adams', 'Sam Baker Jr', 'Mary Ella Polen', 'Ana Stone'];
+  assert.deepEqual(kids.sort(byPerson((n) => n)), ['Zed Adams', 'Sam Baker Jr', 'Mary Ella Polen', 'Eli Rodriguez Fuentes', 'Ana Stone']);
+  const fams = ['Laura Beth Howell', 'Zimmer Family', 'Andy Adams', 'Demo Family (JP)'];
+  assert.deepEqual(fams.sort(byFamily((n) => n)), ['Andy Adams', 'Demo Family (JP)', 'Laura Beth Howell', 'Zimmer Family']);
+});

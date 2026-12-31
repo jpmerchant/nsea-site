@@ -126,7 +126,7 @@ function refresh(){
  if(!st.ages)st.ages=new Set(availAges.filter(a=>!SUB.has(a)));
  $('ages').innerHTML=availAges.map(a=>`<label><input type="checkbox" value="${a}" ${st.ages.has(a)?'checked':''}><span class="sw" style="background:${AC[a]||'#999'}"></span>${a}</label>`).join('');
  $('ages').querySelectorAll('input').forEach(b=>b.onchange=()=>{b.checked?st.ages.add(b.value):st.ages.delete(b.value);render()});
- const who=[...new Set(D.nsea.filter(s=>s[4]===c&&s[2]===d&&s[3]===stk&&s[1]===sx).map(s=>s[0]))].sort();
+ const who=[...new Set(D.nsea.filter(s=>s[4]===c&&s[2]===d&&s[3]===stk&&s[1]===sx).map(s=>s[0]))].sort((a,b)=>a.split(' ').pop().localeCompare(b.split(' ').pop())||a.localeCompare(b));
  opts($('who'),[['','—']].concat(who.map(n=>[n,n])));
  const sws=D.nsea.map((s,i)=>[s,i]).filter(([s])=>s[0]===$('who').value&&s[4]===c&&s[2]===d&&s[3]===stk).sort((a,b)=>a[0][8]-b[0][8]);
  opts($('swim'),sws.map(([s,i])=>[i,fmt(s[8])+' · '+s[5]+' · '+s[6].slice(0,34)+(s[7]==='P'?' (prelim)':'')+(s[11]?' · '+s[11]:'')]));

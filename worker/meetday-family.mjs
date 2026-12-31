@@ -18,6 +18,7 @@
 //   POST /api/meetday/family/push          { sub } subscribe this phone / { sub, off: true } unsubscribe
 //   GET  /api/meetday/family/alerts        recent alerts (the service worker shows them when a push arrives)
 // Coach (inside /api/admin, Meet Day roles): see handleFamilyAdmin.
+import { byPerson, byFamily } from './names.mjs';
 import { json, fail, clean, rand } from './util.mjs';
 import { derive, withSetup } from '../public/admin/meet/lib/model.mjs';
 import { setupSessions } from './coaching.mjs';
@@ -92,7 +93,6 @@ async function followOptions(env, child) {
 }
 // Short change check for the wall notes.
 const hashOf = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-const lastName = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0];
 
 async function linkOf(env, req, url) {
   const k = String(req.headers.get('x-family-key') || url.searchParams.get('k') || '');
@@ -224,7 +224,7 @@ export async function handleMeetdayFamily(req, env, url) {
     const own = new Set(roster.map((s) => s.usa_id));
     const r = await env.DB.prepare(`SELECT h.usa_id, s.name, EXISTS (SELECT 1 FROM meetday_family_mate m WHERE m.usa_id = h.usa_id AND m.email = ? AND m.meet_id = '') AS following
         FROM meetday_family_share h JOIN roster_swimmer s ON s.usa_id = h.usa_id WHERE s.status = 'active' ORDER BY s.name`).bind(link.email.toLowerCase()).all();
-    return json({ mates: r.results.filter((x) => !own.has(x.usa_id)).map((x) => ({ usaId: x.usa_id, name: x.name, following: !!x.following })) });
+    return json({ mates: r.results.filter((x) => !own.has(x.usa_id)).sort(byPerson((x) => x.name)).map((x) => ({ usaId: x.usa_id, name: x.name, following: !!x.following })) });
   }
   if (req.method === 'POST' && path === '/mates') {
     let b = {}; try { b = await req.json(); } catch { /* empty */ }
@@ -278,7 +278,9 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     const meet = String(url.searchParams.get('meet') || '');
     const links = (await env.DB.prepare(`SELECT l.id, l.token, l.email, l.label, l.guest, l.created_at, l.created_by, l.revoked_at, l.last_seen_at, l.views,
         (SELECT COUNT(*) FROM meetday_push p WHERE p.link_id = l.id) AS phones, r.family_name
-        FROM meetday_family_link l LEFT JOIN roster_family r ON r.email = l.email ORDER BY l.revoked_at IS NOT NULL, coalesce(l.label, r.family_name)`).all()).results;
+        FROM meetday_family_link l LEFT JOIN roster_family r ON r.email = l.email `).all()).results;
+    const family = byFamily((l) => l.label || l.family_name || l.email);
+    links.sort((a, b) => !!a.revoked_at - !!b.revoked_at || family(a, b));
     const st = MEET.test(meet) ? await meetState(env, meet) : null;
     // Each swimmer in the meet with their roster family (by USA Swimming ID or name), for the "make a link" picker.
     const roster = (await env.DB.prepare(`SELECT s.usa_id, s.name, f.email, r.family_name FROM roster_swimmer s JOIN family_swimmer f ON f.usa_id = s.usa_id
@@ -287,14 +289,14 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     for (const l of links) {
       const sw = roster.filter((x) => x.email.toLowerCase() === l.email.toLowerCase());
       const mine = st ? findSwimmers(st.pkg, sw) : new Set();
-      out.push({ id: l.id, url: familyUrl(url.origin, l.token), email: l.email, label: (l.label || l.family_name || l.email) + (l.guest ? ' (relatives, view only)' : ''), guest: !!l.guest, swimmers: sw.map((x) => x.name),
+      out.push({ id: l.id, url: familyUrl(url.origin, l.token), email: l.email, label: (l.label || l.family_name || l.email) + (l.guest ? ' (relatives, view only)' : ''), guest: !!l.guest, swimmers: sw.map((x) => x.name).sort(byPerson((n) => n)),
         inMeet: st ? st.model.rows.filter((x) => mine.has(x.swimmerId) && !x.scratched).length : null, created: l.created_at, by: l.created_by, revoked: l.revoked_at, seen: l.last_seen_at, views: l.views, phones: l.phones });
     }
     const swimmers = st ? st.pkg.swimmers.map((s) => {
       const fams = [...new Map(roster.filter((x) => findSwimmers({ swimmers: [s] }, [x]).size).map((x) => [x.email.toLowerCase(), { email: x.email, family: x.family_name || x.email, hasLink: links.some((l) => !l.revoked_at && !l.guest && l.email.toLowerCase() === x.email.toLowerCase()) }])).values()];
       const rid = (roster.find((x) => findSwimmers({ swimmers: [s] }, [x]).size) || {}).usa_id || null;
       return { id: s.id, name: s.name, usaId: s.usaId || null, rosterId: rid, families: fams };
-    }).sort((a, b) => a.name.localeCompare(b.name)) : [];
+    }).sort(byPerson((s) => s.name)) : [];
     // For swimmers with no roster family: roster swimmers who do have a family and aren't already matched in this meet,
     // best guesses (same last name) first, so a coach can match them by hand (POST /meetday/family-match).
     const unmatched = swimmers.filter((s) => !s.families.length);
@@ -306,7 +308,7 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
       const status = new Map((await env.DB.prepare(`SELECT usa_id, status FROM roster_swimmer`).all()).results.map((r) => [r.usa_id, r.status]));
       const rank = { active: 0, alumni: 1 };
       rosterChoices = [...seen.values()].map((x) => ({ usaId: x.usa_id, name: x.name, status: status.get(x.usa_id) || '' }))
-        .sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || lastName(a.name).localeCompare(lastName(b.name)) || a.name.localeCompare(b.name));
+        .sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || byPerson((c) => c.name)(a, b));
       for (const s of unmatched) {
         const last = s.name.split(',')[0].trim().toLowerCase();
         s.suggest = rosterChoices.filter((c) => c.name.toLowerCase().endsWith(' ' + last)).map((c) => c.usaId);
@@ -315,7 +317,7 @@ export async function handleFamilyAdmin(env, me, method, path, body, audit, url)
     const fb = (await env.DB.prepare(`SELECT f.id, f.meet_id AS meet, f.page, f.text, f.created_at AS at, coalesce(l.label, r.family_name, l.email) AS family
         FROM meetday_feedback f JOIN meetday_family_link l ON l.id = f.link_id LEFT JOIN roster_family r ON r.email = l.email ORDER BY f.id DESC LIMIT 100`).all()).results;
     const mates = !st ? [] : (await env.DB.prepare(`SELECT m.email, m.usa_id AS usaId, s.name, m.added_by AS by, coalesce(r.family_name, m.email) AS family FROM meetday_family_mate m
-        LEFT JOIN roster_swimmer s ON s.usa_id = m.usa_id LEFT JOIN roster_family r ON r.email = m.email WHERE m.meet_id = ? ORDER BY s.name`).bind(meet).all()).results;
+        LEFT JOIN roster_swimmer s ON s.usa_id = m.usa_id LEFT JOIN roster_family r ON r.email = m.email WHERE m.meet_id = ?`).bind(meet).all()).results.sort(byPerson((x) => x.name));
     return json({ before: beforeChoices(await pointPicks(env), st ? st.ops : []), mates, links: out, swimmers, rosterChoices, feedback: fb, on: st ? st.on : false, infoText: st ? infoText(familyInfo(st.pkg, st.ops, { fallback: true })) : '', infoSaved: st ? familyInfo(st.pkg, st.ops).length > 0 : false });
   }
   if (method === 'POST' && path === '/meetday/family-link') {

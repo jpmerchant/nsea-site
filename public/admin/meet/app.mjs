@@ -1060,7 +1060,8 @@ async function loadFamilies() {
     if (!fams.has(k)) fams.set(k, { ...f, kids: [] });
     fams.get(k).kids.push(x.name.split(',')[1]?.trim() || x.name);
   }
-  const famList = [...fams.values()].sort((a, b) => a.hasLink - b.hasLink || a.family.localeCompare(b.family));
+  const lastWord = (n) => String(n || '').replace(/\([^)]*\)\s*$/, '').trim().split(/\s+/).pop();   // families are named for a parent: by last name
+  const famList = [...fams.values()].sort((a, b) => a.hasLink - b.hasLink || lastWord(a.family).localeCompare(lastWord(b.family)) || a.family.localeCompare(b.family));
   el.innerHTML = `
     <div class="btns"><button class="btn ${on ? '' : 'solid'}" data-act="fam-on" data-on="${on ? 0 : 1}">${on ? 'Turn family view off for this meet' : 'Turn family view on for this meet'}</button></div>
     <p class="small ${on ? '' : 'muted'}">${on ? `<b>On.</b> ${here.length} famil${here.length === 1 ? 'y has' : 'ies have'} swimmers here.` : 'Off: families with links see nothing for this meet yet.'}</p>

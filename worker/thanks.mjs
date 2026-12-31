@@ -11,6 +11,7 @@
 // On a wall linked to a meet, families can address a note to the whole team, a group, or one swimmer in the meet
 // (first name only in public). Approved notes on such a wall also show in the Meet Day family app (meetNotes).
 // The sender's email is never public.
+import { byPerson } from './names.mjs';
 import { json, fail, clean, EMAIL, sha, rand, readRequest } from './util.mjs';
 
 export const MAX_NOTE = 700, MAX_SIGNED = 60;
@@ -81,9 +82,8 @@ export async function meetSwimmers(env, meetId) {
   const count = {};
   for (const s of list) count[s.first] = (count[s.first] || 0) + 1;
   const seen = new Set();
-  return list.filter((s) => !seen.has(s.key) && seen.add(s.key))
-    .map((s) => ({ key: s.key, label: count[s.first] > 1 && s.last ? `${s.first} ${s.last[0]}.` : s.first }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+  return list.filter((s) => !seen.has(s.key) && seen.add(s.key)).sort(byPerson((s) => s))
+    .map((s) => ({ key: s.key, label: count[s.first] > 1 && s.last ? `${s.first} ${s.last[0]}.` : s.first }));
 }
 
 // Push notification through ntfy (https://ntfy.sh). Only the signature goes in the alert, not the note itself.

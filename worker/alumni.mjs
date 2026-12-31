@@ -1,5 +1,6 @@
 // Alumni results: reads each college roster page (Sidearm Sports sites), keeps the "Top Marks" snapshot and
 // queues season highlights for approval. Public output only shows consented, approved items.
+import { byPerson } from './names.mjs';
 import { json, fail } from './util.mjs';
 
 const UA = 'NSEASwimAlumniBot/1.0 (+https://nseaswimteam.com; one request per alumnus per day)';
@@ -155,7 +156,8 @@ export async function syncAll(env, fetchImpl = fetch) {
 
 // Public: consented alumni only, approved notes only.
 export async function publicAlumni(env) {
-  const { results: people } = await env.DB.prepare(`SELECT id, slug, name, school, class_year, roster_url, swimcloud_url, marks, synced_at FROM alumni WHERE consent = 1 AND current = 1 ORDER BY name`).all();
+  const { results: people } = await env.DB.prepare(`SELECT id, slug, name, school, class_year, roster_url, swimcloud_url, marks, synced_at FROM alumni WHERE consent = 1 AND current = 1`).all();
+  people.sort(byPerson((p) => p.name));
   const { results: items } = await env.DB.prepare(`SELECT alumni_id, season, text FROM alumni_items WHERE status = 'approved' ORDER BY season DESC, id`).all();
   return json({ alumni: people.map((p) => ({
     slug: p.slug, name: p.name, school: p.school, class_year: p.class_year, source: p.roster_url, swimcloud: p.swimcloud_url, updated: p.synced_at,
@@ -166,7 +168,8 @@ export async function publicAlumni(env) {
 // Admin (Content module). Returns a Response or null.
 export async function handleAlumniAdmin(env, me, method, path, body, audit, fetchImpl = fetch) {
   if (method === 'GET' && path === '/content/alumni') {
-    const { results: people } = await env.DB.prepare(`SELECT id, slug, name, school, class_year, roster_url, swimcloud_url, current, consent, marks, synced_at, sync_status FROM alumni ORDER BY name`).all();
+    const { results: people } = await env.DB.prepare(`SELECT id, slug, name, school, class_year, roster_url, swimcloud_url, current, consent, marks, synced_at, sync_status FROM alumni`).all();
+    people.sort(byPerson((p) => p.name));
     const { results: items } = await env.DB.prepare(`SELECT id, alumni_id, season, text, status, first_seen FROM alumni_items ORDER BY season DESC, id`).all();
     return json({ alumni: people.map((p) => ({ ...p, marks: JSON.parse(p.marks || '[]'), items: items.filter((i) => i.alumni_id === p.id) })) });
   }

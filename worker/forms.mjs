@@ -7,6 +7,7 @@
 //  - An answer can be changed or withdrawn until the deadline; every version is kept (replaced_at).
 //  - Confirmations go to every guardian in the household (+ a copy to JP); one reminder 7 days before the Intent and
 //    Season Opt-Out deadlines to families who still need to answer.
+import { byPerson } from './names.mjs';
 import { json, fail, clean } from './util.mjs';
 import { sessionMember, accountAccess } from './account.mjs';
 import { sendMail, mailReady } from './mail.mjs';
@@ -290,6 +291,7 @@ export async function needingAnswer(env, w) {
           AND NOT EXISTS (SELECT 1 FROM form_answers a WHERE a.window_id = ? AND a.usa_id = s.usa_id AND a.replaced_at IS NULL AND a.answer = 'optout')
         ORDER BY s.name`).bind(w.season, w.id).all()).results;
   }
+  rows.sort(byPerson((r) => r.name));
   for (const r of rows) {
     r.emails = (await env.DB.prepare(
       `SELECT DISTINCT lower(f.email) AS email FROM family_swimmer f
@@ -316,7 +318,7 @@ export async function handleFormsAdmin(env, me, method, path, body, audit, fetch
   if (m && method === 'GET') {
     const w = (await loadWindows(env, fetchImpl)).find((x) => x.id === +m[1]);
     if (!w) return fail(404, 'Not found');
-    const rows = (await env.DB.prepare(`SELECT * FROM form_answers WHERE window_id = ? ORDER BY swimmer_name, created_at DESC`).bind(w.id).all()).results;
+    const rows = (await env.DB.prepare(`SELECT * FROM form_answers WHERE window_id = ? ORDER BY created_at DESC`).bind(w.id).all()).results.sort(byPerson((r) => r.swimmer_name));
     const cur = rows.filter((r) => !r.replaced_at && r.answer !== WITHDRAWN);
     const need = w.kind === 'session' ? [] : (await needingAnswer(env, w)).map((r) => ({ usa_id: r.usa_id, name: r.name, group: r.grp, intent: r.intent ? ANSWERS.intent[r.intent] : null, emails: r.emails }));
     return json({
