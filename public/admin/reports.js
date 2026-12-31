@@ -76,6 +76,8 @@
     + '.rw-table tr.rw-click{cursor:pointer}.rw-table tr.rw-click:hover td{background:#F4F9F8}.rw-table tr.rw-click:focus-visible{outline:2px solid var(--teal,#009983);outline-offset:-2px}'
     + '.rw-score{font-weight:700}.rw-x{color:var(--gray,#676d70);font-size:12px}.rw-bd{display:flex;flex-wrap:wrap;gap:8px 28px;padding:6px 0 10px}.rw-bd table{border-collapse:collapse;font-size:13px}'
     + '.rw-bd td{padding:2px 10px 2px 0;border:0;white-space:nowrap}.rw-bd td.n{text-align:right;font-variant-numeric:tabular-nums}.rw-bd tr.sum td{border-top:1px solid var(--ink,#1B2325);font-weight:700}.rw-bd h4{margin:0 0 4px;font-size:14px}'
+    + '.rw-tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;margin:0 0 10px}.rw-tune fieldset{border:1px solid var(--line,#E4E7E8);border-radius:10px;background:var(--panel,#FAFBFB);padding:8px 14px 10px;margin:0;min-width:0}'
+    + '.rw-tune legend{font:600 14px var(--f-head,Arial);padding:0 4px}.rw-slide{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:4px 0;flex-wrap:wrap}.rw-slide>span:first-child{min-width:160px}.rw-slide input[type=range]{flex:1;min-width:120px;accent-color:var(--teal,#009983)}.rw-slide select{max-width:100%}'
     + '.rw-printhead{display:none}'
     + '@media print{body.rw-printing header,body.rw-printing footer,body.rw-printing .ac-nav,body.rw-printing .ac-top,body.rw-printing h1,'
     + 'body.rw-printing .rw-filters,body.rw-printing .rw-tools,body.rw-printing .rw-head .btn,body.rw-printing .cp-msg{display:none!important}'
@@ -151,7 +153,7 @@
     }
     if (f.indexOf('leadoffs') >= 0) parts.push(h('label', { class: 'rw-check' }, h('input', { type: 'checkbox', checked: state.leadoffs !== '0', onchange: function (e) { set('leadoffs', e.target.checked ? '1' : '0'); } }), 'Include relay lead-offs'));
     if (f.indexOf('dq') >= 0) parts.push(h('label', { class: 'rw-check' }, h('input', { type: 'checkbox', checked: state.dq !== '0', onchange: function (e) { set('dq', e.target.checked ? '1' : '0'); } }), 'Include DQs'));
-    (report.extra || []).forEach(function (x) { parts.push(sel(x.label, x.key, x.options)); });
+    (report.extra || []).forEach(function (x) { if (!x.hide || !x.hide(state)) parts.push(sel(x.label, x.key, x.options)); });
     return h('div', { class: 'rw-filters nk-controls', role: 'group', 'aria-label': 'Report settings' }, parts);
   }
   // The query every live report sends: the filter bar, in the API's words.
@@ -309,6 +311,95 @@
     }
     draw();
     return wrap;
+  }
+
+  // ---------- Improvement Score weight tester (maths in improve-tune.js) ----------
+  var TUNE_KEY = 'nsea-improve-tune', TUNE_SHOWN = 200;
+  function tuneView(data, model, state) {
+    var T = window.NSEATune;
+    if (!model || !model.models) return { node: h('p', { class: 'cp-msg err', role: 'alert' }, 'The scoring model is not loaded in the results database, so the tester can\'t run.'), csv: null, count: '' };
+    var set; try { set = T.clean(JSON.parse(window.localStorage.getItem(TUNE_KEY))); } catch (e) { set = T.defaults(); }
+    var lad = T.ladder(data.ladder), minpts = +state.minpts || 0, sortKey = 'newRank', sortDir = 1;
+    var swims = data.swims.filter(function (r) { return !minpts || (r.perf_pts != null && r.perf_pts >= minpts); });
+    var out = h('div'), said = h('p', { class: 'cp-small', style: 'margin:6px 0' }), controls = h('div'), result = { node: null, csv: null, count: '' }, timer = null;
+    var ev = function (r) { return r.distance + ' ' + K.STROKE[r.stroke] + ' ' + K.COURSE[r.course]; };
+    var x2 = function (m) { return '×' + m.toFixed(2); };
+    function save() { try { window.localStorage.setItem(TUNE_KEY, JSON.stringify(set)); } catch (e) { /* private window: settings just don't stick */ } }
+    function later() { save(); clearTimeout(timer); timer = setTimeout(draw, 150); }
+    function slider(b, part) {
+      var val = h('span', { class: 'rw-x', style: 'min-width:40px;text-align:right' }, Math.round(set[b][part[0]] * 100) + '%');
+      return h('label', { class: 'rw-slide' }, h('span', null, part[1]),
+        h('input', { type: 'range', min: 0, max: 200, step: 5, value: Math.round(set[b][part[0]] * 100), 'aria-label': (b === 'S' ? 'Season: ' : 'Lifetime: ') + part[1],
+          oninput: function (e) { set[b][part[0]] = e.target.value / 100; val.textContent = e.target.value + '%'; later(); } }), val);
+    }
+    function pick(label, key, options) {
+      return h('label', { class: 'rw-slide' }, h('span', null, label), h('select', { onchange: function (e) { set[key] = e.target.value; save(); build(); } },
+        options.map(function (o) { return h('option', { value: o[0], selected: set[key] === o[0] }, o[1]); })));
+    }
+    function build() {
+      var cap = set.ref !== 'cap' ? null : h('label', { class: 'rw-slide' }, h('span', null, 'No slower than lifetime best by (%)'),
+        h('input', { type: 'number', min: 0, max: 20, step: 0.5, value: set.cap, style: 'width:70px', onchange: function (e) { var v = Number(e.target.value); if (v >= 0 && v <= 20) { set.cap = v; save(); draw(); } else e.target.value = set.cap; } }));
+      controls.replaceChildren(
+        h('div', { class: 'rw-tune nk-noprint' },
+          h('fieldset', null, h('legend', null, 'Season score'), T.PARTS.map(function (p) { return slider('S', p); }), pick('Measured against', 'ref', T.REFS), cap),
+          h('fieldset', null, h('legend', null, 'Lifetime score'), T.PARTS.map(function (p) { return slider('L', p); }), h('p', { class: 'cp-small' }, 'Always measured against the lifetime best.'))),
+        h('div', { class: 'rw-tools nk-noprint' }, pick('Rank by', 'rank', [['S', 'Season score'], ['L', 'Lifetime score']]),
+          h('button', { type: 'button', class: 'btn small ghost', onclick: function () { var keep = set.rank; set = T.defaults(); set.rank = keep; save(); build(); } }, 'Reset to today\'s formula'),
+          h('button', { type: 'button', class: 'btn small ghost', onclick: function (e) { var b = e.target; if (navigator.clipboard) navigator.clipboard.writeText(T.describe(set)).then(function () { b.textContent = 'Settings copied'; setTimeout(function () { b.textContent = 'Copy settings'; }, 1600); }); } }, 'Copy settings')));
+      draw();
+    }
+    function breakdown(x) {
+      var r = x.swim;
+      var side = function (b, name) {
+        var s = x[b]; if (!s) return h('div', null, h('h4', null, name), h('p', { class: 'cp-small' }, 'Nothing to measure it against.'));
+        var run = s.base_pts, line = function (label, m, note) { run *= m; return h('tr', null, h('td', null, label), h('td', { class: 'rw-x' }, note), h('td', { class: 'n' }, x2(m)), h('td', { class: 'n' }, String(Math.round(run)))); };
+        return h('div', null, h('h4', null, name + ': ' + s.score + ' points' + (r[b] ? ' (today ' + r[b].score + ')' : ' (not scored today)')),
+          h('table', null, h('tbody', null,
+            h('tr', null, h('td', null, 'Drop'), h('td', { class: 'rw-x' }, K.fmtTime(r.time_cs) + ' from ' + K.fmtTime(s.ref_time) + ', ' + K.fmtPct(s.drop_pct) + ' vs a norm of ' + s.norm_used.toFixed(2) + '%'), h('td'), h('td', { class: 'n' }, String(Math.round(s.base_pts)))),
+            s.score ? [line('Starting level', s.m_level, levelText(s.level)), line('Experience', s.m_exp, r.n_prior + ' earlier swims'), line('Since last swim', s.m_gap, r.gap_days + ' days')] : null,
+            h('tr', { class: 'sum' }, h('td', null, 'Score'), h('td'), h('td'), h('td', { class: 'n' }, String(s.score))))));
+      };
+      return h('div', { class: 'rw-bd' }, side('S', 'Season'), side('L', 'Lifetime'));
+    }
+    function draw() {
+      var rows = T.rank(swims, set, model, lad), b = set.rank, other = b === 'S' ? 'L' : 'S';
+      rows.forEach(function (x) { x.swimmer = x.swim; x.name = K.name(x.swim); });
+      var num = function (v) { return v == null ? '—' : String(v); };
+      var move = function (x) { return x.nowRank && x.newRank ? x.nowRank - x.newRank : null; };
+      var cols = [
+        { key: 'newRank', label: 'New rank', num: true, show: function (x) { return num(x.newRank); } },
+        { key: 'nowRank', label: 'Rank today', num: true, show: function (x) { return num(x.nowRank); } },
+        { key: 'move', label: 'Moved', num: true, desc: true, sortValue: move, show: function (x) { var m = move(x); return !m ? '' : h('span', { class: m > 0 ? 'rw-drop' : 'rw-add' }, (m > 0 ? '▲ ' : '▼ ') + Math.abs(m)); } },
+        { key: 'next', label: 'New score', num: true, desc: true, show: function (x) { return h('span', { class: 'rw-score' }, num(x.next)); } },
+        { key: 'now', label: 'Score today', num: true, desc: true, show: function (x) { return num(x.now); } },
+        { key: 'other', label: 'New ' + (other === 'L' ? 'lifetime' : 'season'), num: true, desc: true, sortValue: function (x) { return x[other] ? x[other].score : null; }, show: function (x) { return x[other] ? String(x[other].score) : '—'; } },
+        { key: 'name', label: 'Swimmer', name: true },
+        { key: 'age', label: 'Age', num: true, sortValue: function (x) { return x.swim.age; }, show: function (x) { return x.swim.age; } },
+        { key: 'ev', label: 'Event', sortValue: function (x) { return x.swim.stroke * 10000 + x.swim.distance; }, show: function (x) { return ev(x.swim); } },
+        { key: 'time', label: 'Time', num: true, sortValue: function (x) { return x.swim.time_cs; }, show: function (x) { return K.fmtTime(x.swim.time_cs); } },
+        { key: 'ref', label: 'From', num: true, sortValue: function (x) { return x.t ? x.t.ref_time : null; }, show: function (x) { return x.t ? K.fmtTime(x.t.ref_time) : '—'; } },
+        { key: 'pb', label: 'Lifetime best', num: true, sortValue: function (x) { return x.swim.L ? x.swim.L.ref_time : null; }, show: function (x) { return x.swim.L ? K.fmtTime(x.swim.L.ref_time) : '—'; } },
+        { key: 'drop', label: 'Drop', num: true, desc: true, sortValue: function (x) { return x.t ? x.t.drop_pct : null; }, show: function (x) { return x.t ? h('span', { class: x.t.drop_pct > 0 ? 'rw-drop' : 'rw-add' }, K.fmtPct(x.t.drop_pct)) : '—'; } },
+        { key: 'date', label: 'Date', sortValue: function (x) { return x.swim.swim_date; }, show: function (x) { return K.fmtDate(x.swim.swim_date); } },
+        { key: 'meet', label: 'Meet', sortValue: function (x) { return x.swim.meet; }, show: function (x) { return x.swim.meet; } },
+      ];
+      var order = rows.slice().sort(function (p, q) { return (q.next || 0) - (p.next || 0) || (q.now || 0) - (p.now || 0) || K.byName(p.swim, q.swim); });
+      var top = order.slice(0, TUNE_SHOWN);
+      said.textContent = T.describe(set);
+      result.count = rows.length + ' swims';
+      result.csv = [['New rank', 'Rank today', 'New score', 'Score today', 'New season', 'New lifetime', 'Swimmer', 'Age', 'Event', 'Time', 'From', 'Lifetime best', 'Drop %', 'Date', 'Meet', 'Settings']].concat(order.map(function (x, i) {
+        var r = x.swim; return [x.newRank || '', x.nowRank || '', x.next == null ? '' : x.next, x.now == null ? '' : x.now, x.S ? x.S.score : '', x.L ? x.L.score : '', x.name, r.age, ev(r), K.fmtTime(r.time_cs),
+          x.t ? K.fmtTime(x.t.ref_time) : '', r.L ? K.fmtTime(r.L.ref_time) : '', x.t ? x.t.drop_pct.toFixed(3) : '', r.swim_date, r.meet, i ? '' : T.describe(set)];
+      }));
+      out.replaceChildren(rows.length ? h('div', null,
+        h('p', { class: 'cp-small' }, (order.length > top.length ? 'Showing the top ' + top.length + ' of ' + order.length + ' swims by new score (CSV has all).' : order.length + ' swims.') + ' Click a swim for its breakdown.'),
+        table(cols, top, { sort: sortKey, dir: sortDir, detail: breakdown, onSort: function (k, d) { sortKey = k; sortDir = d; } }))
+        : h('p', { class: 'cp-empty' }, 'No swims for these settings.'));
+    }
+    result.node = h('div', null, controls, said, data.more ? h('p', { class: 'cp-msg err' }, 'Only the first 40,000 rows came back: narrow the settings.') : null, out,
+      h('p', { class: 'rw-note' }, '100% is today\'s formula and 0% switches that part off. Nothing here changes the live scores; copy the settings you like and send them over. Championship meet and "backed up" are not part of the score.'));
+    build();
+    return result;
   }
 
   // ---------- the reports ----------
@@ -612,14 +703,18 @@
       filters: ['season', 'meets', 'status', 'groups', 'sex', 'course', 'age', 'leadoffs'],
       defaults: { basis: 'L', pb: '1', status: 'current' },
       extra: [
-        { key: 'basis', label: 'Score against', options: [['L', 'Lifetime best'], ['S', 'Season best']] },
-        { key: 'pb', label: 'Swims', options: [['1', 'Faster than a best (lifetime or season)'], ['0', 'Every swim with an earlier swim']] },
+        { key: 'basis', label: 'Score against', options: [['L', 'Lifetime best'], ['S', 'Season best']], hide: function (s) { return s.tester === '1'; } },
+        { key: 'pb', label: 'Swims', options: [['1', 'Faster than a best (lifetime or season)'], ['0', 'Every swim with an earlier swim']], hide: function (s) { return s.tester === '1'; } },
         { key: 'minpts', label: 'Performance Points', options: [['', 'Any'], ['420', '420+ (about B)'], ['525', '525+ (about BB)'], ['670', '670+ (about A)'], ['760', '760+ (about AA)'], ['870', '870+ (about AAA)']] },
+        { key: 'tester', label: 'Weight tester', options: [['', 'Off'], ['1', 'On']] },
       ],
       run: function (state) {
-        var q = query(state, { report: 'Improvement Score', pb: state.pb });
+        var tester = state.tester === '1';
+        // the tester needs every swim: another starting point can turn a swim into a drop
+        var q = query(state, { report: 'Improvement Score', pb: tester ? '0' : state.pb, tester: tester ? '1' : '' });
         var model = get('/rpt/page', { name: 'improve_model' }).catch(function () { return null; });
         return Promise.all([get('/rpt/improve', q), model]).then(function (a) {
+          if (tester) return tuneView(a[0], a[1], state);
           var B = state.basis === 'S' ? 'S' : 'L', O = B === 'L' ? 'S' : 'L', M = a[1];
           var BASIS = { L: 'lifetime best', S: 'season best' };
           var minpts = +state.minpts || 0;

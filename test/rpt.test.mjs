@@ -204,3 +204,23 @@ test('rpt: improvement score, one row per swim with both bases, best times only 
   const m = await get(env, '/rpt/page?name=improve_model');
   assert.equal(m.json.calibrated, '2026-12-08');
 });
+
+test('rpt: improvement score tester adds the other season starting points and the B-AAAA ladder', { skip: !DatabaseSync }, async () => {
+  const { env } = hub();
+  const run = (sql) => env.HUB.prepare(sql).all();
+  // earlier 500 frees for swimmer 3: two last season, then two on this season's first day and a faster one later
+  for (const [id, cs, day] of [[301, 37500, '2025-10-31'], [302, 37900, '2026-02-01'], [303, 37200, '2026-10-01'], [304, 37100, '2026-10-01'], [305, 36900, '2026-10-15']])
+    await run(`insert into rpt_result values(${id},1,3,1,null,'I',500,1,'Y','F',${cs},'OK',null,1,null,12,'${day}','1','1112','F','nsea')`);
+  for (const [i, code] of ['MOT_B', 'MOT_BB', 'MOT_A', 'MOT_AA', 'MOT_AAA', 'MOT_AAAA'].entries()) {
+    await run(`insert into hub_benchmark_set values(${20 + i},'${code}','x','standard','motivational','Y','e',null,null,'by_age',null,null,null,'${code}',1)`);
+    await run(`insert into hub_benchmark_time values(${20 + i},'F','11-12',11,12,500,1,0,'Y',${40000 - i * 2000},'x',null,null,null,null,null,null)`);
+  }
+  const plain = await get(env, '/rpt/improve?meets=2&status=all&pb=0');
+  assert.equal(plain.json.ladder, undefined);
+  assert.equal(plain.json.swims.find((x) => x.id === 105).first_ref, undefined);
+  const r = await get(env, '/rpt/improve?meets=2&status=all&pb=0&tester=1');
+  const s = r.json.swims.find((x) => x.id === 105);
+  assert.equal(s.first_ref, 37100, 'the best of the first day this season');
+  assert.equal(s.last_ref, 37500, 'last season\'s best');
+  assert.deepEqual(r.json.ladder, [['Y', 'F', 500, 1, 11, 12, 40000, 38000, 36000, 34000, 32000, 30000]]);
+});
