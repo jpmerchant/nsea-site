@@ -227,6 +227,15 @@ main{padding:28px 0 64px;min-height:50vh}
 .fam-picker{margin-top:6px;max-width:460px}
 .fam-picker input{width:100%}
 .fam-results .cp-row{padding:4px 0}
+.fam-tabs{margin:0 0 14px}
+.fam-sw{align-items:center}.fam-sw>.fam-sw-name{flex:1 1 260px}
+.fam-sw-name{display:inline-flex;align-items:center;gap:8px}
+.fam-sw-more{flex:1 0 100%;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.fam-bulk{align-items:center;margin-top:10px}
+.fam-form{display:grid;gap:8px;margin-top:8px}.fam-form h4{margin:8px 0 0}
+.fam-form>.cp-link{justify-self:start}
+.fam-fname{display:grid;gap:4px;max-width:320px;font-weight:500}
+.fam-line{margin-bottom:8px}
 .cp-btns{display:flex;gap:6px;flex-wrap:wrap}
 .cp .btn,.cp button.btn{display:inline-block;background:var(--coral);color:#fff;border:0;border-radius:6px;padding:10px 16px;font:600 13px var(--f-head);letter-spacing:.6px;text-transform:uppercase;cursor:pointer;text-decoration:none}
 .cp .btn.small{padding:6px 12px;font-size:12px}

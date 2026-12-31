@@ -9,6 +9,7 @@ import { json, fail, clean } from './util.mjs';
 import { newMemberInvite } from './carpool.mjs';
 import { ensureAccount, activateGuardian, removePerson, emailSignin } from './account.mjs';
 import { mailReady } from './mail.mjs';
+import { handleRosterEdit } from './roster-edit.mjs';
 
 export const ELIGIBLE = ['active', 'alumni'];
 export const gateOn = (env) => String(env.FAMILY_GATE || '').toLowerCase() === 'on';
@@ -37,6 +38,8 @@ async function searchRoster(env, q) {
 
 export async function handleFamiliesAdmin(env, me, method, path, body, audit, origin) {
   const ok = (d) => json(d || { ok: true });
+  const edit = await handleRosterEdit(env, me, method, path, body, audit, origin);
+  if (edit) return edit;
 
   if (method === 'GET' && path === '/families') {
     const [imp, counts, members, links] = await Promise.all([

@@ -178,9 +178,9 @@
   // ---------- families & roster ----------
   // A family may use gated tools when its sign-in email is linked to an Active or Alumni swimmer. Captyn links come from the
   // roster import; links made here (requests, alumni not in Captyn) are kept across imports.
-  var STATUS_LABEL = { active: 'Active', alumni: 'Alumni', inactive: 'Inactive', unknown: 'Not on roster' };
+  var ROSTER_LABEL = { active: 'Active', alumni: 'Alumni', inactive: 'Inactive', unknown: 'Not on roster' };
   function swChip(s, member) {
-    return el('span', { class: 'fam-chip fam-' + s.status }, s.name + ' · ' + STATUS_LABEL[s.status] + (s.source === 'manual' ? ' · added by hand' : ''),
+    return el('span', { class: 'fam-chip fam-' + s.status }, s.name + ' · ' + ROSTER_LABEL[s.status] + (s.source === 'manual' ? ' · added by hand' : ''),
       member && s.source === 'manual' ? el('button', { class: 'cp-link', type: 'button', 'aria-label': 'Remove ' + s.name, onclick: function () {
         api('POST', '/families/members/' + member.id + '/unlink', { usa_id: s.usa_id }).then(function () { go(view); }).catch(function (e) { alert(e.message); }); } }, ' ×') : null);
   }
@@ -192,7 +192,7 @@
       var q = inp.value.trim(); if (q.length < 2) { out.replaceChildren(); return; }
       api('GET', '/families/roster?q=' + encodeURIComponent(q)).then(function (r) {
         out.replaceChildren.apply(out, r.swimmers.length ? r.swimmers.map(function (x) {
-          return el('div', { class: 'cp-row' }, el('span', null, x.name + ' · ' + STATUS_LABEL[x.status] + (x.grp ? ' · ' + x.grp : '')),
+          return el('div', { class: 'cp-row' }, el('span', null, x.name + ' · ' + ROSTER_LABEL[x.status] + (x.grp ? ' · ' + x.grp : '')),
             btn('Link', function () { api('POST', '/families/members/' + member.id + '/link', { usa_id: x.usa_id }).then(function () { go(view); }).catch(function (e) { alert(e.message); }); }, 'ghost'));
         }) : [el('p', { class: 'cp-empty' }, 'No swimmer on the roster matches.')]);
       }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
@@ -231,9 +231,181 @@
                 api('POST', '/families/people/' + p.id + '/remove', {}).then(function () { go(view); }).catch(function (e) { alert(e.message); });
               }, 'ghost')));
         })),
-        h.linkTo ? linkPicker(linkMember, '') : null));
+        h.linkTo ? linkPicker(linkMember, '') : null,
+        hhTools(h, mail)));
+  }
+  // ---------- families: edit swimmers and add families (worker/roster-edit.mjs) ----------
+  // The console decides Active / Alumni / Inactive and group (JP, Dec 31 2026); roster imports do not overwrite it.
+  var famTab = 'families', swFilter = { q: '', status: 'active', edited: false }, swPicked = {};
+  function famTabs() {
+    var tab = function (id, label) { return el('button', { class: 'btn small ' + (famTab === id ? '' : 'ghost'), type: 'button', 'aria-pressed': famTab === id ? 'true' : 'false', onclick: function () { famTab = id; flash = ''; go('families'); } }, label); };
+    return el('div', { class: 'cp-btns fam-tabs' }, tab('families', 'Families'), tab('swimmers', 'Swimmers'), tab('add', 'Add a family'));
+  }
+  // Post a change, say what happened, and redraw.
+  function famPost(path, body, done) {
+    return api('POST', path, body).then(function (r) { flash = done(r); go('families'); }).catch(function (e) { alert(e.message); });
+  }
+  function statusSelect(value, blank, label) {
+    var sel = el('select', { 'aria-label': label }, blank ? el('option', { value: '' }, blank) : null,
+      ['active', 'alumni', 'inactive'].map(function (k) { return el('option', { value: k }, ROSTER_LABEL[k]); }));
+    sel.value = value; return sel;
+  }
+  function grpSelect(groups, value, blank, label) {
+    var sel = el('select', { 'aria-label': label }, blank ? el('option', { value: '-' }, blank) : null, el('option', { value: '' }, 'No group'),
+      groups.map(function (g) { return el('option', { value: g[0] }, g[1]); }));
+    if (value && value !== '-' && !groups.some(function (g) { return g[0] === value; })) sel.appendChild(el('option', { value: value }, value));
+    sel.value = value; return sel;
+  }
+  function vSwimmers() {
+    var box = el('div', null, loading()); shell(box);
+    api('GET', '/families/swimmers').then(function (o) {
+      var q = el('input', { type: 'search', placeholder: 'Swimmer, family or email', 'aria-label': 'Find a swimmer', value: swFilter.q });
+      var st = statusSelect(swFilter.status, 'Any status', 'Show status');
+      var ed = el('input', { type: 'checkbox' }); ed.checked = swFilter.edited;
+      var list = el('div'), count = el('p', { class: 'cp-small' });
+      var shown = [];
+      var bulkSt = statusSelect('', 'Keep status', 'New status for the ticked swimmers');
+      var bulkGrp = grpSelect(o.groups, '-', 'Keep group', 'New group for the ticked swimmers');
+      var picked = el('strong', null, '0');
+      var all = el('input', { type: 'checkbox' });
+      function ids() { return Object.keys(swPicked).filter(function (k) { return swPicked[k]; }); }
+      function tally() { picked.textContent = String(ids().length); }
+      function row(s) {
+        var tick = el('input', { type: 'checkbox', 'aria-label': 'Tick ' + s.name }); tick.checked = !!swPicked[s.usa_id];
+        tick.addEventListener('change', function () { swPicked[s.usa_id] = tick.checked; tally(); });
+        var one = statusSelect(s.status, null, 'Status of ' + s.name);
+        one.addEventListener('change', function () { famPost('/families/swimmers/set', { usa_ids: [s.usa_id], status: one.value }, function () { return s.name + ' is now ' + ROSTER_LABEL[one.value] + '.'; }); });
+        var grp = grpSelect(o.groups, s.grp, null, 'Group of ' + s.name);
+        grp.disabled = s.status !== 'active';
+        grp.addEventListener('change', function () { famPost('/families/swimmers/set', { usa_ids: [s.usa_id], grp: grp.value }, function () { return 'Saved ' + s.name + '’s group.'; }); });
+        var groupName = function (c) { var g = o.groups.filter(function (x) { return x[0] === c; })[0]; return g ? g[1] : c || 'no group'; };
+        var differs = [s.importStatus ? ROSTER_LABEL[s.importStatus] : null, s.importGrp != null ? groupName(s.importGrp) : null].filter(Boolean).join(', ');
+        var idIn = s.temp ? el('input', { maxlength: 16, placeholder: 'USA Swimming ID', 'aria-label': 'USA Swimming ID for ' + s.name }) : null;
+        return el('div', { class: 'cp-row fam-sw' },
+          el('label', { class: 'fam-sw-name' }, tick, el('span', null, el('strong', null, s.name),
+            el('span', { class: 'cp-small' }, ' ' + (s.families.length ? s.families.join(', ') : 'no family linked') + (s.added ? ' · added here' : '')))),
+          el('div', { class: 'cp-btns' }, one, grp),
+          differs || s.temp ? el('div', { class: 'fam-sw-more' },
+            differs ? el('span', { class: 'cp-small' }, 'The last roster import says ' + differs + '. ', el('button', { class: 'cp-link', type: 'button', onclick: function () {
+              famPost('/families/swimmers/reset', { usa_id: s.usa_id }, function () { return s.name + ' is back to the imported values.'; }); } }, 'Use that instead')) : null,
+            s.temp ? el('span', { class: 'cp-btns' }, el('span', { class: 'cp-small' }, 'No USA Swimming ID yet.'), idIn, btn('Save ID', function () {
+              famPost('/families/swimmers/set-id', { usa_id: s.usa_id, new_id: idIn.value }, function (r) { delete swPicked[s.usa_id]; return r.merged ? s.name + ' was already on the roster under that ID, so the two are now one.' : 'Saved ' + s.name + '’s ID.'; }); }, 'ghost')) : null) : null);
+      }
+      function draw() {
+        swFilter = { q: q.value, status: st.value, edited: ed.checked };
+        var words = q.value.trim().toLowerCase();
+        shown = o.swimmers.filter(function (s) {
+          return (!st.value || s.status === st.value) && (!ed.checked || s.edited || s.added) &&
+            (!words || (s.name + ' ' + s.families.join(' ') + ' ' + s.emails.join(' ')).toLowerCase().indexOf(words) >= 0);
+        });
+        count.textContent = shown.length + ' of ' + o.swimmers.length + ' swimmers';
+        all.checked = false;
+        list.replaceChildren.apply(list, shown.length ? shown.map(row) : [el('p', { class: 'cp-empty' }, 'No swimmer matches.')]);
+        tally();
+      }
+      [q, st, ed].forEach(function (n) { n.addEventListener(n === q ? 'input' : 'change', draw); });
+      all.addEventListener('change', function () { shown.forEach(function (s) { swPicked[s.usa_id] = all.checked; }); var a = all.checked; draw(); all.checked = a; });
+      box.replaceChildren(el('h2', null, 'Families'), famTabs(),
+        el('div', { class: 'cp-panel' },
+          el('p', { class: 'cp-small' }, 'What you set here decides who can use the members area and who counts as on the team, and roster imports leave it alone. Captyn is not changed. A family is Active when any of its swimmers is.'),
+          el('div', { class: 'cp-btns' }, q, st, el('label', { class: 'fam-sw-name' }, ed, 'Only changed or added here')),
+          el('div', { class: 'cp-btns fam-bulk' }, el('label', { class: 'fam-sw-name' }, all, 'Tick all shown'), el('span', null, picked, ' ticked:'), bulkSt, bulkGrp,
+            btn('Apply', function () {
+              var list = ids(), body = { usa_ids: list };
+              if (bulkSt.value) body.status = bulkSt.value;
+              if (bulkGrp.value !== '-') body.grp = bulkGrp.value;
+              if (!list.length || (!body.status && body.grp === undefined)) return alert('Tick some swimmers and pick a status or group.');
+              if (!confirm('Change ' + list.length + ' swimmer' + (list.length === 1 ? '' : 's') + '?')) return;
+              famPost('/families/swimmers/set', body, function (r) { swPicked = {}; return 'Changed ' + r.changed + ' swimmer' + (r.changed === 1 ? '' : 's') + '.'; });
+            })),
+          count, list));
+      draw();
+    }).catch(function (e) { fail(box, e); });
+  }
+  // A new family, or (house given) more people and swimmers for one that is here already.
+  function familyForm(groups, mail, house, done) {
+    var guardians = el('div'), swimmers = el('div');
+    var fam = house ? null : el('input', { maxlength: 60, required: true, placeholder: 'Smith' });
+    function guardian() {
+      var name = el('input', { maxlength: 60, placeholder: 'Name' }), email = el('input', { type: 'email', maxlength: 120, placeholder: 'Email' }), phone = el('input', { type: 'tel', maxlength: 30, placeholder: 'Phone (optional)' });
+      name.setAttribute('aria-label', 'Parent or guardian name'); email.setAttribute('aria-label', 'Parent or guardian email'); phone.setAttribute('aria-label', 'Parent or guardian phone');
+      var line = el('div', { class: 'cp-btns fam-line' }, name, email, phone);
+      line.value = function () { return { name: name.value.trim(), email: email.value.trim(), phone: phone.value.trim() }; };
+      guardians.appendChild(line);
+    }
+    function swimmer() {
+      var name = el('input', { maxlength: 60, placeholder: 'First and last name', 'aria-label': 'Swimmer name' });
+      var usa = el('input', { maxlength: 16, placeholder: 'USA Swimming ID (optional)', 'aria-label': 'Swimmer USA Swimming ID' });
+      var st = statusSelect('active', null, 'Swimmer status'), grp = grpSelect(groups, '', null, 'Swimmer group');
+      var same = el('input', { type: 'checkbox' }), matches = el('div', { class: 'fam-results' }), picked = null, t = null;
+      var fields = el('div', { class: 'cp-btns' }, name, usa, st, grp);
+      var line = el('div', { class: 'fam-line' }, fields, matches);
+      // Offer roster swimmers as the name is typed, so nobody is added twice.
+      name.addEventListener('input', function () {
+        clearTimeout(t); t = setTimeout(function () {
+          if (name.value.trim().length < 2 || picked) return matches.replaceChildren();
+          api('GET', '/families/roster?q=' + encodeURIComponent(name.value.trim())).then(function (r) {
+            matches.replaceChildren.apply(matches, r.swimmers.length ? [el('p', { class: 'cp-small' }, 'Already on the roster? Pick them:')].concat(r.swimmers.slice(0, 5).map(function (x) {
+              return btn(x.name + ' · ' + ROSTER_LABEL[x.status], function () {
+                picked = x; matches.replaceChildren();
+                fields.replaceChildren(el('strong', null, x.name), el('span', { class: 'cp-small' }, 'from the roster · ' + ROSTER_LABEL[x.status] + ' (change it under Swimmers)'),
+                  el('button', { class: 'cp-link', type: 'button', onclick: function () { line.remove(); } }, 'Remove'));
+              }, 'ghost');
+            })).concat([el('label', { class: 'fam-sw-name' }, same, 'Different swimmer with the same name')]) : []);
+          }).catch(function () {});
+        }, 250);
+      });
+      line.value = function () { return picked ? { usa_id: picked.usa_id } : { name: name.value.trim(), usa_id: usa.value.trim(), status: st.value, grp: grp.value, confirm: same.checked }; };
+      swimmers.appendChild(line);
+    }
+    if (!house) guardian();
+    swimmer();
+    var send = el('input', { type: 'checkbox' });
+    var go2 = el('button', { class: 'btn small', type: 'submit' }, house ? 'Save' : 'Add family');
+    var values = function (n) { return Array.prototype.map.call(n.children, function (c) { return c.value(); }); };
+    return el('form', { class: 'fam-form', onsubmit: function (ev) {
+      ev.preventDefault(); go2.disabled = true;
+      api('POST', '/families/add', { household_id: house ? house.id : null, family: fam ? fam.value.trim() : '', guardians: values(guardians), swimmers: values(swimmers), send: send.checked })
+        .then(done).catch(function (e) { go2.disabled = false; alert(e.message); });
+    } },
+      fam ? el('label', { class: 'fam-fname' }, 'Family name', fam) : null,
+      el('h4', null, 'Parents or guardians'), guardians, el('button', { class: 'cp-link', type: 'button', onclick: guardian }, house ? '+ Add a parent or guardian' : '+ Another parent or guardian'),
+      el('h4', null, 'Swimmers'), swimmers, el('button', { class: 'cp-link', type: 'button', onclick: swimmer }, '+ Another swimmer'),
+      mail ? el('label', { class: 'fam-sw-name' }, send, 'Email the new parents or guardians a sign-in link now') : null,
+      el('div', { class: 'cp-btns' }, go2));
+  }
+  function added(r) {
+    famTab = 'families';
+    flash = r.mailError || ('Saved the ' + r.family + ' family' + (r.sent ? ' and emailed ' + r.sent + ' sign-in link' + (r.sent === 1 ? '' : 's') : '') + '.' + (r.people && !r.sent ? ' Send a sign-in link from their card below.' : ''));
+    go('families');
+  }
+  function vAddFamily() {
+    var box = el('div', null, loading()); shell(box);
+    Promise.all([api('GET', '/families/swimmers'), api('GET', '/families')]).then(function (r) {
+      box.replaceChildren(el('h2', null, 'Families'), famTabs(),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Add a family'),
+          el('p', { class: 'cp-small' }, 'For a family that is not in a Captyn export yet. They can sign in at /account/ with the email you enter. A swimmer without a USA Swimming ID can have it added later under Swimmers.'),
+          familyForm(r[0].groups, r[1].mail, null, added)));
+    }).catch(function (e) { fail(box, e); });
+  }
+  function hhTools(h, mail) {
+    var ids = h.swimmers.map(function (s) { return s.usa_id; });
+    var setAll = function (status) {
+      return btn('Mark swimmers ' + ROSTER_LABEL[status], function () {
+        if (!confirm('Mark ' + h.swimmers.map(function (s) { return s.name; }).join(', ') + ' ' + ROSTER_LABEL[status] + '?')) return;
+        famPost('/families/swimmers/set', { usa_ids: ids, status: status }, function () { return 'The ' + h.name + ' swimmers are now ' + ROSTER_LABEL[status] + '.'; });
+      }, 'ghost');
+    };
+    var slot = el('div');
+    return el('div', null, el('div', { class: 'cp-btns' }, ids.length ? [setAll('active'), setAll('inactive')] : null,
+      btn('Add a swimmer or adult', function () {
+        if (slot.firstChild) return slot.replaceChildren();
+        api('GET', '/families/swimmers').then(function (o) { slot.replaceChildren(familyForm(o.groups, mail, h, added)); }).catch(function (e) { alert(e.message); });
+      }, 'ghost')), slot);
   }
   function vFamilies() {
+    if (famTab === 'swimmers') return vSwimmers();
+    if (famTab === 'add') return vAddFamily();
     var box = el('div', null, loading()); shell(box);
     api('GET', '/families').then(function (o) {
       var pending = o.members.filter(function (m) { return m.status === 'pending'; });
@@ -259,7 +431,7 @@
         }).catch(function (e) { capOut.replaceChildren(msg('err', e.message)); });
       }
       var ct = null; capQ.addEventListener('input', function () { clearTimeout(ct); ct = setTimeout(loadCaptyn, 250); });
-      box.replaceChildren(el('h2', null, 'Families'),
+      box.replaceChildren.apply(box, [el('h2', null, 'Families'), famTabs(),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Roster'),
           o.import ? el('p', null, 'From the Captyn export of ' + o.import.exported_at + ' and the results database (loaded ' + date(o.import.loaded_at).slice(0, 10) + '): ',
             el('strong', null, String(rc.active || 0)), ' active, ', el('strong', null, String(rc.alumni || 0)), ' alumni, ', String(rc.inactive || 0) + ' inactive swimmers; ' + o.import.families + ' Captyn families.')
@@ -280,7 +452,7 @@
           el('p', { class: 'cp-small' }, 'Guardians add and remove their own helpers and swimmers from My Family. You can remove anyone here.'), famQ, famList),
         o.removed.length ? el('details', { class: 'cp-panel' }, el('summary', null, 'Removed sign-ins (' + o.removed.length + ')'),
           o.removed.map(function (p) { return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, p.person_name || p.family_name), ' · ' + (FAM_ROLE[p.role] || p.role), el('p', { class: 'cp-small' }, p.email)),
-            p.role === 'guardian' ? el('div', { class: 'cp-btns' }, act('Turn back on', '/families/people/' + p.id + '/restore', 'ghost')) : null); })) : null);
+            p.role === 'guardian' ? el('div', { class: 'cp-btns' }, act('Turn back on', '/families/people/' + p.id + '/restore', 'ghost')) : null); })) : null].filter(Boolean));
       drawFams();
       loadCaptyn();
     }).catch(function (e) { fail(box, e); });
