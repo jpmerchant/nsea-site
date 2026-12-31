@@ -59,11 +59,13 @@
   }
 
   // ---------- shell ----------
-  // The console is split: coaching tools first, club administration second. A heading shows only if its section has something you can open.
-  var NAV = [['overview', 'Overview'],
-    ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['coaching', 'Meet Coaching', 'coaching'], ['coach', 'Coach’s Corner', 'coach'], ['reports', 'Reports', 'reports'], ['technique', 'Technique Data', 'reports'],
-    ['-', 'Admin'], ['families', 'Families & Roster', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['alerts', 'Send an Alert', 'alerts'], ['history', 'Groups & Attendance', 'families'], ['awards', 'Awards & Patches', 'families'], ['carpool', 'Carpool', 'carpool'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'], ['content', 'Content', 'content'], ['assessment', 'Assessments', 'assessment'],
-    ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
+  // The menu is grouped by what you are trying to do (JP, Dec 31 2026). A heading shows only if its section has something you can open.
+  var NAV = [['overview', 'Home'],
+    ['-', 'Team'], ['families', 'Families', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['history', 'Groups & Attendance', 'families'], ['awards', 'Awards & Patches', 'families'], ['assessment', 'Assessments', 'assessment'], ['carpool', 'Carpool', 'carpool'],
+    ['-', 'Calendar & practice'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'],
+    ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coaching', 'Meet Coaching', 'coaching'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['reports', 'Reports', 'reports'], ['technique', 'Technique Data', 'reports'],
+    ['-', 'Website & messages'], ['content', 'Content', 'content'], ['coach', 'Coach’s Corner', 'coach'], ['alerts', 'Send an Alert', 'alerts'],
+    ['-', 'Settings'], ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
   function allowed(n) {
     if (n[2] === 'alerts') return ['families', 'schedule'].some(function (m) { return me.modules.indexOf(m) >= 0; });   // Send an Alert: Families or Practice Schedule access
     return n[0] === '-' || !n[2] || (n[2] === 'owner' ? me.owner : me.modules.indexOf(n[2]) >= 0);
@@ -151,10 +153,9 @@
     var box = el('div', null, loading()); shell(box);
     api('GET', '/overview').then(function (o) {
       var cards = [];
-      if (o.carpool) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Carpool'),
-        el('p', null, el('strong', null, String(o.carpool.pending)), ' waiting for approval'),
-        el('p', { class: 'cp-small' }, o.carpool.members + ' families · ' + o.carpool.openPosts + ' open posts · ' + o.carpool.matches + ' matches'),
-        btn('Open Carpool', function () { go('carpool'); }, o.carpool.pending ? '' : 'ghost')));
+      if (o.families) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Families'),
+        el('p', null, el('strong', null, String(o.families.pending)), ' sign-up request' + (o.families.pending === 1 ? '' : 's') + ' waiting'),
+        btn(o.families.pending ? 'Review' : 'Open', function () { go('families'); }, o.families.pending ? '' : 'ghost')));
       if (me.modules.indexOf('events') >= 0) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Events & Calendar'), el('p', { class: 'cp-small' }, 'Edit the 2026–27 events and venues.'), btn('Open', function () { go('events'); }, 'ghost')));
       if (me.modules.indexOf('schedule') >= 0) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Practice Schedule'), el('p', null, el('strong', null, String(o.schedule || 0)), ' suggested change' + (o.schedule === 1 ? '' : 's') + ' waiting'), btn('Review', function () { go('schedule'); }, o.schedule ? '' : 'ghost')));
       if (me.modules.indexOf('coachsched') >= 0) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Coaching Schedule'),
@@ -164,9 +165,12 @@
       if (me.modules.indexOf('profile') >= 0) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'My Coach Profile'), el('p', { class: 'cp-small' }, 'Your bio, photo, memberships and accomplishments.'), btn('Open', function () { go('profile'); }, 'ghost')));
       if (o.thanks != null) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Family Walls'), el('p', null, el('strong', null, String(o.thanks)), ' note' + (o.thanks === 1 ? '' : 's') + ' waiting for approval'), btn('Review', function () { ctab = 'thanks'; go('content'); }, o.thanks ? '' : 'ghost')));
       if (o.staff != null) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Staff Records'), el('p', null, el('strong', null, String(o.staff)), ' coach change' + (o.staff === 1 ? '' : 's') + ' waiting for your OK'), btn('Review', function () { staffTab = o.staff ? 'review' : 'list'; staffSel = null; go('staff'); }, o.staff ? '' : 'ghost')));
+      if (o.carpool) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Carpool'),
+        el('p', { class: 'cp-small' }, o.carpool.families + (o.carpool.families === 1 ? ' family' : ' families') + ' using it · ' + o.carpool.openPosts + ' open post' + (o.carpool.openPosts === 1 ? '' : 's') + ' · ' + o.carpool.matches + (o.carpool.matches === 1 ? ' match' : ' matches')),
+        btn('Open', function () { go('carpool'); }, 'ghost')));
       if (o.admins != null) cards.push(el('div', { class: 'cp-panel' }, el('h3', null, 'Admins'), el('p', null, el('strong', null, String(o.admins)), ' people'), btn('Manage admins', function () { go('admins'); }, 'ghost')));
-      box.replaceChildren(el('h2', null, 'Overview'), el('div', { class: 'ac-cards' }, cards),
-        o.recent && o.recent.length ? el('div', { class: 'cp-panel' }, el('h3', null, 'Recent activity'), o.recent.map(logLine)) : null);
+      box.replaceChildren(el('h2', null, 'Home'), el('div', { class: 'ac-cards' }, cards),
+        o.recent && o.recent.length ? el('div', { class: 'cp-panel' }, el('h3', null, 'Recent activity'), o.recent.map(logLine)) : '');
     }).catch(function (e) { fail(box, e); });
   }
   function logLine(r) { return el('p', { class: 'cp-small' }, date(r.at) + ' UTC · ' + r.admin_email + ' · ' + r.module + ': ' + r.action + (r.detail ? ' — ' + r.detail : '')); }
@@ -255,7 +259,7 @@
         }).catch(function (e) { capOut.replaceChildren(msg('err', e.message)); });
       }
       var ct = null; capQ.addEventListener('input', function () { clearTimeout(ct); ct = setTimeout(loadCaptyn, 250); });
-      box.replaceChildren(el('h2', null, 'Families & Roster'),
+      box.replaceChildren(el('h2', null, 'Families'),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Roster'),
           o.import ? el('p', null, 'From the Captyn export of ' + o.import.exported_at + ' and the results database (loaded ' + date(o.import.loaded_at).slice(0, 10) + '): ',
             el('strong', null, String(rc.active || 0)), ' active, ', el('strong', null, String(rc.alumni || 0)), ' alumni, ', String(rc.inactive || 0) + ' inactive swimmers; ' + o.import.families + ' Captyn families.')
@@ -273,7 +277,10 @@
           el('p', { class: 'cp-small' }, 'They lose the members area when the gate is switched on. Link their swimmer, or remove them if they have left the team.'),
           notOk.map(function (h) { return hhRow(h, o.mail); })) : null,
         el('div', { class: 'cp-panel' }, el('h3', null, 'Families with sign-ins (' + (hhs.length - notOk.length) + ' families, ' + people + ' people)'),
-          el('p', { class: 'cp-small' }, 'Guardians add and remove their own helpers and swimmers from My Family. You can remove anyone here.'), famQ, famList));
+          el('p', { class: 'cp-small' }, 'Guardians add and remove their own helpers and swimmers from My Family. You can remove anyone here.'), famQ, famList),
+        o.removed.length ? el('details', { class: 'cp-panel' }, el('summary', null, 'Removed sign-ins (' + o.removed.length + ')'),
+          o.removed.map(function (p) { return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, p.person_name || p.family_name), ' · ' + (FAM_ROLE[p.role] || p.role), el('p', { class: 'cp-small' }, p.email)),
+            p.role === 'guardian' ? el('div', { class: 'cp-btns' }, act('Turn back on', '/families/people/' + p.id + '/restore', 'ghost')) : null); })) : null);
       drawFams();
       loadCaptyn();
     }).catch(function (e) { fail(box, e); });
@@ -747,18 +754,13 @@
   function vCarpool() {
     var box = el('div', null, loading()); shell(box);
     api('GET', '/carpool').then(function (o) {
-      var pending = o.members.filter(function (m) { return m.status === 'pending'; });
-      var others = o.members.filter(function (m) { return m.status !== 'pending'; });
       var openPosts = o.posts.filter(function (p) { return p.status === 'open'; });
       box.replaceChildren(el('h2', null, 'Carpool'),
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Waiting for approval (' + pending.length + ')'),
-          el('p', { class: 'cp-small' }, 'Check each family against the roster before approving. Approving creates a one-time sign-in link to send them privately.'),
-          pending.length ? pending.map(function (m) { return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, m.family_name), ' · ' + m.swimmers, el('p', { class: 'cp-small' }, m.email + (m.phone ? ' · ' + m.phone : '') + ' · requested ' + date(m.created_at).slice(0, 10))),
-            el('div', { class: 'cp-btns' }, act('Approve', '/carpool/members/' + m.id + '/approve', '', m.family_name), act('Reject', '/carpool/members/' + m.id + '/reject', 'ghost'))); }) : el('p', { class: 'cp-empty' }, 'No requests waiting.')),
-        el('div', { class: 'cp-panel' }, el('h3', null, 'Families (' + others.length + ')'),
-          others.map(function (m) { return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, m.family_name), m.status === 'disabled' ? ' (disabled)' : '', ' · ' + m.swimmers, el('p', { class: 'cp-small' }, m.email)),
-            el('div', { class: 'cp-btns' }, m.status === 'active' ? act('New link', '/carpool/members/' + m.id + '/link', '', m.family_name) : null,
-              act(m.status === 'disabled' ? 'Re-enable' : 'Disable', '/carpool/members/' + m.id + (m.status === 'disabled' ? '/enable' : '/disable'), 'ghost'))); })),
+        el('div', { class: 'cp-panel' }, el('h3', null, 'Who is using the board (' + o.riders.length + ')'),
+          el('p', { class: 'cp-small' }, 'People who have posted or asked for a ride. Sign-ups, sign-in links and removing someone are in ',
+            me.modules.indexOf('families') >= 0 ? el('button', { class: 'cp-link', type: 'button', onclick: function () { go('families'); } }, 'Families') : 'Families', '.'),
+          o.riders.length ? o.riders.map(function (m) { return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, m.family_name), m.person_name ? ' · ' + m.person_name : '', m.status === 'disabled' ? ' (removed)' : '',
+            el('p', { class: 'cp-small' }, m.email + (m.phone ? ' · ' + m.phone : '') + ' · ' + m.open_posts + ' open post' + (m.open_posts === 1 ? '' : 's')))); }) : el('p', { class: 'cp-empty' }, 'Nobody has posted or asked for a ride yet.')),
         el('div', { class: 'cp-panel' }, el('h3', null, 'Open posts (' + openPosts.length + ')'),
           openPosts.length ? openPosts.map(function (p) { return el('div', { class: 'cp-row' }, el('div', null, el('strong', null, p.family_name), ' · ' + (p.kind === 'offer' ? 'offers' + (p.driver ? ' (' + p.driver + ' driver)' : '') : 'needs') + (p.groups ? ' · ' + p.groups.split(',').join('/') : '') + (p.swimmer ? ' · ' + p.swimmer : '') + ' · ' + p.days.split(',').join(' · ') + ' · ' + p.time_label + ' · ' + p.area, p.cost_note ? el('p', { class: 'cp-small' }, 'Cost sharing: ' + p.cost_note) : null, p.note ? el('p', { class: 'cp-small' }, 'Note: ' + p.note) : null, el('p', { class: 'cp-small' }, 'posted ' + date(p.created_at).slice(0, 10))),
             el('div', { class: 'cp-btns' }, act('Close', '/carpool/posts/' + p.id + '/close', 'ghost'))); }) : el('p', { class: 'cp-empty' }, 'No open posts.')),
