@@ -59,26 +59,58 @@
   }
 
   // ---------- shell ----------
-  // The menu is grouped by what you are trying to do (JP, Dec 31 2026). A heading shows only if its section has something you can open.
-  var NAV = [['overview', 'Home'],
-    ['-', 'Team'], ['families', 'Families', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['history', 'Groups & Attendance', 'families'], ['awards', 'Awards & Patches', 'families'], ['assessment', 'Assessments', 'assessment'], ['carpool', 'Carpool', 'carpool'],
-    ['-', 'Calendar & practice'], ['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events'], ['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule'],
-    ['-', 'Coaching'], ['profile', 'My Coach Profile', 'profile'], ['meetday', 'Meet Day', 'meetday'], ['coaching', 'Meet Coaching', 'coaching'], ['coachsched', 'Coaching Schedule', 'coachsched'], ['reports', 'Reports', 'reports'], ['technique', 'Technique Data', 'reports'],
-    ['-', 'Website & messages'], ['content', 'Content', 'content'], ['coach', 'Coach’s Corner', 'coach'], ['alerts', 'Send an Alert', 'alerts'],
-    ['-', 'Settings'], ['staff', 'Staff Records', 'staff'], ['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']];
-  function allowed(n) {
-    if (n[2] === 'alerts') return ['families', 'schedule'].some(function (m) { return me.modules.indexOf(m) >= 0; });   // Send an Alert: Families or Practice Schedule access
-    return n[0] === '-' || !n[2] || (n[2] === 'owner' ? me.owner : me.modules.indexOf(n[2]) >= 0);
+  // The menu is grouped by what you are trying to do (JP, Dec 31 2026). Related tools share one menu item and show as
+  // tabs across the top of the page. Each tab is [view, label, permission]; a tab or menu item only shows if you can open it.
+  // A heading (a plain string) shows only if something under it does.
+  var NAV = [{ label: 'Home', tabs: [['overview', 'Home']] },
+    'Team',
+    { label: 'Families', tabs: [['families', 'Families', 'families'], ['forms', 'Opt-Out & Intent Forms', 'families'], ['history', 'Groups & Attendance', 'families']] },
+    { label: 'Recognition', tabs: [['awards', 'Awards & Patches', 'families'], ['recognition', 'Monthly Recognition', 'content'], ['achievements', 'Season Achievements', 'content'], ['spotlights', 'Athlete Spotlights', 'content']] },
+    { label: 'Assessments', tabs: [['assessment', 'Assessments', 'assessment']] },
+    { label: 'Carpool', tabs: [['carpool', 'Carpool', 'carpool']] },
+    'Calendar & practice',
+    { label: 'Events & Season', tabs: [['events', 'Events & Calendar', 'events'], ['season', 'Season Planner', 'events']] },
+    { label: 'Practice & Pool', tabs: [['schedule', 'Practice Schedule', 'schedule'], ['planner', 'Pool Planner', 'schedule']] },
+    'Coaching',
+    { label: 'My Coach Profile', tabs: [['profile', 'My Coach Profile', 'profile']] },
+    { label: 'Meet Day', tabs: [['meetday', 'Meet Day', 'meetday']] },
+    { label: 'Meet Coaching', tabs: [['coaching', 'Meet Coaching', 'coaching']] },
+    { label: 'Coaching Schedule', tabs: [['coachsched', 'Coaching Schedule', 'coachsched']] },
+    { label: 'Reports', tabs: [['reports', 'Reports', 'reports'], ['technique', 'Technique Data', 'reports']] },
+    'Website & messages',
+    { label: 'Content', tabs: [['content', 'Content', 'content']] },
+    { label: 'Coach’s Corner', tabs: [['coach', 'Coach’s Corner', 'coach']] },
+    { label: 'Send an Alert', tabs: [['alerts', 'Send an Alert', 'alerts']] },
+    'Settings',
+    { label: 'Staff Records', tabs: [['staff', 'Staff Records', 'staff']] },
+    { label: 'Admins', tabs: [['admins', 'Admins', 'owner'], ['audit', 'Activity log', 'owner']] }];
+  // Recognition tabs that are stored as Content sections (same editors, shown under Recognition instead).
+  var RECOG = ['recognition', 'achievements', 'spotlights'];
+  function here() { return view === 'content' && RECOG.indexOf(ctab) >= 0 ? ctab : view; }
+  function allowed(t) {
+    if (t[2] === 'alerts') return ['families', 'schedule'].some(function (m) { return me.modules.indexOf(m) >= 0; });   // Send an Alert: Families or Practice Schedule access
+    return !t[2] || (t[2] === 'owner' ? me.owner : me.modules.indexOf(t[2]) >= 0);
   }
+  function holds(n) { return n.tabs.some(function (t) { return t[0] === here(); }); }
   function navItems() {
     var out = [], head = null;
     NAV.forEach(function (n) {
-      if (n[0] === '-') { head = n; return; }
-      if (!allowed(n)) return;
-      if (head) { out.push(el('p', { class: 'ac-nav-h' }, head[1])); head = null; }
-      out.push(el('button', { type: 'button', 'aria-current': view === n[0] ? 'page' : 'false', onclick: function () { go(n[0]); } }, n[0] === 'coaching' ? mcTitle() : n[1], n[0] === 'coachsched' ? el('span', { class: 'ac-navcount', id: 'ac-navcount', hidden: true }) : null));
+      if (typeof n === 'string') { head = n; return; }
+      var tabs = n.tabs.filter(allowed);
+      if (!tabs.length) return;
+      if (head) { out.push(el('p', { class: 'ac-nav-h' }, head)); head = null; }
+      var first = tabs[0][0];
+      out.push(el('button', { type: 'button', 'aria-current': holds(n) ? 'page' : 'false', onclick: function () { go(first); } }, first === 'coaching' ? mcTitle() : tabs.length > 1 || n.tabs.length === 1 ? n.label : tabs[0][1], first === 'coachsched' ? el('span', { class: 'ac-navcount', id: 'ac-navcount', hidden: true }) : null));
     });
     return out;
+  }
+  function sectionTabs() {
+    var n = NAV.filter(function (x) { return typeof x !== 'string' && holds(x); })[0];
+    var tabs = n ? n.tabs.filter(allowed) : [];
+    if (tabs.length < 2) return null;
+    return el('div', { class: 'ac-sections', role: 'group', 'aria-label': n.label }, tabs.map(function (t) {
+      return el('button', { type: 'button', 'aria-current': here() === t[0] ? 'page' : 'false', onclick: function () { go(t[0]); } }, t[1]);
+    }));
   }
   // ---------- the bell: coaching notifications (asked to cover, open shifts, decisions, swaps, reminders) ----------
   var bellOpen = false, bellTimer = null;
@@ -141,10 +173,10 @@
           me.via === 'link' ? el('button', { class: 'cp-link', type: 'button', onclick: function () { api('POST', '/logout', {}).then(function () { me = null; boot(); }); } }, 'Sign out') : el('span', { class: 'cp-small' }, 'Cloudflare Access'))),
       el('div', { class: 'ac-layout' },
         el('nav', { class: 'ac-nav', 'aria-label': 'Admin sections' }, navItems()),
-        el('div', { class: 'ac-main' }, msg('ok', flash), showLink(), content)));
+        el('div', { class: 'ac-main' }, sectionTabs(), msg('ok', flash), showLink(), content)));
     refreshBell();
   }
-  function go(v) { view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, alerts: vAlerts, awards: vAwards, history: vHistory, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, technique: vTechnique, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
+  function go(v) { if (RECOG.indexOf(v) >= 0) { ctab = v; v = 'content'; } else if (v === 'content' && RECOG.indexOf(ctab) >= 0) ctab = 'thoughts'; view = v; if (v !== 'reports' && /^#reports/.test(location.hash)) history.replaceState(null, '', location.pathname); ({ overview: vOverview, families: vFamilies, forms: vForms, alerts: vAlerts, awards: vAwards, history: vHistory, carpool: vCarpool, events: vEvents, schedule: vSchedule, planner: vPlanner, season: vSeason, content: vContent, assessment: vAssessment, coach: vCoach, reports: vReports, technique: vTechnique, meetday: vMeetday, coaching: vCoaching, coachsched: vCoachSched, staff: vStaff, profile: vProfile, admins: vAdmins, audit: vAudit })[v](); }
   function loading() { return el('p', { class: 'cp-empty' }, 'Loading…'); }
   function fail(box, e) { box.replaceChildren(msg('err', e.message)); }
 
@@ -1846,9 +1878,10 @@
   var ctab = 'thoughts';
   function vContent() {
     var box = el('div', null, loading());
-    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['spotlights', 'Athlete Spotlights'], ['recognition', 'Recognition'], ['achievements', 'Season Achievements'], ['glossary', 'Glossary'], ['thanks', 'Family Walls'], ['alumni', 'Alumni results']];
-    shell(el('div', null, el('h2', null, 'Content'),
-      el('div', { class: 'cp-tabs' }, tabs.map(function (t) { return el('button', { type: 'button', 'aria-current': ctab === t[0] ? 'page' : 'false', onclick: function () { ctab = t[0]; vContent(); } }, t[1]); })),
+    var tabs = [['thoughts', 'Thought of the Month'], ['fees', 'Fees'], ['programs', 'Prep programs & clinics'], ['glossary', 'Glossary'], ['thanks', 'Family Walls'], ['alumni', 'Alumni results']];
+    var recog = RECOG.indexOf(ctab) >= 0;   // shown under Recognition, which draws its own tabs
+    shell(el('div', null, el('h2', null, recog ? 'Recognition' : 'Content'),
+      recog ? null : el('div', { class: 'cp-tabs' }, tabs.map(function (t) { return el('button', { type: 'button', 'aria-current': ctab === t[0] ? 'page' : 'false', onclick: function () { ctab = t[0]; vContent(); } }, t[1]); })),
       box));
     ({ thoughts: vThoughts, fees: vFees, programs: vPrograms, spotlights: vSpotlights, recognition: vRecognition, achievements: vAchievements, glossary: vGlossary, thanks: vThanks, alumni: vAlumni })[ctab](box);
   }
