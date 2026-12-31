@@ -63,8 +63,9 @@ export async function handleFamiliesAdmin(env, me, method, path, body, audit, or
       const swimmers = [...h.swimmers.values()];
       return { ...h, swimmers, eligible: swimmers.some((s) => ELIGIBLE.includes(s.status)), linkTo: (h.people.find((p) => p.role === 'guardian') || {}).id || null };
     }).sort((a, b) => a.name.localeCompare(b.name));
+    const removed = await env.DB.prepare(`SELECT id, email, family_name, person_name, role FROM members WHERE status = 'disabled' ORDER BY family_name, id`).all();
     return ok({
-      gate: gateOn(env), mail: mailReady(env), import: imp || null,
+      removed: removed.results, gate: gateOn(env), mail: mailReady(env), import: imp || null,
       roster: Object.fromEntries(counts.results.map((c) => [c.status, c.n])),
       unclaimed: unclaimed.n,
       members: members.results.filter((m) => m.status === 'pending').map((m) => {
@@ -97,7 +98,7 @@ export async function handleFamiliesAdmin(env, me, method, path, body, audit, or
     if (!fam) return fail(404, 'That email is not a Captyn family on the roster.');
     if (!(await familyAccess(env, email)).eligible) return fail(400, 'None of this family’s swimmers is Active or Alumni.');
     const old = await env.DB.prepare(`SELECT id, status FROM members WHERE email = ?`).bind(email).first();
-    if (old && old.status === 'disabled') return fail(400, 'This sign-in was removed. Turn it back on in Carpool first if that was a mistake.');
+    if (old && old.status === 'disabled') return fail(400, 'This sign-in was removed. Turn it back on under “Removed sign-ins” first if that was a mistake.');
     const id = await ensureAccount(env, email);
     if (!id) return fail(400, 'Could not make a sign-in for this family.');
     const m = { id };
@@ -138,6 +139,19 @@ export async function handleFamiliesAdmin(env, me, method, path, body, audit, or
       await audit(env, me, 'families', 'unlink swimmer', m.family_name + ' → ' + s.name);
     }
     return ok({ ok: true, access: await familyAccess(env, m.email) });
+  }
+
+  // Turn a removed sign-in back on. Someone with their own linked swimmers rejoins that family. A removed helper or
+  // swimmer account is re-added by their guardian (My Family), so it is never turned into a guardian here.
+  const on = path.match(/^\/families\/people\/(\d+)\/restore$/);
+  if (method === 'POST' && on) {
+    const p = await env.DB.prepare(`SELECT id, email, family_name, person_name, role, status FROM members WHERE id = ?`).bind(+on[1]).first();
+    if (!p || p.status !== 'disabled') return fail(404, 'Person not found');
+    if (p.role !== 'guardian') return fail(400, 'This was a helper or swimmer sign-in. A guardian can add them again from My Family.');
+    await env.DB.prepare(`UPDATE members SET status = 'pending' WHERE id = ?`).bind(p.id).run();
+    if (!(await ensureAccount(env, p.email))) await activateGuardian(env, p.id);
+    await audit(env, me, 'families', 'restore sign-in', p.person_name || p.family_name);
+    return ok({ ok: true });
   }
 
   // One person: take them off their family, or email them a sign-in link.

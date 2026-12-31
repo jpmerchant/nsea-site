@@ -1,8 +1,6 @@
 // NSEA Swim admin console API (/api/admin/*). One login, per-module roles, audit log.
 // Sign-in: Cloudflare Access (when ACCESS_TEAM_DOMAIN and ACCESS_AUD are set) or, until then, single-use admin invite links.
 import { json, fail, sha, rand, clean, EMAIL, cookieOf, setCookie, readRequest } from './util.mjs';
-import { newMemberInvite } from './carpool.mjs';
-import { activateGuardian } from './account.mjs';
 import { handleContentAdmin } from './content.mjs';
 import { handleCoachAdmin, isEditor } from './coach.mjs';
 import { handleAssessmentAdmin } from './assessment.mjs';
@@ -130,8 +128,10 @@ export async function handleAdmin(req, env, url) {
 
     if (method === 'GET' && path === '/overview') {
       const q = (sql) => env.DB.prepare(sql).first();
-      const [pending, members, posts, conns, admins] = await Promise.all([
-        q(`SELECT COUNT(*) n FROM members WHERE status = 'pending'`), q(`SELECT COUNT(*) n FROM members WHERE status = 'active'`),
+      // "Carpool families" are the households that have posted or asked for a ride, not everyone with a sign-in.
+      const [pending, riders, posts, conns, admins] = await Promise.all([
+        q(`SELECT COUNT(*) n FROM members WHERE status = 'pending'`),
+        q(`SELECT COUNT(DISTINCT coalesce(household_id, -id)) n FROM members WHERE status = 'active' AND id IN (SELECT member_id FROM posts UNION SELECT requester_id FROM connections)`),
         q(`SELECT COUNT(*) n FROM posts WHERE status = 'open' AND expires_at > datetime('now')`),
         q(`SELECT COUNT(*) n FROM connections WHERE status = 'accepted'`), q(`SELECT COUNT(*) n FROM admin_users`),
       ]);
@@ -140,53 +140,24 @@ export async function handleAdmin(req, env, url) {
       const staff = isManager(me) ? await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM staff_changes WHERE status = 'pending') + (SELECT COUNT(*) FROM staff_items WHERE approved = 0 AND removed_at IS NULL) n`).first().catch(() => ({ n: 0 })) : null;
       const thanks = can(me, 'content') ? await pendingThanks(env).catch(() => null) : null;
       const timeoff = isManager(me) ? await pendingTimeOff(env).catch(() => null) : null;
-      return json({ thanks, timeoff, carpool: can(me, 'carpool') ? { pending: pending.n, members: members.n, openPosts: posts.n, matches: conns.n } : null, schedule: sched ? sched.n : null, staff: staff ? staff.n : null, admins: isOwner(me) ? admins.n : null, recent });
+      return json({ thanks, timeoff, families: can(me, 'families') ? { pending: pending.n } : null, carpool: can(me, 'carpool') ? { families: riders.n, openPosts: posts.n, matches: conns.n } : null, schedule: sched ? sched.n : null, staff: staff ? staff.n : null, admins: isOwner(me) ? admins.n : null, recent });
     }
 
     // ----- carpool module -----
     if (path.startsWith('/carpool')) {
       if (!can(me, 'carpool')) return fail(403, 'You do not have access to the Carpool module.');
+      // Only people who have posted or asked for a ride. Sign-in requests and accounts are handled in Families (families.mjs).
       if (method === 'GET' && path === '/carpool') {
-        const [members, posts, conns] = await Promise.all([
-          env.DB.prepare(`SELECT id, email, family_name, phone, swimmers, note, status, created_at, approved_at FROM members ORDER BY status = 'pending' DESC, family_name`).all(),
+        const [riders, posts, conns] = await Promise.all([
+          env.DB.prepare(`SELECT id, email, family_name, person_name, phone, status,
+              (SELECT COUNT(*) FROM posts p WHERE p.member_id = members.id AND p.status = 'open' AND p.expires_at > datetime('now')) AS open_posts
+            FROM members WHERE id IN (SELECT member_id FROM posts UNION SELECT requester_id FROM connections) ORDER BY family_name, id`).all(),
           env.DB.prepare(`SELECT p.id, p.kind, p.days, p.time_label, p.direction, p.area, p.seats, p.cost_note, p.note, p.swimmer, p.driver, p.groups, p.status, p.created_at, p.expires_at, m.family_name FROM posts p JOIN members m ON m.id = p.member_id ORDER BY p.created_at DESC LIMIT 200`).all(),
           env.DB.prepare(`SELECT c.id, c.status, c.created_at, c.updated_at, p.kind, p.area, pm.family_name AS poster, rm.family_name AS requester FROM connections c JOIN posts p ON p.id = c.post_id JOIN members pm ON pm.id = p.member_id JOIN members rm ON rm.id = c.requester_id ORDER BY c.updated_at DESC LIMIT 200`).all(),
         ]);
-        return json({ members: members.results, posts: posts.results, connections: conns.results });
+        return json({ riders: riders.results, posts: posts.results, connections: conns.results });
       }
-      let m = path.match(/^\/carpool\/members\/(\d+)\/(approve|link|disable|enable|reject)$/);
-      if (method === 'POST' && m) {
-        const id = +m[1], act = m[2];
-        const t = await env.DB.prepare(`SELECT id, family_name, status FROM members WHERE id = ?`).bind(id).first();
-        if (!t) return fail(404, 'Member not found');
-        const origin = url.origin;
-        if (act === 'approve') {
-          if (t.status !== 'pending') return fail(400, 'Not pending.');
-          await activateGuardian(env, id);
-          await audit(env, me, 'carpool', 'approve family', t.family_name);
-          return json({ ok: true, link: await newMemberInvite(env, id, origin) });
-        }
-        if (act === 'link') {
-          if (t.status !== 'active') return fail(400, 'Member is not active.');
-          await audit(env, me, 'carpool', 'new sign-in link', t.family_name);
-          return json({ ok: true, link: await newMemberInvite(env, id, origin) });
-        }
-        if (act === 'reject') {
-          if (t.status !== 'pending') return fail(400, 'Not pending.');
-          await env.DB.prepare(`DELETE FROM members WHERE id = ?`).bind(id).run();
-        }
-        if (act === 'disable') {
-          await env.DB.batch([
-            env.DB.prepare(`UPDATE members SET status = 'disabled' WHERE id = ?`).bind(id),
-            env.DB.prepare(`DELETE FROM sessions WHERE member_id = ?`).bind(id),
-            env.DB.prepare(`UPDATE posts SET status = 'closed' WHERE member_id = ?`).bind(id),
-          ]);
-        }
-        if (act === 'enable' && t.status === 'disabled') await activateGuardian(env, id);
-        await audit(env, me, 'carpool', act + ' family', t.family_name);
-        return json({ ok: true });
-      }
-      m = path.match(/^\/carpool\/posts\/(\d+)\/close$/);
+      const m = path.match(/^\/carpool\/posts\/(\d+)\/close$/);
       if (method === 'POST' && m) {
         await env.DB.prepare(`UPDATE posts SET status = 'closed' WHERE id = ?`).bind(+m[1]).run();
         await audit(env, me, 'carpool', 'close post', '#' + m[1]);

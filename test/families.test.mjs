@@ -98,3 +98,25 @@ test('gate: off lets any approved family in; on blocks families with no Active o
     assert.equal((await cp(env, 'GET', '/me', null, gone)).status, gate === 'on' ? 403 : 200);
   }
 });
+
+test('carpool admin lists only people who use the board; removed sign-ins are restored from Families', { skip: !DatabaseSync }, async () => {
+  const { handleAdmin } = await import('../worker/admin.mjs');
+  const { sha } = await import('../worker/util.mjs');
+  const env = d1();
+  env.db.exec(`INSERT OR REPLACE INTO admin_users (email, name, roles) VALUES ('jp@nseaswim.com','JP','owner');
+    INSERT INTO households (id, name) VALUES (1,'Active Fam'), (2,'Alum Fam');
+    INSERT INTO members (id, email, family_name, swimmers, status, role, household_id) VALUES (1,'active@x.com','Active Fam','x','active','guardian',1), (2,'alum@x.com','Alum Fam','x','active','guardian',2);
+    INSERT INTO posts (member_id, kind, days, time_label, direction, area, expires_at) VALUES (1,'need','Mon','6pm','to','Midtown', datetime('now','+5 days'));`);
+  env.db.prepare(`INSERT INTO admin_sessions (token_hash, email, expires_at) VALUES (?, 'jp@nseaswim.com', datetime('now','+1 day'))`).run(await sha('t'));
+  const get = async (path) => { const u = new URL('https://x.test/api/admin' + path); const r = await handleAdmin(new Request(u, { headers: { cookie: 'nsea_admin=t' } }), env, u); return r.json(); };
+  assert.deepEqual((await get('/carpool')).riders.map((r) => [r.email, r.open_posts]), [['active@x.com', 1]]);
+  const ov = await get('/overview');
+  assert.equal(ov.carpool.families, 1); assert.equal(ov.families.pending, 0);
+
+  assert.equal((await adm(env, 'POST', '/families/people/2/remove')).status, 200);
+  assert.deepEqual((await adm(env, 'GET', '/families')).json.removed.map((p) => p.email), ['alum@x.com']);
+  assert.equal((await adm(env, 'POST', '/families/people/2/restore')).status, 200);
+  assert.equal(env.db.prepare(`SELECT status FROM members WHERE id = 2`).get().status, 'active');
+  env.db.exec(`INSERT INTO members (id, email, family_name, swimmers, status, role) VALUES (3,'kid@x.com','Alum Fam','x','disabled','swimmer')`);
+  assert.equal((await adm(env, 'POST', '/families/people/3/restore')).status, 400);
+});
