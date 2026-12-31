@@ -141,7 +141,7 @@ test('walls: a new open wall takes over the stable links; ?wall= keeps an old on
   env.db.exec(`INSERT INTO meetday_meet (id, name, start_date, end_date, pkg) VALUES ('star-2026', 'STAR', '2026-12-11', '2026-12-13', '${JSON.stringify({ swimmers: [
     { id: 1, name: 'Fishman, Coral', first: 'Coral', last: 'Fishman', usaId: 'U1' }, { id: 2, name: 'Fishman, Ava', first: 'Ava', last: 'Fishman', usaId: 'U2' },
     { id: 3, name: 'Smith, Ava', first: 'Ava', last: 'Smith' }] })}')`);
-  assert.deepEqual(await meetSwimmers(env, 'star-2026'), [{ key: 'U2', label: 'Ava F.' }, { key: 'U1', label: 'Coral' }, { key: 'm:3', label: 'Ava S.' }], 'first names, last initial only when shared; by last name (Fishman, Fishman, Smith)');
+  assert.deepEqual(await meetSwimmers(env, 'star-2026'), [{ key: 'U2', label: 'Ava F.' }, { key: 'm:3', label: 'Ava S.' }, { key: 'U1', label: 'Coral' }], 'first names, last initial only when shared');
   await send(env, { note: 'Thankful!', signed: 'T' });
   const tg = (await admin(env, 'GET', '/content/thanks')).json;
   assert.equal(tg.walls.length, 1); assert.equal(tg.walls[0].slug, 'thanksgiving-2026'); assert.equal(tg.current, tg.walls[0].id);
@@ -159,7 +159,7 @@ test('walls: a new open wall takes over the stable links; ?wall= keeps an old on
   const s = await status(env);
   assert.equal(s.wall.slug, made.slug); assert.equal(s.wall.theme, 'luck'); assert.equal(s.wall.title, 'Good luck at STAR!');
   assert.deepEqual(s.to.groups, ['13-14 girls', 'Senior group']);
-  assert.deepEqual(s.to.swimmers.map((x) => x.label), ['Ava F.', 'Coral', 'Ava S.']);
+  assert.deepEqual(s.to.swimmers.map((x) => x.label), ['Ava F.', 'Ava S.', 'Coral']);
   assert.equal((await send(env, { note: 'Go Ava!', signed: 'G', to: { kind: 'swimmer', key: 'U9' } })).status, 400);
   assert.equal((await send(env, { note: 'Go girls!', signed: 'G', to: { kind: 'group', key: 'Nope' } })).status, 400);
   assert.equal((await send(env, { note: 'Go Ava!', signed: 'G', to: { kind: 'swimmer', key: 'U2' } })).status, 200);
