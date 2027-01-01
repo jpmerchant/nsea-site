@@ -331,3 +331,20 @@ test('sending break schedules puts them in the Practice Schedule queue, and rese
   assert.equal(r2.json.removed, q.length);
   assert.equal(env.db.prepare(`SELECT COUNT(*) n FROM sched_changes`).get().n, 0);
 });
+
+test('a break lays out in Monday–Sunday weeks, and week 1 copies by weekday', () => {
+  const ds = P.days({ precision: 'day', start: '2027-12-22', end: '2028-01-02' }); // Wed to Sun
+  const weeks = plain(P.weeksOf(ds));
+  assert.equal(weeks.length, 2);
+  assert.equal(weeks[0][0].date, '2027-12-20'); assert.equal(weeks[0][0].i, -1); assert.equal(weeks[0][2].i, 0);
+  assert.equal(weeks[1][6].date, '2028-01-02'); assert.equal(weeks[1][6].i, 11);
+  const cells = ds.map(() => ''); cells[0] = 'Off'; cells[5] = '6:30 - 8:30am'; cells[7] = 'Off';
+  const r = plain(P.copyWeek1({ rows: [{ group: 'Surge', session: '', cells }] }, ds));
+  assert.equal(r.rows[0].cells[7], 'Off');  // Wed 12/29 takes Wed 12/22
+  assert.equal(r.rows[0].cells[5], '6:30 - 8:30am'); // Mon 12/27: week 1 has no Monday, so it stays
+  assert.equal(r.rows[0].cells[0], 'Off');
+  assert.equal(r.changed, 0); assert.equal(r.over, 0);
+  cells[7] = '';
+  const again = plain(P.copyWeek1({ rows: [{ group: 'Surge', session: '', cells }] }, ds));
+  assert.equal(again.rows[0].cells[7], 'Off'); assert.equal(again.changed, 1);
+});
