@@ -91,3 +91,17 @@ test('import, match a name, keep the recorded group, set a term by hand', { skip
   await call(e, 'POST', '/history/month/2026-11/remove');
   assert.equal((await swimmerHistory(e, 'AAA1')).months.length, 0);
 });
+
+test('months before a swimmer first attends are not saved as absences', { skip: !DatabaseSync }, async () => {
+  const e = env();
+  e.db.exec(`INSERT INTO roster_swimmer VALUES ('BBB2','Nora New','active','SP');`);
+  const nora = async (month) => (await swimmerHistory(e, 'BBB2')).months.find((m) => m.month === month);
+  await call(e, 'POST', '/history/import', { month: '2026-11', files: [{ name: 'full-team-november.md', text: FULL }] });
+  assert.equal(await nora('2026-11'), undefined);
+  const dec = (attended) => [{ name: 'full-team.md', text: FULL.replace('2026-11-01 to 2026-11-30', '2026-12-01 to 2026-12-31').replace('| 0 | 0 | 0 | 0 | 0 | 8 |', `| ${attended} | 0 | 0 | 0 | 0 | 8 |`) }];
+  await call(e, 'POST', '/history/import', { month: '2026-12', files: dec(5) });
+  assert.equal((await nora('2026-12')).attended, 5);
+  // once they have started, a month with nothing attended is kept
+  await call(e, 'POST', '/history/import', { month: '2027-01', files: [{ name: 'full-team.md', text: FULL.replace('2026-11-01 to 2026-11-30', '2027-01-01 to 2027-01-31') }] });
+  assert.equal((await nora('2027-01')).attended, 0);
+});
