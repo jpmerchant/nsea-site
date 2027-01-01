@@ -15,7 +15,7 @@
   var STROKE = { 1: 'Free', 2: 'Back', 3: 'Breast', 4: 'Fly', 5: 'IM' };
   var COURSE = { Y: 'SCY', L: 'LCM' };
   var LV = ['B', 'BB', 'A', 'AA', 'AAA', 'AAAA'];
-  var d = null, course = 'Y', chartEv = null, editing = false, showAll = false, tech = null, rp = null;
+  var d = null, course = 'Y', chartEv = null, editing = false, showAll = false, tech = null, rp = null, allSwims = false, allMeets = false, openMeet = {}, imSeason = '', allTech = false;
 
   function el(tag, attrs) {
     var n = document.createElement(tag);
@@ -145,14 +145,14 @@
 
   // ---------- progress chart (faster reads lower) ----------
   function chart() {
-    var swims = d.swims.filter(function (s) { return s[1] === course && s[2] > 25; });
+    var swims = d.swims.filter(function (s) { return s[1] === course; });
     var events = []; swims.forEach(function (s) { var k = s[2] + '|' + s[3]; if (events.indexOf(k) < 0) events.push(k); });
     if (!events.length) return null;
     events.sort(function (a, b) { var x = a.split('|'), y = b.split('|'); return x[1] - y[1] || x[0] - y[0]; });
     var counts = {}; swims.forEach(function (s) { var k = s[2] + '|' + s[3]; counts[k] = (counts[k] || 0) + 1; });
     if (!chartEv || events.indexOf(chartEv.join('|')) < 0) { var top = events.slice().sort(function (a, b) { return counts[b] - counts[a]; })[0].split('|'); chartEv = [+top[0], +top[1]]; }
     var pts = swims.filter(function (s) { return s[2] === chartEv[0] && s[3] === chartEv[1]; });
-    var sel = el('select', { 'aria-label': 'Event', onchange: function (e) { var p = e.target.value.split('|'); chartEv = [+p[0], +p[1]]; render(); } },
+    var sel = el('select', { 'aria-label': 'Event', onchange: function (e) { var p = e.target.value.split('|'); chartEv = [+p[0], +p[1]]; allSwims = false; render(); } },
       events.map(function (k) { var p = k.split('|'); return el('option', { value: k, selected: k === chartEv.join('|') ? 'selected' : false }, ev(+p[0], +p[1]) + ' (' + counts[k] + ')'); }));
     var W = 640, H = 240, L = 58, R = 16, T = 14, B = 30;
     var xs = pts.map(function (p) { return Date.parse(p[0]); }), ys = pts.map(function (p) { return p[4]; });
@@ -174,8 +174,22 @@
       var pb = p[4] < bestSoFar; bestSoFar = Math.min(bestSoFar, p[4]);
       g.appendChild(svg('circle', { cx: X(xs[i]), cy: Y(p[4]), r: pb ? 5 : 3.5, class: pb ? 'pt pb' : 'pt' }, svg('title', {}, t(p[4]) + ' · ' + day(p[0], true) + (p[5] ? ' · ' + p[5] : '') + (pb ? ' · best time' : ''))));
     });
-    return panel(el('div', { class: 'ms-row', id: 'ms-chart' }, el('h2', null, 'Progress'), sel), g,
-      el('p', { class: 'cp-small' }, el('span', { class: 'ms-key pb' }), ' best time   ', el('span', { class: 'ms-key line' }), ' every swim   ', el('span', { class: 'ms-key pbl' }), ' best so far. Faster is lower.'));
+    return panel(el('div', { class: 'ms-row', id: 'ms-chart' }, el('h2', null, 'Progress and history'), sel), g,
+      el('p', { class: 'cp-small' }, el('span', { class: 'ms-key pb' }), ' best time   ', el('span', { class: 'ms-key line' }), ' every swim   ', el('span', { class: 'ms-key pbl' }), ' best so far. Faster is lower.'), swimList(pts));
+  }
+  // Every swim in the chosen event, newest first, with the change from the best time going in.
+  function swimList(pts) {
+    var best = Infinity, list = pts.map(function (p) { var diff = best < Infinity ? p[4] - best : null; best = Math.min(best, p[4]); return { p: p, diff: diff }; }).reverse();
+    var shown = allSwims ? list : list.slice(0, 5);
+    return el('div', null, el('h3', null, 'Every swim'),
+      el('ul', { class: 'ms-swims' }, shown.map(function (x) {
+        var p = x.p;
+        return el('li', null, el('span', { class: 'ms-mdate' }, day(p[0], true)), el('strong', { class: 'num' }, t(p[4])),
+          el('span', { class: 'ms-diff' }, x.diff == null ? el('span', { class: 'ms-msub' }, 'first time') : el('span', { class: x.diff < 0 ? 'fast' : x.diff > 0 ? 'slow' : '' }, (x.diff > 0 ? '+' : x.diff < 0 ? '−' : '') + (Math.abs(x.diff) / 100).toFixed(2))),
+          el('span', { class: 'ms-msub ms-meet' }, p[5] || ''));
+      })),
+      list.length > 5 ? el('button', { class: 'cp-link', type: 'button', onclick: function () { allSwims = !allSwims; render(); } }, allSwims ? 'Show fewer' : 'Show all ' + list.length + ' swims') : null,
+      el('p', { class: 'cp-small' }, 'The change compares each swim with the best time going into it: − is faster.'));
   }
 
 
@@ -216,22 +230,28 @@
   var STN = { FR: 'Freestyle', BK: 'Backstroke', BR: 'Breaststroke', FL: 'Butterfly' };
   function avgLR(m, k) { var v = [m[k + 'L'], m[k + 'R']].filter(function (z) { return z != null; }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null; }
   function imPanel() {
-    var im = d.im; if (!im || !im.programs.length) return null;
+    var im = d.im; if (!im || !(im.programs.length || (im.past || []).length)) return null;
+    var past = im.past || [];
+    var shown = imSeason && past.filter(function (x) { return x.season === imSeason; })[0];
+    var programs = shown ? shown.programs : im.programs;
     var glossary = '/families/new-families/glossary/#imx-imr';
     var kids = [el('h2', null, 'IMX / IMR progress'),
-      el('p', { class: 'cp-small' }, el('a', { href: glossary }, 'IM Ready and IM Xtreme'), ' ask for a set of events across all four strokes, all in one course, any time in a season (Sept 1 – Aug 31). Season ' + im.season + '.')];
-    im.programs.forEach(function (p) {
+      el('p', { class: 'cp-small' }, el('a', { href: glossary }, 'IM Ready and IM Xtreme'), ' ask for a set of events across all four strokes, all in one course, any time in a season (Sept 1 – Aug 31).')];
+    if (past.length) kids.push(el('label', { class: 'ms-season' }, 'Season ', el('select', { onchange: function (e) { imSeason = e.target.value; render(); } },
+      el('option', { value: '' }, im.season + ' (now)'), past.map(function (x) { return el('option', { value: x.season, selected: x.season === imSeason ? 'selected' : false }, x.season); }))));
+    else kids.push(el('p', { class: 'cp-small' }, 'Season ' + im.season + '.'));
+    programs.forEach(function (p) {
       var left = p.events.filter(function (e) { return !e.done; });
       kids.push(el('div', { class: 'ms-row' }, el('h3', null, p.name + ' · ' + COURSE[p.course] + ' · ' + p.bracket),
         el('span', { class: 'ms-imcount' + (p.complete ? ' done' : '') }, p.complete ? 'Complete' : p.done + ' of ' + p.total + ' events')),
         el('div', { class: 'ms-imbar', role: 'img', 'aria-label': p.done + ' of ' + p.total + ' events done' }, el('i', { style: 'width:' + Math.round(100 * p.done / p.total) + '%' })),
         el('ul', { class: 'ms-imlist' }, p.events.map(function (e) {
           return el('li', { class: e.done ? 'done' : '' }, el('span', { class: 'ms-imck', 'aria-hidden': 'true' }, e.done ? '✓' : '○'), el('strong', null, e.event),
-            el('span', { class: 'ms-msub' }, e.done ? t(e.time_cs) + ' · ' + day(e.swim_date, true) : 'not swum yet'));
+            el('span', { class: 'ms-msub' }, e.done ? t(e.time_cs) + ' · ' + day(e.swim_date, true) : shown ? 'not swum' : 'not swum yet'));
         })),
-        p.complete ? null : el('p', { class: 'cp-small' }, 'Still to swim: ' + left.map(function (e) { return e.event; }).join(', ') + '.'));
+        p.complete || shown ? null : el('p', { class: 'cp-small' }, 'Still to swim: ' + left.map(function (e) { return e.event; }).join(', ') + '.'));
     });
-    if (im.earlier && im.earlier.length) kids.push(el('p', { class: 'cp-small' }, 'Finished in earlier seasons: ' + im.earlier.map(function (x) { return x.name + ' ' + COURSE[x.course] + ' ' + x.season; }).join(', ') + '.'));
+    if (!shown && im.earlier && im.earlier.length) kids.push(el('p', { class: 'cp-small' }, 'Finished in earlier seasons: ' + im.earlier.map(function (x) { return x.name + ' ' + COURSE[x.course] + ' ' + x.season; }).join(', ') + '.'));
     kids.push(el('p', { class: 'cp-small' }, 'The score and national ranking are in the USA Swimming Deck Pass account once every event is swum. ', el('a', { href: '/times/imx-imr/' }, 'See the team’s IMX / IMR board'), '.'));
     return panel.apply(null, kids);
   }
@@ -245,7 +265,7 @@
     }
     var seen = {};
     tech.eo.forEach(function (s) {
-      if (seen[s.stroke] > 1) return; seen[s.stroke] = (seen[s.stroke] || 0) + 1;
+      if (!allTech && seen[s.stroke] > 1) return; seen[s.stroke] = (seen[s.stroke] || 0) + 1;
       var f = function (k, dig) { return function (m) { var v = avgLR(m, k); return v == null ? '' : v.toFixed(dig); }; };
       var cols = [['Rate', f('rate', 0), 'strokes/min'], ['Propulsive power', f('pow', 1), 'W per hand'], ['Downward force', f('down', 0), '%'], ['Inward sweep', f('inward', 1), '%'], ['Double peaks', f('dbl', 0), '% of strokes'], ['Right-hand share', function (m) { return m.share != null ? m.share.toFixed(0) : ''; }, '% of power']];
       kids.push(el('h3', null, (STN[s.stroke] || s.stroke) + ' · ' + day(s.date, true)), el('p', { class: 'cp-small' }, s.set + (s.pool ? ' · ' + s.pool : '')),
@@ -253,6 +273,8 @@
           el('tbody', null, s.efforts.map(function (e) { return el('tr', { style: 'cursor:default' }, [el('td', null, e.effort)].concat(cols.map(function (c) { return el('td', { class: 'num' }, c[1](e.m)); }))); })))),
         s.note ? el('p', { class: 'ms-note' }, el('strong', null, 'Coach: '), s.note) : null);
     });
+    var more = tech.eo.length - Object.keys(seen).reduce(function (n, k) { return n + seen[k]; }, 0);
+    if (allTech || more > 0) kids.push(el('button', { class: 'cp-link', type: 'button', onclick: function () { allTech = !allTech; render(); } }, allTech ? 'Show only the latest tests' : 'Show ' + more + ' earlier test' + (more === 1 ? '' : 's')));
     if (tech.flags && tech.flags.length) kids.push(el('h3', null, 'What the numbers suggest (coach view)'), el('ul', { class: 'ms-sugg' }, tech.flags.map(function (g) { return el('li', null, el('strong', null, (STN[g.stroke] || g.stroke) + ': '), g.text); })));
     if (tech.tw.length) kids.push(el('p', { class: 'cp-small' }, 'TritonWear: ' + tech.tw.length + ' practice session' + (tech.tw.length === 1 ? '' : 's') + ' on file (' + day(tech.tw[0].date, true) + ' newest). They feed the race plan: choose an event under Best times.'));
     kids.push(el('p', { class: 'cp-small' }, 'Biomechanics numbers come from eo SwimBETTER hand sensors. Compare a swimmer with their own earlier tests, not with other swimmers.'));
@@ -285,12 +307,29 @@
     return panel.apply(null, kids);
   }
 
+  function season(date) { var y = +date.slice(0, 4), e = +date.slice(5, 7) >= 9 ? y + 1 : y; return (e - 1) + '–' + String(e).slice(2); }
+  function meetSwims(m) {
+    return el('ul', { class: 'ms-meetswims' }, (m.list || []).map(function (r) {
+      var time = r[4] && r[4] !== 'OK' ? r[4] : r[3] ? t(r[3]) : '';
+      return el('li', null, el('span', null, ev(r[0], r[1]) + (r[6] ? ' relay' : '') + (r[2] === 'L' ? ' (LCM)' : '')), el('strong', { class: 'num' }, time),
+        r[5] ? el('span', { class: 'ms-badge' }, 'Best time') : r[6] ? el('span', { class: 'ms-msub' }, 'team time') : null);
+    }));
+  }
   function meets() {
     if (!d.meets.length) return null;
-    return panel(el('h2', null, 'Recent meets'), el('ul', { class: 'ms-meets' }, d.meets.map(function (m) {
-      return el('li', null, el('span', { class: 'ms-mdate' }, day(m.date, true)), el('strong', null, m.meet),
-        el('span', { class: 'ms-msub' }, m.swims + ' swim' + (m.swims === 1 ? '' : 's') + (m.bests ? ' · ' + m.bests + ' best time' + (m.bests === 1 ? '' : 's') : '')));
-    })));
+    var shown = allMeets ? d.meets : d.meets.slice(0, 8), last = '';
+    var items = [];
+    shown.forEach(function (m) {
+      var key = m.date + '|' + m.meet, s = m.date ? season(m.date) : '';
+      if (s !== last) { items.push(el('li', { class: 'ms-seasonhead' }, s + ' season')); last = s; }
+      items.push(el('li', null,
+        el('button', { type: 'button', class: 'ms-meetrow', 'aria-expanded': openMeet[key] ? 'true' : 'false', onclick: function () { openMeet[key] = !openMeet[key]; render(); } },
+          el('span', { class: 'ms-mdate' }, day(m.date, true)), el('strong', null, m.meet),
+          el('span', { class: 'ms-msub' }, m.swims + ' swim' + (m.swims === 1 ? '' : 's') + (m.bests ? ' · ' + m.bests + ' best time' + (m.bests === 1 ? '' : 's') : '') + (openMeet[key] ? ' ▴' : ' ▾'))),
+        openMeet[key] ? meetSwims(m) : null));
+    });
+    return panel(el('h2', null, 'Meet history'), el('ul', { class: 'ms-meets' }, items),
+      d.meets.length > 8 ? el('button', { class: 'btn small', type: 'button', onclick: function () { allMeets = !allMeets; render(); } }, allMeets ? 'Show fewer' : 'Show all ' + d.meets.length + ' meets') : null);
   }
 
   function render() {
@@ -396,7 +435,16 @@
   .ms-terms { list-style: none; margin: 4px 0 12px; padding: 0; }
   .ms-terms li { display: grid; grid-template-columns: 170px 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
   .ms-meets { list-style: none; margin: 0; padding: 0; }
-  .ms-meets li { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .ms-meets > li { border-bottom: 1px solid var(--line); }
+  .ms-meetrow { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; padding: 9px 0; font: inherit; color: inherit; cursor: pointer; }
+  .ms-meets .ms-seasonhead { font: 700 13px/1 var(--f-head); letter-spacing: .5px; text-transform: uppercase; color: var(--gray); padding: 14px 0 6px; }
+  .ms-meetswims, .ms-swims { list-style: none; margin: 0 0 8px; padding: 0; }
+  .ms-meetswims { background: #F4F8F8; border-radius: 8px; padding: 4px 10px; }
+  .ms-meetswims li { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; }
+  .ms-meetswims li span:first-child { flex: 0 0 150px; }
+  .ms-meetswims .ms-badge { display: inline; }
+  .ms-swims li { display: grid; grid-template-columns: 110px 74px 74px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .ms-season select { font: inherit; padding: 6px; }
   .ms-mdate, .ms-msub { color: var(--gray); font-size: 13.5px; }
-  @media (max-width: 560px) { .ms-meets li { grid-template-columns: 1fr; gap: 0; } .ms-wall { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } }
+  @media (max-width: 560px) { .ms-meetrow { grid-template-columns: 1fr; gap: 0; } .ms-swims li { grid-template-columns: 100px 70px 1fr; gap: 2px 8px; } .ms-swims .ms-meet { grid-column: 1 / -1; } .ms-wall { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } }
 </style>

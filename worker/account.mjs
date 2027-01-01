@@ -35,6 +35,7 @@ import { ELIGIBLE, gateOn } from './families.mjs';
 import { sendMail, mailReady } from './mail.mjs';
 import { handleSplits } from './splits.mjs';
 import { handleMySwimmer } from './myswimmer.mjs';
+import { dashboard } from './dashboard.mjs';
 import { gradeOf, gradeLabel } from './awards.mjs';
 
 export const ROLES = ['guardian', 'helper', 'swimmer'];
@@ -275,6 +276,10 @@ export async function handleAccount(req, env, url) {
     if (ms) return ms;
     const sp = await handleSplits(env, me, method, path);   // Split Profiles for families: /splits, /splits/swims
     if (sp) return sp;
+
+    if (method === 'GET' && path === '/dashboard') {   // My Family dashboard
+      return json(await dashboard(env, me, await accountAccess(env, me)), 200, { 'cache-control': 'private, no-store' });
+    }
 
     if (method === 'GET' && path === '/me') {
       const access = await accountAccess(env, me);

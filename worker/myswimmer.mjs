@@ -82,7 +82,7 @@ export async function swimmerPage(env, sw, today = todayET()) {
   const [who, results, relays] = await Promise.all([
     env.HUB.prepare(`SELECT s.sex, r.joined FROM hub_swimmer s LEFT JOIN rpt_swimmer r ON r.id = s.id WHERE s.id = ?`).bind(hubId).first(),
     swimmerResults(env, hubId),
-    rows(env.HUB.prepare(`SELECT x.swim_date, m.name AS meet FROM rpt_relay_leg l JOIN rpt_relay x ON x.id = l.relay_id JOIN hub_meet m ON m.id = x.meet_id
+    rows(env.HUB.prepare(`SELECT x.meet_id, x.swim_date, x.distance, x.stroke, x.course, x.time_cs, x.status, m.name AS meet FROM rpt_relay_leg l JOIN rpt_relay x ON x.id = l.relay_id JOIN hub_meet m ON m.id = x.meet_id
       WHERE l.swimmer_id = ? AND COALESCE(x.status, 'OK') <> 'NS'`).bind(hubId)),
   ]);
   const hubName = await env.HUB.prepare(`SELECT first || ' ' || last AS n FROM hub_swimmer WHERE id = ?`).bind(hubId).first();
@@ -98,22 +98,28 @@ export async function swimmerPage(env, sw, today = todayET()) {
 
   const overrides = (await env.DB.prepare(`SELECT base, name, blurb, glyph, hidden FROM award_override`).all()).results || [];
   const patches = [...applyOverrides(autoPatches({ results, relays, records, mot, profile: { grad_year: prof?.grad_year, status: sw.status }, today }), overrides), ...given];
-  // Meets, newest first, with the number of best times swum there
+  // Every meet, newest first, with each swim there: [distance, stroke, course, time or null, status, best time?, relay?]
   const pb = new Map(), meets = new Map();
   for (const r of results) {
-    const m = meets.get(r.meet_id) || meets.set(r.meet_id, { meet: r.meet, date: r.start_date || r.swim_date, swims: 0, bests: 0, course: r.course }).get(r.meet_id);
+    const m = meets.get(r.meet_id) || meets.set(r.meet_id, { meet: r.meet, date: r.start_date || r.swim_date, swims: 0, bests: 0, course: r.course, list: [] }).get(r.meet_id);
+    const line = [r.distance, r.stroke, r.course, r.time_cs || null, r.status, 0, 0];
+    if (r.kind === 'I' || r.kind === 'L') m.list.push(line);
     if (r.status !== 'OK' || !(r.time_cs > 0) || (r.kind !== 'I' && r.kind !== 'L')) continue;
     m.swims++;
     const k = `${r.course}|${r.distance}|${r.stroke}`, p = pb.get(k);
-    if (p != null && r.time_cs < p) m.bests++;
+    if (p != null && r.time_cs < p) { m.bests++; line[5] = 1; }
     if (p == null || r.time_cs < p) pb.set(k, r.time_cs);
+  }
+  for (const r of relays) {
+    const m = meets.get(r.meet_id) || meets.set(r.meet_id, { meet: r.meet, date: r.swim_date, swims: 0, bests: 0, course: r.course, list: [] }).get(r.meet_id);
+    m.list.push([r.distance, r.stroke, r.course, r.time_cs || null, r.status || 'OK', 0, 1]);
   }
   return {
     ...base, results: true, sex: who?.sex || null, age, joined: who?.joined || null,
     bests: bestTimes(results, mot, age, today),
     swims: results.filter((r) => r.status === 'OK' && r.time_cs > 0 && (r.kind === 'I' || r.kind === 'L'))
       .map((r) => [r.swim_date, r.course, r.distance, r.stroke, r.time_cs, r.meet]),
-    meets: [...meets.values()].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8),
+    meets: [...meets.values()].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
     seasons: new Set(results.map((r) => r.season || seasonEndYear(r.swim_date))).size,
     im: imProgress(results, age, today),
     patches, families: FAMILIES,

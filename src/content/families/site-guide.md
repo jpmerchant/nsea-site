@@ -12,9 +12,9 @@ Go to [My Family](/account/) and enter your email. We send a link; no password. 
 
 **For families**
 
-* **[My Family](/account/):** add family members, sign opt-out and intent forms, choose your alerts, including scheduled practice changes for meets and holidays.
+* **[My Family](/account/):** your home page. Deadlines that need you, this week's practices, each swimmer, what's coming up, and links to [Captyn](/families/new-families/glossary/#captyn) and [MaKo](/families/new-families/glossary/#mako). Family settings (people, alerts, forms) are on the same page.
 * **Meet Day:** heats, lanes, times and warm-ups on your phone at a meet. Guardians and helpers.
-* **My Swimmer:** best times, next cuts, progress and [patches](/families/new-families/glossary/#award-patches).
+* **My Swimmer:** best times, next cuts, [patches](/families/new-families/glossary/#award-patches), and the full history of swims and meets.
 * **[Carpool Board](/families/carpool/):** offer or find rides to practice. Parents and helpers.
 
 **To read (members)**
