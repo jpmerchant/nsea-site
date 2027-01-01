@@ -1,0 +1,69 @@
+---
+// The next five sign-up, volunteer and team deadlines, shown on the home page (public).
+---
+<div class="nsea-deadlines" id="nsea-deadlines">
+<ul id="list"><li class="empty" data-status style="display:block">Loading deadlines…</li></ul>
+<div class="more"><a href="/meets/calendar/">See the full calendar &rarr;</a> <span title="Members only">&#128274;</span></div>
+</div>
+<style is:global>
+.nsea-deadlines{--teal-d:#006A5C;--coral-l:#FCE7E3;--gray-l:#9BA0A3;--soft:#FAFBFB;--chip:#fff;--bg:#fff;--mono:var(--f-mono);display:block}
+.nsea-deadlines .w{max-width:1200px;margin:0 auto;padding:8px}
+.nsea-deadlines h2{font:600 20px/1.2 Oswald,Inter,sans-serif;text-transform:uppercase;letter-spacing:.03em;margin:0 0 8px;color:var(--teal-d)}
+.nsea-deadlines ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}
+.nsea-deadlines li{display:grid;grid-template-columns:62px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.nsea-deadlines li:last-child{border-bottom:0}
+.nsea-deadlines .d{text-align:center;border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:8px;background:#fff;padding:3px 2px}
+.nsea-deadlines .d b{display:block;font:600 20px/1.1 Oswald,sans-serif;color:var(--teal-d)}
+.nsea-deadlines .d span{font:700 10px var(--mono);color:var(--gray);text-transform:uppercase;letter-spacing:.05em}
+.nsea-deadlines .t{font-weight:600;line-height:1.25}
+.nsea-deadlines .s{font-size:13px;color:var(--gray)}
+.nsea-deadlines .b{font:700 11px var(--mono);padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#fff;white-space:nowrap}
+.nsea-deadlines .b.soon{background:var(--coral-l);border-color:var(--coral);color:#a32a16}
+.nsea-deadlines a{color:var(--teal-d);font-weight:600}
+.nsea-deadlines .cbtn{display:inline-block;font:600 13px Inter;border:1px solid var(--teal);color:var(--teal-d);background:#fff;padding:5px 11px;border-radius:8px;text-decoration:none;white-space:nowrap}
+.nsea-deadlines .cbtn.p{background:var(--teal);color:#fff}
+.nsea-deadlines .right{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.nsea-deadlines .more{margin-top:8px;font-size:14px}
+.nsea-deadlines .empty{padding:14px;color:var(--gray)}
+@media (max-width:520px){
+.nsea-deadlines li{grid-template-columns:54px 1fr}
+.nsea-deadlines .right{grid-column:2;flex-direction:row;align-items:center;flex-wrap:wrap}
+}
+.nsea-deadlines .cbtn:hover{color:var(--teal-d)}
+.nsea-deadlines .cbtn.p:hover{color:#fff;filter:brightness(.95)}
+.nsea-deadlines .w{padding:0}
+.nsea-deadlines .cbtn{line-height:1.4}
+.nsea-deadlines ul{margin:0}
+</style>
+<script is:inline>
+(function () {
+const HOST = 'https://events.nseaswimteam.com/'; // the calendar's data and feeds stay here (repo nsea-events)
+const root = document.getElementById('nsea-deadlines');
+fetch(HOST + 'events.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((DATA) => {
+const MONS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dayOf=s=>MONS[+s.slice(5,7)-1]+' '+(+s.slice(8));
+const ITEMS=[];
+for(const e of DATA.events){
+  if(e.type==='deadline'&&e.precision==='day')ITEMS.push({title:e.title,date:e.start,link:e.signupLink||''});
+  if(e.volunteerDeadline)ITEMS.push({title:'Volunteer: '+e.title,date:e.volunteerDeadline,link:e.volunteerLink,cta:'Volunteer',sub:e.start?'Event starts '+dayOf(e.start):''});
+  if(e.signupDeadline)ITEMS.push({title:'Sign up: '+e.title,date:e.signupDeadline,link:e.signupLink,sub:e.start?'Event starts '+dayOf(e.start)+(e.start.slice(0,4)!==e.signupDeadline.slice(0,4)?', '+e.start.slice(0,4):''):''});
+}
+const MAX=5,DAYS=0;
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const d=new Date(),today=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+const left=s=>{const [y,m,dd]=s.split('-').map(Number);return Math.round((Date.UTC(y,m-1,dd)-today)/864e5)};
+const rows=ITEMS.map(i=>({...i,n:left(i.date)})).filter(i=>i.n>=0&&(!DAYS||i.n<=DAYS)).sort((a,b)=>a.n-b.n||a.title.localeCompare(b.title)).slice(0,MAX);
+const safe=u=>/^https?:\/\//.test(u||'')?u:'';
+root.querySelector('#list').innerHTML=rows.length?rows.map(r=>{
+  const [y,m,dd]=r.date.split('-').map(Number);
+  const badge=r.n===0?'<span class="b soon">Today</span>':r.n<=14?`<span class="b soon">${r.n} day${r.n>1?'s':''} left</span>`:`<span class="b">${r.n} days</span>`;
+  const act=safe(r.link)?`<a class="cbtn p" href="${esc(safe(r.link))}" target="_blank" rel="noopener">${esc(r.cta||'Sign up')}</a>`:'';
+  return `<li><div class="d"><b>${dd}</b><span>${MON[m-1]}</span></div><div><div class="t">${esc(r.title)}</div>${r.sub?`<div class="s">${esc(r.sub)}</div>`:''}</div><div class="right">${badge}${act}</div></li>`}).join('')
+ :'<li class="empty" style="display:block">No upcoming deadlines right now.</li>';
+}).catch((e) => {
+  console.error('calendar', e);
+  root.querySelector('[data-status]').textContent = 'We couldn’t load the team calendar just now. Please try again in a few minutes.';
+});
+})();
+</script>

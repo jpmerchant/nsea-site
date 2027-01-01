@@ -16,6 +16,8 @@ import PracticeSchedule from '../components/PracticeSchedule.astro';
 import AssessmentRequest from '../components/AssessmentRequest.astro';
 import RoadClosures from '../components/RoadClosures.astro';
 import NewsletterArchive from '../components/NewsletterArchive.astro';
+import EventsCalendar from '../components/EventsCalendar.astro';
+import CalendarSubscribe from '../components/CalendarSubscribe.astro';
 import { pages, children, crossLinks, statusLabel, getPage, hrefOf } from '../lib/nav.mjs';
 import { moved } from '../data/site.mjs';
 import Moved from '../components/Moved.astro';
@@ -29,7 +31,7 @@ export function getStaticPaths() {
 
 const p = Astro.props.page;
 const live = import.meta.env.PUBLIC_LIVE === 'true';
-const kids = children(p.path);
+const kids = p.calendar ? [] : children(p.path); // the calendar links to its subscribe page itself
 const cross = crossLinks(p.path);
 // Tools that belong together (jp, Dec 16 2026): `related` paths in site.mjs show as a See also row under the tool.
 const related = (p.related || []).map((x) => getPage(x) || (x === '/account/swimmer/' ? { path: x, title: 'My Swimmer', gated: true } : null)).filter(Boolean);
@@ -60,6 +62,10 @@ const hasEmbed = p.embed || p.variants;
 
   {p.glossary && <Glossary />}
 
+  {p.calendar && <EventsCalendar />}
+
+  {p.subscribe && <CalendarSubscribe />}
+
   {p.carpool && <Carpool />}
 
   {p.assessmentForm && <AssessmentRequest />}
@@ -80,7 +86,7 @@ const hasEmbed = p.embed || p.variants;
     <p class="related"><span>See also</span>{related.map((r) => <a href={hrefOf(r)}>{r.title}{r.gated && !p.gated && <span class="lock" title="Members only"> &#128274;</span>}</a>)}</p>
   )}
 
-  {!Content && !hasEmbed && !p.schedule && !p.glossary && !p.carpool && !p.assessmentForm && !p.coach && !p.staff && !p.spotlights && !p.recognition && !p.newsletterArchive && p.type !== 'hub' && !live && (
+  {!Content && !hasEmbed && !p.schedule && !p.calendar && !p.subscribe && !p.glossary && !p.carpool && !p.assessmentForm && !p.coach && !p.staff && !p.spotlights && !p.recognition && !p.newsletterArchive && p.type !== 'hub' && !live && (
     <div class="todo">
       <h3>Content not migrated yet</h3>
       <dl>
