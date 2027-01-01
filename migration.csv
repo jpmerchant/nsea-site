@@ -122,6 +122,7 @@ new_path,title,type,status,replaces,source_files
 "/training/split-profiles/","Split Profiles","tool","done","","Family version of the coach report (nsea-site reports-src/split_profiles_template.html); data from /api/account/splits"
 "/training/race-sim/","Race Simulator","tool","new","",""
 "/training/technique-change/","How Long Does a Technique Change Take?","tool","done","","Claude artifact: Technique Change Tank"
+"/training/stroke-dials/","Stroke Error Dials","tool","new","","nsea-technique-tools (GitHub Pages)"
 "/training/pace-clock/","How to Read the Pace Clock","tool","done","","Claude artifact: Reading the Pace Clock"
 "/training/same/","S.A.M.E.","hub","rebuild","",""
 "/training/same/strength/","Strength: Shoulder Care","tool","done","/strength | /shoulder-strength","Project: claude/nsea-shoulder-care-guide.html"

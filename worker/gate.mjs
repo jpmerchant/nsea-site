@@ -38,6 +38,8 @@ export function isGated(pathname, sets = SETS) {
   let p = decodeURIComponent(pathname);
   // Static assets also answer without the .html (/embeds/x for /embeds/x.html), so both spellings are checked.
   if (sets.files.has(p) || sets.files.has(p + '.html')) return true;
+  // A gated embed that is a folder (ends in "/", e.g. a stroke dial) covers everything inside it, data files included.
+  for (const f of sets.files) if (f.endsWith('/') && (p.startsWith(f) || p + '/' === f)) return true;
   if (/^\/newsletters\/[^/]+$/.test(p)) return true;                 // every newsletter issue
   p = p.replace(/index\.html$/, '');
   if (!p.endsWith('/') && !/\.[a-z0-9]+$/i.test(p)) p += '/';

@@ -348,6 +348,7 @@ $('pr').onclick=()=>window.print();$('pg').onclick=bulk;
 const gs=[...new Set(D.swimmers.map(s=>s.pg))].sort();$('grp').innerHTML='<option value="all">All groups</option>'+gs.filter(x=>x).map(g=>`<option>${g}</option>`).join('')+(gs.includes('')?'<option value="none">No group</option>':'');
 initCuts(()=>{st.open=null;render()});fillSeas();fillSw();render();
 </script>
+<script src="/assets/datepicker.js"></script>
 <script src="/js/report-kit.js"></script>
 <script>
 // Load this page's data from the coach-only results database, then start the report.

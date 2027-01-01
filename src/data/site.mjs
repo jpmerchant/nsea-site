@@ -196,6 +196,7 @@ export const pages = [
   { path: '/training/split-profiles/', gated: true, type: 'tool', title: 'Split Profiles', desc: 'How championship swimmers pace each event, 50 by 50, by age and place. Lay your swimmer\'s own swim on top.', embed: '/embeds/split-profiles.html', status: 'done', legacy: ['Family version of the coach report (nsea-site reports-src/split_profiles_template.html); data from /api/account/splits'] },
   { path: '/training/race-sim/', gated: true, type: 'tool', title: 'Race Simulator', desc: 'A virtual race with dials for each lane: change the stroke count, tempo, underwaters or turns and watch what happens. Loads Race Planner plans too.', embed: '/embeds/race-sim.html', status: 'new', hideTitle: true },
   { path: '/training/technique-change/', gated: true, type: 'tool', title: 'How Long Does a Technique Change Take?', desc: 'An illustrative model: old technique is hot water, every deliberate rep pours in cold.', embed: '/embeds/technique-change-tank.html', status: 'done', hideTitle: true, legacy: ['Claude artifact: Technique Change Tank'] },
+  { path: '/training/stroke-dials/', gated: true, type: 'tool', title: 'Stroke Error Dials', desc: 'Slide a stroke error from good technique toward worse, alone or two at a time, and see what it costs a model swimmer.', embed: '/embeds/dials/freestyle/', variants: { Freestyle: '/embeds/dials/freestyle/', Backstroke: '/embeds/dials/backstroke/', Breaststroke: '/embeds/dials/breaststroke/', Butterfly: '/embeds/dials/butterfly/' }, toggleLabel: 'Stroke', height: 1900, status: 'new', contentAfter: true, legacy: ['nsea-technique-tools (GitHub Pages)'] },
   { path: '/training/pace-clock/', gated: true, type: 'tool', title: 'How to Read the Pace Clock', desc: 'For new swimmers: read the digital pace clock, understand intervals, and find your own send-off in a lane.', embed: '/embeds/pace-clock.html', status: 'done', hideTitle: true, also: ['/families/new-families/'], legacy: ['Claude artifact: Reading the Pace Clock'] },
   { path: '/training/same/', gated: true, type: 'hub', title: 'S.A.M.E.', desc: 'Strength, Agility, Mobility and Education.', status: 'rebuild' },
   { path: '/training/same/strength/', gated: true, type: 'tool', title: 'Strength: Shoulder Care', desc: 'Rotator cuff and shoulder strengthening with band, dumbbell and partner exercises.', embed: '/embeds/shoulder-care.html', status: 'done', from: ['/strength', '/shoulder-strength'], legacy: ['Project: claude/nsea-shoulder-care-guide.html'] },
@@ -234,6 +235,7 @@ const RELATED = {
   '/times/standards/understanding/': ['/times/data-hub/', '/times/standards/compare-by-age-group/', '/families/new-families/glossary/'],
   '/training/zones/': ['/training/rpe/', '/training/race-planner/', '/training/pace-clock/'],
   '/training/rpe/': ['/training/zones/'],
+  '/training/stroke-dials/': ['/training/technique-change/', '/training/race-sim/', '/families/new-families/glossary/'],
   '/training/pace-clock/': ['/training/zones/', '/training/race-planner/'],
 };
 for (const p of pages) {

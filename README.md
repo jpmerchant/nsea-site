@@ -45,6 +45,12 @@ Cloudflare now creates new projects as **Workers with static assets** (the old P
 - In the project's **Settings > Build**: build command `npm run build`, deploy command `npx wrangler deploy` (the default). Leave root directory blank.
 - Every push to `main` builds and deploys.
 
+## Stroke error dials
+
+`/training/stroke-dials/` (members only) embeds `public/embeds/dials/<stroke>/`, copied from `nsea-technique-tools` on
+Jan 1 2027. This copy is the one families see; when the dial data is rebuilt, copy it here too (the GitHub Pages copy is
+kept for old links). Link straight to one: `?show=Backstroke#flat-body`.
+
 ## Road closures widget
 
 "Getting to the pool" (home page, Practice Locations, Parking) lists road closures, lane closures, roadwork, crashes and flooding within about 2 miles of Earl Jackson Pool, happening now or in the next 7 days. The Worker route `/api/roads/near-pool` asks TomTom Traffic and caches the answer for 10 minutes (about 150 requests a day at most, well inside TomTom's free tier). It needs one secret:
