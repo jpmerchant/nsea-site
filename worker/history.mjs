@@ -140,6 +140,9 @@ export async function importMonth(env, me, body, audit) {
   if (!people.size) return fail(400, problems.join(' ') || 'No swimmers found in those files.');
   const mt = await matcher(env, SOURCE), status = new Map(mt.roster.map((s) => [s.usa_id, s.status]));
   const unmatched = new Map(), stmts = [];
+  // MaKo can list a swimmer for months before they joined, with nothing attended. Those months are not absences.
+  const been = new Set((await rows(env.DB.prepare(`SELECT DISTINCT usa_id FROM attendance_month WHERE month < ? AND
+    COALESCE(attended, 0) + COALESCE(fri_am, 0) + COALESCE(fri_pm, 0) + COALESCE(sat_am, 0) > 0`).bind(month))).map((r) => r.usa_id));
   // A group already on record for the month is kept: a later re-export shows the group a swimmer is in now.
   const sql = `INSERT INTO attendance_month (usa_id, month, grp, ${COLS.join(', ')}, imported_by) VALUES (${Array(COLS.length + 4).fill('?').join(', ')})
     ON CONFLICT(usa_id, month) DO UPDATE SET grp = COALESCE(attendance_month.grp, excluded.grp), ${COLS.map((c) => `${c} = COALESCE(excluded.${c}, attendance_month.${c})`).join(', ')},
@@ -148,7 +151,7 @@ export async function importMonth(env, me, body, audit) {
     const usa = mt.find(p.name);
     if (!usa) { unmatched.set(nameKey(p.name), 1); continue; }
     const came = (p.attended || 0) + (p.fri_am || 0) + (p.fri_pm || 0) + (p.sat_am || 0);
-    if (!came && status.get(usa) === 'inactive') continue;
+    if (!came && (status.get(usa) === 'inactive' || !been.has(usa))) continue;
     stmts.push(env.DB.prepare(sql).bind(usa, month, p.grp, ...COLS.map((c) => p[c] ?? null), me.email));
   }
   if (stmts.length) await env.DB.batch(stmts);
