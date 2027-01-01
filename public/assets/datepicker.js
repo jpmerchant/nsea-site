@@ -22,8 +22,8 @@
   function today() { var n = new Date(); return iso(n.getFullYear(), n.getMonth(), n.getDate()); }
   function label(v) { return v ? new Date(v + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Choose a date'; }
   var open = null;
-  document.addEventListener('click', function (e) { if (open && !open.el.contains(e.target)) open.close(); });
-  document.addEventListener('keydown', function (e) { if (open && e.key === 'Escape') { var o = open; o.close(); o.btn.focus(); } });
+  document.addEventListener('click', function (e) { if (open && e.composedPath().indexOf(open.el) < 0) open.close(); }); // composedPath: ‹ › redraw themselves before this runs
+  document.addEventListener('keydown', function (e) { if (open && e.key === 'Escape') { e.preventDefault(); var o = open; o.close(); o.btn.focus(); } });
 
   window.nseaDatePicker = function (opts) {
     opts = opts || {};
