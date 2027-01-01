@@ -267,17 +267,19 @@
     if (h.terms.length) kids.push(el('ul', { class: 'ms-terms' }, h.terms.slice().reverse().map(function (x) { return el('li', null, el('span', { class: 'ms-msub' }, x.label), el('strong', null, x.group)); })));
     if (h.months.length) {
       var blank = function (v) { return v == null ? '—' : v; };
-      var of = function (a, b) { return b ? (a || 0) + ' of ' + b : ''; };
       var monthName = function (m) { return new Date(m + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); };
+      // only the practices that applied to the swimmer's group that month
+      var practices = function (m) { return (m.items || []).map(function (i) { return el(i.mark ? 'strong' : 'span', { class: 'ms-prac' }, i.name + ' ' + i.came + ' of ' + i.held); }); };
+      var badge = function (m) { return m.ninety ? el('span', { class: 'ms-badge' }, '90% Club') : m.met ? el('span', { class: 'ms-badge' }, 'Goal met') : null; };
       kids.push(el('div', { class: 'ms-tablewrap' }, el('table', { class: 'ms-table' },
-        el('thead', null, el('tr', null, ['Month', 'Group', 'Attendance', 'Late', 'Left early', 'Friday AM', 'Friday PM', 'Saturday AM'].map(function (x) { return el('th', null, x); }))),
+        el('thead', null, el('tr', null, ['Month', 'Group', 'Attendance', 'Practices', 'Late', 'Left early'].map(function (x) { return el('th', null, x); }))),
         el('tbody', null, h.months.map(function (m) {
           return el('tr', { style: 'cursor:default' }, el('td', null, monthName(m.month)), el('td', null, m.grp || ''),
-            el('td', { class: 'num' }, m.expected ? Math.round(100 * m.attended / m.expected) + '% (' + m.attended + ' of ' + m.expected + ')' : '—'),
-            el('td', { class: 'num' }, blank(m.late)), el('td', { class: 'num' }, blank(m.left_early)),
-            el('td', { class: 'num' }, of(m.fri_am, m.fri_am_held)), el('td', { class: 'num' }, of(m.fri_pm, m.fri_pm_held)), el('td', { class: 'num' }, of(m.sat_am, m.sat_am_held)));
+            el('td', { class: 'num' }, m.expected ? Math.round(100 * m.attended / m.expected) + '% (' + m.attended + ' of ' + m.expected + ')' : '—', badge(m)),
+            el('td', null, practices(m)),
+            el('td', { class: 'num' }, blank(m.late)), el('td', { class: 'num' }, blank(m.left_early)));
         })))),
-        el('p', { class: 'cp-small' }, 'From the team’s ', el('a', { href: glossary + '#mako' }, 'MaKo'), ' attendance from September 2026, and ', el('a', { href: glossary + '#captyn' }, 'Captyn'), '’s for the 2025-26 season, which did not record late or left early. Late and left-early practices count as attended; ', el('a', { href: glossary + '#planned-absence' }, 'planned absences'), ' are not counted against you. A dash means it was not recorded.'));
+        el('p', { class: 'cp-small' }, 'From the team’s ', el('a', { href: glossary + '#mako' }, 'MaKo'), ' attendance from September 2026, and ', el('a', { href: glossary + '#captyn' }, 'Captyn'), '’s for the 2025-26 season, which did not record late or left early. Late and left-early practices count as attended; ', el('a', { href: glossary + '#planned-absence' }, 'planned absences'), ' are not counted against you. A dash means it was not recorded. Goals are set by group, with the ', el('a', { href: glossary + '#90-club' }, '90% Club'), ' above them; a practice in bold is one to celebrate.'));
     } else kids.push(el('p', { class: 'cp-empty' }, 'No attendance recorded yet.'));
     kids.push(el('p', { class: 'cp-small' }, 'Terms: ', el('a', { href: glossary + '#short-course' }, 'Short Course'), ' is September to March, Spring is April and May, Summer is June to August. Goal times and video from MaKo are still to come.'));
     return panel.apply(null, kids);
@@ -360,6 +362,8 @@
   .ms-chip { border: 1px solid var(--line); background: #F4F8F8; border-radius: 18px; padding: 6px 12px; font: 14px/1.2 var(--f-body); cursor: pointer; }
   .ms-chip:hover { border-color: var(--teal); }
   .ms-tablewrap { overflow-x: auto; }
+  .ms-prac { display: block; }
+  .ms-badge { display: block; font: 600 11px/1.6 var(--f-head); letter-spacing: .5px; text-transform: uppercase; color: var(--gray); }
   .ms-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
   .ms-table th { text-align: left; font: 600 12px/1 var(--f-head); letter-spacing: .5px; text-transform: uppercase; color: var(--gray); padding: 8px 8px; border-bottom: 2px solid var(--line); }
   .ms-table td { padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
