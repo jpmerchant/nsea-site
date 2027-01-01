@@ -21,7 +21,7 @@ const isTemp = (usa) => /^NEW-/.test(usa);
 
 // Every table that keys a swimmer on usa_id (test/roster-edit.test.mjs fails if a new one is left out).
 export const SWIMMER_TABLES = ['family_swimmer', 'members', 'meetday_family_follow', 'meetday_family_share', 'meetday_family_mate',
-  'form_answers', 'swimmer_profile', 'roster_hub', 'award_given', 'tech_alias', 'tech_session', 'attendance_month', 'swimmer_group_term'];
+  'form_answers', 'swimmer_profile', 'roster_hub', 'award_given', 'tech_alias', 'tech_session', 'attendance_month', 'attendance_session', 'swimmer_group_term'];
 
 const editRow = (env, usa) => env.DB.prepare(`SELECT * FROM roster_edit WHERE usa_id = ?`).bind(usa).first();
 

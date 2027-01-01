@@ -102,8 +102,10 @@ export function demoHistory(usa) {
     month, grp: P.group, attended, expected, late, left_early,
     ...(P.group === 'Senior' ? { fri_am: fri, fri_am_held: held, sat_am: fri, sat_am_held: held } : { fri_pm: fri, fri_pm_held: held }),
   }));
-  return { terms, months };
+  return { terms, months: months.map((m) => decorate(m, [], defaultSetup('sc'))) };
 }
+
+import { decorate, defaultSetup } from './attendsetup.mjs';
 
 // ---------- demo technique data and plan (made up, like the rest of the demo page) ----------
 import { eoFlags } from './technique.mjs';

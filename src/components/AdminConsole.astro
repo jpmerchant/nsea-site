@@ -820,7 +820,7 @@
   }
 
   // ---------- groups & attendance history (worker/history.mjs) ----------
-  var histMonth = null, histWho = '';
+  var histMonth = null, histWho = '', histFrom = null, histGroup = 'Senior';
   function vHistory() {
     var box = el('div', null, loading()); shell(box);
     var MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -834,8 +834,97 @@
         el('thead', null, el('tr', null, head.map(function (h) { return el('th', { style: 'padding:4px 10px 4px 0' }, h); }))),
         el('tbody', null, lines.map(function (c) { return el('tr', null, c.map(function (v) { return el('td', { style: 'padding:4px 10px 4px 0;border-top:1px solid #e4e7e8' }, v); })); }))));
     }
-    var COLS = ['Group', 'Attendance', 'Attended', 'Late', 'Left early', 'Friday AM', 'Friday PM', 'Saturday AM'];
-    function cells(r) { return [r.grp || '', pct(r), of(r.attended, r.expected), dash(r.late), dash(r.left_early), of(r.fri_am, r.fri_am_held), of(r.fri_pm, r.fri_pm_held), of(r.sat_am, r.sat_am_held)]; }
+    var COLS = ['Group', 'Attendance', 'Attended', 'Late', 'Left early', 'Goal', 'Practices'];
+    var practices = function (r) { return (r.items || []).map(function (i) { return i.name + ' ' + i.came + '/' + i.held + (i.kind === 'track' ? ' (tracked)' : ''); }).join(' · '); };
+    function cells(r) { return [r.grp || '', pct(r), of(r.attended, r.expected), dash(r.late), dash(r.left_early), r.ninety ? '90% Club' : r.met ? 'Met' : '', practices(r)]; }
+    // who qualified in one month
+    function qualified(r) {
+      var names = function (list) { return list.map(function (x) { return x.name; }).join(', ') || 'Nobody'; };
+      var line = function (label, list) { return el('p', { class: 'cp-small' }, el('strong', null, label + ' (' + list.length + '): '), names(list)); };
+      var slots = {};
+      r.rows.forEach(function (x) { x.items.forEach(function (i) { if (i.kind !== 'rec') return; slots[i.name] = slots[i.name] || []; if (i.mark) slots[i.name].push(x); }); });
+      return [el('h3', null, 'Who qualified'), line(r.ninety + '% Club', r.rows.filter(function (x) { return x.ninety; })), line('Monthly goal met', r.rows.filter(function (x) { return x.met; }))]
+        .concat(Object.keys(slots).map(function (n) { return line(n + ', ' + r.highlight + '%', slots[n]); }));
+    }
+    // which practices are recognized or only tracked, and the goals
+    function settingsPanel() {
+      var body = el('div'), now = new Date();
+      var season = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+      var term = now.getMonth() >= 8 || now.getMonth() <= 2 ? season + '-09' : now.getMonth() <= 4 ? (season + 1) + '-04' : (season + 1) + '-06';
+      var from = el('input', { type: 'month', value: histFrom || term, 'aria-label': 'Settings start month' });
+      function load() {
+        histFrom = from.value; if (!histFrom) return;
+        api('GET', '/history/setup/' + histFrom).then(function (o) {
+          var st = o.setup, names = {}, kinds = {}, goals = {};
+          var groups = Object.keys(st.groups);
+          var num = function (v, label) { return el('input', { type: 'number', min: 1, max: 100, value: v == null ? '' : v, style: 'width:64px', 'aria-label': label }); };
+          var rowsT = o.slots.map(function (s) {
+            names[s.slot] = el('input', { value: s.name, maxlength: 30, 'aria-label': 'Name for ' + s.slot, style: 'width:150px' });
+            return [names[s.slot]].concat(groups.map(function (g) {
+              var have = st.groups[g].slots[s.slot] || '';
+              var sel = el('select', { 'aria-label': g + ' ' + s.name }, [['', '—'], ['rec', 'Recognized'], ['track', 'Tracked']].map(function (k) { return el('option', { value: k[0], selected: k[0] === have ? 'selected' : null }, k[1]); }));
+              kinds[g + '|' + s.slot] = sel; return sel;
+            }));
+          });
+          rowsT.push([el('strong', null, 'Monthly goal %')].concat(groups.map(function (g) { goals[g] = num(st.groups[g].goal, g + ' goal'); return goals[g]; })));
+          var ninety = num(st.ninety, 'Club percentage'), high = num(st.highlight, 'Practice highlight percentage');
+          var show = el('input', { type: 'checkbox' }); show.checked = !!st.show_tracked;
+          body.replaceChildren(table(['Practice'].concat(groups), rowsT),
+            el('div', { class: 'cp-btns' }, 'Club at ', ninety, '% · practice highlight at ', high, '%'),
+            el('label', { class: 'cp-small' }, show, ' Show tracked practices to families on My Swimmer'),
+            el('div', { class: 'cp-btns' }, btn('Save', function () {
+              var data = { names: {}, groups: {}, ninety: ninety.value, highlight: high.value, show_tracked: show.checked };
+              o.slots.forEach(function (s) { data.names[s.slot] = names[s.slot].value; });
+              groups.forEach(function (g) { var slots = {}; o.slots.forEach(function (s) { slots[s.slot] = kinds[g + '|' + s.slot].value; }); data.groups[g] = { goal: goals[g].value, slots: slots }; });
+              api('POST', '/history/setup', { from: histFrom, data: data }).then(function () { flash = 'Settings saved from ' + monthName(histFrom) + '.'; vHistory(); }).catch(function (e) { alert(e.message); });
+            }), o.saved.indexOf(histFrom) >= 0 ? btn('Remove this change', function () { if (confirm('Remove the settings saved for ' + monthName(histFrom) + '?')) api('POST', '/history/setup/' + histFrom + '/remove', {}).then(function () { flash = 'Removed.'; vHistory(); }); }, 'ghost') : null),
+            el('p', { class: 'cp-small' }, o.saved.length ? 'Saved changes start: ' + o.saved.map(monthName).join(', ') + '.' : 'Using the starting settings; nothing has been saved yet.'));
+        }).catch(function (e) { body.replaceChildren(msg('err', e.message)); });
+      }
+      from.addEventListener('change', load); load();
+      return el('details', { class: 'cp-panel' }, el('summary', null, el('strong', null, 'Tracking and recognition settings')),
+        el('p', { class: 'cp-small' }, 'For each group, choose the practices that are recognized, and those only tracked for group placement and retention. Settings apply from the month below to later months of the same term (short course, spring or summer), until a newer change.'),
+        el('label', null, 'Apply from ', from), body);
+    }
+    // compare the swimmers of a group
+    function groupPanel(o) {
+      var out = el('div'), last = o.months[0] && o.months[0].month;
+      if (!last) return null;
+      var have = o.months.map(function (m) { return m.month; }).reverse();
+      var g = el('select', { 'aria-label': 'Group to compare' }, o.groups.map(function (x) { return el('option', { value: x, selected: x === histGroup ? 'selected' : null }, x); }));
+      var opts = function (chosen, label) { return el('select', { 'aria-label': label }, have.map(function (m) { return el('option', { value: m, selected: m === chosen ? 'selected' : null }, monthName(m)); })); };
+      var a = opts(have[Math.max(0, have.length - 3)], 'From month'), z = opts(last, 'To month');
+      function show() {
+        histGroup = g.value;
+        api('GET', '/history/group/' + g.value + '/' + a.value + '/' + z.value).then(function (r) {
+          if (!r.swimmers.length) { out.replaceChildren(el('p', { class: 'cp-empty' }, 'No swimmers in that group for those months.')); return; }
+          var share = function (c) { return c && c[1] ? Math.round(100 * c[0] / c[1]) + '% (' + c[0] + '/' + c[1] + ')' : ''; };
+          out.replaceChildren(table(['Swimmer', 'Months', 'Overall'].concat(r.slots.map(function (s) { return s.name + (s.kind === 'track' ? ' (tracked)' : ''); })),
+            r.swimmers.map(function (p) { return [p.name, String(p.months), share([p.attended, p.expected])].concat(r.slots.map(function (s) { return share(p.practices[s.slot]); })); })));
+        }).catch(function (e) { out.replaceChildren(msg('err', e.message)); });
+      }
+      [g, a, z].forEach(function (x) { x.addEventListener('change', show); }); show();
+      return el('div', { class: 'cp-panel' }, el('h3', null, 'Compare a group'), el('div', { class: 'cp-btns' }, g, ' from ', a, ' to ', z), out);
+    }
+    // Captyn practice exports, one row per practice
+    function practiceImporter() {
+      var input = el('input', { type: 'file', multiple: 'multiple', accept: '.csv', 'aria-label': 'Practice export files' }), res = el('div');
+      return el('div', { class: 'cp-panel' }, el('h3', null, 'Import practices'),
+        el('p', { class: 'cp-small' }, 'Captyn activity exports (CSV), as many as you like. They give practice-by-practice figures for months already imported above; monthly totals do not change. Importing a file again updates it.'),
+        input, btn('Import', function () {
+          var files = Array.prototype.slice.call(input.files || []);
+          if (!files.length) { res.replaceChildren(msg('err', 'Choose the files first.')); return; }
+          var saved = 0, unmatched = {}, problems = [];
+          files.reduce(function (p, f, i) {
+            return p.then(function () { res.replaceChildren(msg('info', 'Reading file ' + (i + 1) + ' of ' + files.length + '…')); return f.text(); })
+              .then(function (text) { return api('POST', '/history/practices', { files: [{ name: f.name, text: text }] }); })
+              .then(function (r) { saved += r.saved; r.unmatched.forEach(function (u) { unmatched[u] = 1; }); problems = problems.concat(r.problems); });
+          }, Promise.resolve()).then(function () {
+            var n = Object.keys(unmatched).length;
+            flash = 'Saved ' + saved + ' practice marks.' + (n ? ' ' + n + ' name(s) to match below, then import again.' : '') + (problems.length ? ' ' + problems.join(' ') : ''); vHistory();
+          }).catch(function (err) { res.replaceChildren(msg('err', err.message)); });
+        }), res);
+    }
     api('GET', '/history').then(function (o) {
       // import
       var now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -888,8 +977,8 @@
       function showMonth(m) {
         histMonth = m;
         api('GET', '/history/month/' + m).then(function (r) {
-          all.replaceChildren(table(['Swimmer'].concat(COLS), r.rows.map(function (x) { return [x.name].concat(cells(x)); })),
-            btn('Remove this month', function () { if (confirm('Remove all attendance for ' + monthName(m) + '?')) api('POST', '/history/month/' + m + '/remove', {}).then(function () { histMonth = null; flash = 'Removed.'; vHistory(); }); }, 'ghost'));
+          all.replaceChildren.apply(all, qualified(r).concat([table(['Swimmer'].concat(COLS), r.rows.map(function (x) { return [x.name].concat(cells(x)); })),
+            btn('Remove this month', function () { if (confirm('Remove all attendance for ' + monthName(m) + '?')) api('POST', '/history/month/' + m + '/remove', {}).then(function () { histMonth = null; flash = 'Removed.'; vHistory(); }); }, 'ghost')]));
         }).catch(function (e) { all.replaceChildren(msg('err', e.message)); });
       }
       var chosen = o.months.some(function (m) { return m.month === histMonth; }) ? histMonth : o.months[0] && o.months[0].month;
@@ -898,7 +987,7 @@
       if (chosen) showMonth(chosen);
       box.replaceChildren.apply(box, [el('h2', null, 'Groups & Attendance'),
         el('p', { class: 'cp-small' }, 'Each swimmer’s practice group by term and attendance by month. Families see their own swimmer’s history on My Swimmer.'),
-        importer, un, one, month].filter(Boolean));
+        settingsPanel(), importer, practiceImporter(), un, one, groupPanel(o), month].filter(Boolean));
     }).catch(function (e) { box.replaceChildren(msg('err', e.message)); });
   }
 

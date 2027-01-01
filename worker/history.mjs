@@ -12,10 +12,15 @@
 //   POST /api/admin/history/alias      { label, usa_id }
 //   POST /api/admin/history/term       { usa_id, season, term, grp }     grp '' goes back to what the exports say
 //   POST /api/admin/history/month/:ym/remove
+//   GET  /api/admin/history/setup/:ym            tracking and recognition settings in force that month
+//   POST /api/admin/history/setup   { from, data }          POST /api/admin/history/setup/:ym/remove
+//   GET  /api/admin/history/group/:grp/:from/:to  each swimmer's practices over those months, to compare
+//   POST /api/admin/history/practices  { files: [{ name, text }] }   Captyn practice exports (CSV), one row per practice
 import { byPerson } from './names.mjs';
 import { json, fail, clean } from './util.mjs';
 import { matcher, nameKey } from './technique.mjs';
 import { GROUP_CODES } from './planner.mjs';
+import { SLOTS, cleanSetup, decorate, setupFor, slotName } from './attendsetup.mjs';
 
 const rows = async (stmt) => (await stmt.all()).results || [];
 export const GROUPS = ['Splash', 'Tidepool', 'Riptide', 'Breakers', 'Surge', 'Senior', 'College'];
@@ -161,6 +166,102 @@ export async function importMonth(env, me, body, audit) {
   return json({ ok: true, saved: stmts.length, unmatched: [...unmatched.keys()], problems });
 }
 
+// ---------- practice by practice (Captyn activity exports) ----------
+export function csvRows(text) {
+  const out = []; let row = [], cell = '', quoted = false;
+  const s = String(text || '').replace(/^\uFEFF/, '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quoted) { if (ch !== '"') cell += ch; else if (s[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell.replace(/\r$/, '')); out.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); out.push(row); }
+  return out;
+}
+const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// "Sat, May 30, 2026 at 6:30 am", or the date alone (an afternoon practice with no time).
+function practiceTime(v) {
+  const m = String(v || '').match(/(\w{3})\w* (\d{1,2}), (20\d{2})(?: at (\d{1,2}:\d\d) (am|pm))?/i);
+  const mo = m ? MON.indexOf(m[1].toLowerCase()) + 1 : 0;
+  return mo ? { date: `${m[3]}-${String(mo).padStart(2, '0')}-${m[2].padStart(2, '0')}`, ampm: (m[5] || 'pm').toLowerCase(), time: m[4] || '' } : null;
+}
+// One export -> [{ name, grp, date, ampm, came }]. A practice where nobody was marked is left out, and so is a
+// swimmer who attended nothing in the whole file.
+export function parsePractices(text) {
+  const [head = [], ...lines] = csvRows(text);
+  const col = (n) => head.findIndex((h) => h.trim().toLowerCase() === n);
+  const iT = col('time of offering'), iK = col('type'), iO = col('offering'), iU = col('user');
+  if ([iT, iK, iO, iU].some((i) => i < 0)) return null;
+  const all = [];
+  for (const c of lines) {
+    const t = practiceTime(c[iT]), name = cleanName(c[iU]), grp = groupIn(c[iO]);
+    if (t && name && grp && !TEST_ACCOUNTS.has(name.toLowerCase())) all.push({ name, grp, ...t, came: String(c[iK]).trim().toLowerCase() === 'attended' ? 1 : 0 });
+  }
+  const key = (r) => r.grp + r.date + r.ampm + r.time;
+  const held = new Set(all.filter((r) => r.came).map(key)), been = new Set(all.filter((r) => r.came).map((r) => r.name));
+  return all.filter((r) => held.has(key(r)) && been.has(r.name));
+}
+
+async function importPractices(env, me, body, audit) {
+  const files = Array.isArray(body.files) ? body.files.slice(0, 40) : [];
+  if (!files.length) return fail(400, 'Choose the practice export files first.');
+  const mt = await matcher(env, SOURCE), problems = [], unmatched = new Set(), out = new Map();
+  for (const f of files) {
+    const list = parsePractices(String(f?.text || '').slice(0, 1500000));
+    if (!list) { problems.push(`${clean(f?.name, 120)}: not a Captyn activity export, so it was skipped.`); continue; }
+    for (const r of list) {
+      const usa = mt.find(r.name);
+      if (!usa) { unmatched.add(nameKey(r.name)); continue; }
+      const k = usa + r.date + r.ampm, was = out.get(k);
+      out.set(k, [usa, r.date, r.ampm, r.grp, was ? Math.max(was[4], r.came) : r.came]);
+    }
+  }
+  if (!out.size && !unmatched.size) return fail(400, problems.join(' ') || 'No practices found in those files.');
+  const list = [...out.values()];
+  // A re-export of the same group replaces its marks; a second group at the same time never clears an attendance.
+  if (list.length) await env.DB.prepare(`INSERT INTO attendance_session (usa_id, date, ampm, grp, came)
+    SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]'), json_extract(value, '$[4]') FROM json_each(?) WHERE true
+    ON CONFLICT(usa_id, date, ampm) DO UPDATE SET came = CASE WHEN attendance_session.grp = excluded.grp THEN excluded.came ELSE MAX(attendance_session.came, excluded.came) END, grp = excluded.grp`)
+    .bind(JSON.stringify(list)).run();
+  for (const label of unmatched) {
+    await env.DB.prepare(`DELETE FROM tech_unmatched WHERE source = ? AND label = ?`).bind(SOURCE, label).run();
+    await env.DB.prepare(`INSERT INTO tech_unmatched (source, label, n) VALUES (?, ?, 1)`).bind(SOURCE, label).run();
+  }
+  await audit(env, me, 'families', 'practice import', `${list.length} practice marks, ${unmatched.size} names to match`);
+  return json({ ok: true, saved: list.length, swimmers: new Set(list.map((r) => r[0])).size, unmatched: [...unmatched], problems });
+}
+
+// ---------- settings ----------
+export async function loadSetups(env) {
+  return (await rows(env.DB.prepare(`SELECT from_month, data FROM attendance_setup ORDER BY from_month`))).map((r) => ({ from_month: r.from_month, data: JSON.parse(r.data) }));
+}
+const bySession = (list) => {
+  const by = new Map();
+  for (const s of list) { const k = s.usa_id + '|' + s.date.slice(0, 7); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+  return by;
+};
+const between = async (env, from, to) => bySession(await rows(env.DB.prepare(`SELECT usa_id, date, ampm, came FROM attendance_session WHERE date >= ? AND date <= ?`).bind(from + '-01', to + '-31')));
+
+// Each swimmer of a group over a run of months: overall, and each practice counted while in that group.
+async function groupView(env, grp, from, to) {
+  const [months, names, sessions, setups] = await Promise.all([
+    rows(env.DB.prepare(`SELECT * FROM attendance_month WHERE grp = ? AND month >= ? AND month <= ?`).bind(grp, from, to)),
+    rows(env.DB.prepare(`SELECT usa_id, name FROM roster_swimmer`)), between(env, from, to), loadSetups(env),
+  ]);
+  const name = new Map(names.map((r) => [r.usa_id, r.name])), by = new Map(), slots = new Map();
+  for (const m of months) {
+    const d = decorate(m, sessions.get(m.usa_id + '|' + m.month), setupFor(setups, m.month, termOf), { all: true });
+    const p = by.get(m.usa_id) || { usa_id: m.usa_id, name: name.get(m.usa_id) || m.usa_id, months: 0, attended: 0, expected: 0, practices: {} };
+    p.months++; p.attended += m.attended || 0; p.expected += m.expected || 0;
+    for (const i of d.items) { const c = (p.practices[i.slot] ||= [0, 0]); c[0] += i.came; c[1] += i.held; slots.set(i.slot, { slot: i.slot, name: i.name, kind: i.kind }); }
+    by.set(m.usa_id, p);
+  }
+  return { slots: SLOTS.filter((s) => slots.has(s)).map((s) => slots.get(s)), swimmers: [...by.values()].sort(byPerson((p) => p.name)) };
+}
+
 // ---------- one swimmer's history ----------
 export function buildHistory(months, set, current, today) {
   const by = new Map();
@@ -184,12 +285,17 @@ export function buildHistory(months, set, current, today) {
   return { terms, months: [...months].sort((a, b) => b.month.localeCompare(a.month)) };
 }
 
-export async function swimmerHistory(env, usa, { current = null, today = null } = {}) {
-  const [months, set] = await Promise.all([
+// all: coaches see tracked-only practices; families only when the settings say so.
+export async function swimmerHistory(env, usa, { current = null, today = null, all = false } = {}) {
+  const [months, set, sessions, setups] = await Promise.all([
     rows(env.DB.prepare(`SELECT month, grp, ${COLS.join(', ')} FROM attendance_month WHERE usa_id = ?`).bind(usa)),
     rows(env.DB.prepare(`SELECT season, term, grp FROM swimmer_group_term WHERE usa_id = ?`).bind(usa)),
+    rows(env.DB.prepare(`SELECT usa_id, date, ampm, came FROM attendance_session WHERE usa_id = ?`).bind(usa)),
+    loadSetups(env),
   ]);
-  return buildHistory(months, set, GROUP_CODES[current] || (GROUPS.includes(current) ? current : null), today);
+  const by = bySession(sessions);
+  const full = months.map((m) => decorate(m, by.get(usa + '|' + m.month), setupFor(setups, m.month, termOf), { all }));
+  return buildHistory(full, set, GROUP_CODES[current] || (GROUPS.includes(current) ? current : null), today);
 }
 
 // ---------- Admin Console: Groups & Attendance (module: families) ----------
@@ -204,15 +310,42 @@ export async function handleHistoryAdmin(env, me, method, path, body, audit) {
   }
   let m = path.match(/^\/history\/month\/(\d{4}-\d{2})$/);
   if (method === 'GET' && m) {
-    return json({ rows: (await rows(env.DB.prepare(`SELECT a.*, COALESCE(r.name, a.usa_id) AS name FROM attendance_month a LEFT JOIN roster_swimmer r ON r.usa_id = a.usa_id WHERE a.month = ?`).bind(m[1]))).sort(byPerson((r) => r.name)) });
+    const [list, sessions, setups] = await Promise.all([
+      rows(env.DB.prepare(`SELECT a.*, COALESCE(r.name, a.usa_id) AS name FROM attendance_month a LEFT JOIN roster_swimmer r ON r.usa_id = a.usa_id WHERE a.month = ?`).bind(m[1])),
+      between(env, m[1], m[1]), loadSetups(env),
+    ]);
+    const setup = setupFor(setups, m[1], termOf);
+    return json({ ninety: setup.ninety, highlight: setup.highlight, rows: list.sort(byPerson((r) => r.name)).map((r) => decorate(r, sessions.get(r.usa_id + '|' + m[1]), setup, { all: true })) });
   }
   m = path.match(/^\/history\/swimmer\/([A-Za-z0-9-]{1,20})$/);
   if (method === 'GET' && m) {
     const usa = m[1].toUpperCase();
     const s = await env.DB.prepare(`SELECT grp, status FROM roster_swimmer WHERE usa_id = ?`).bind(usa).first();
-    return json(await swimmerHistory(env, usa, { current: s?.status === 'active' ? s.grp : null, today: new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10) }));
+    return json(await swimmerHistory(env, usa, { current: s?.status === 'active' ? s.grp : null, all: true, today: new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10) }));
   }
   if (method === 'POST' && path === '/history/import') return importMonth(env, me, body, audit);
+  if (method === 'POST' && path === '/history/practices') return importPractices(env, me, body, audit);
+  m = path.match(/^\/history\/setup\/(\d{4}-\d{2})$/);
+  if (method === 'GET' && m) {
+    const setups = await loadSetups(env), setup = setupFor(setups, m[1], termOf);
+    return json({ setup, slots: SLOTS.map((s) => ({ slot: s, name: slotName(setup, s) })), saved: setups.map((s) => s.from_month), term: termOf(m[1]).term });
+  }
+  if (method === 'POST' && path === '/history/setup') {
+    const from = String(body.from || '');
+    if (!MONTH.test(from)) return fail(400, 'Choose the month the settings start.');
+    await env.DB.prepare(`INSERT INTO attendance_setup (from_month, data, updated_by) VALUES (?, ?, ?)
+      ON CONFLICT(from_month) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = datetime('now')`).bind(from, JSON.stringify(cleanSetup(body.data)), me.email).run();
+    await audit(env, me, 'families', 'attendance settings', `from ${from}`);
+    return json({ ok: true });
+  }
+  m = path.match(/^\/history\/setup\/(\d{4}-\d{2})\/remove$/);
+  if (method === 'POST' && m) {
+    await env.DB.prepare(`DELETE FROM attendance_setup WHERE from_month = ?`).bind(m[1]).run();
+    await audit(env, me, 'families', 'attendance settings removed', m[1]);
+    return json({ ok: true });
+  }
+  m = path.match(/^\/history\/group\/([A-Za-z]+)\/(\d{4}-\d{2})\/(\d{4}-\d{2})$/);
+  if (method === 'GET' && m) return json(await groupView(env, m[1], m[2], m[3]));
   if (method === 'POST' && path === '/history/alias') {
     const label = nameKey(body.label);
     const s = await env.DB.prepare(`SELECT usa_id FROM roster_swimmer WHERE usa_id = ?`).bind(String(body.usa_id || '')).first();
