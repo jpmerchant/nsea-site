@@ -25,7 +25,8 @@ export const PAGES = [
 // from the family API (worker/splits.mjs): the championship profiles with no swimmer names, plus the family's own swims.
 export const FAMILY = { id: 'split-profiles', tpl: 'split_profiles_template.html', out: 'public/embeds/split-profiles.html' };
 
-const LOADER = (names) => `<script src="/js/report-kit.js"></script>
+const LOADER = (names) => `<script src="/assets/datepicker.js"></script>
+<script src="/js/report-kit.js"></script>
 <script>
 // Load this page's data from the coach-only results database, then start the report.
 (function () {

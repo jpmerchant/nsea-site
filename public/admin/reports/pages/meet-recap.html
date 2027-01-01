@@ -168,6 +168,7 @@ const pre=MEETS.find(m=>m.sw.size>=8);if(pre)$('meet').value=pre.i;
 ['meet','grp','inact','pct','dm'].forEach(i=>$(i).onchange=render);$('pr').onclick=()=>window.print();
 initCuts(render);render();
 </script>
+<script src="/assets/datepicker.js"></script>
 <script src="/js/report-kit.js"></script>
 <script>
 // Load this page's data from the coach-only results database, then start the report.

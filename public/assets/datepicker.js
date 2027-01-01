@@ -3,6 +3,8 @@
 //
 //   var p = nseaDatePicker({ value: '2026-12-18', min: '2026-12-17', onchange: function (iso) {} });
 //   form.appendChild(p.el);  p.value  -> 'YYYY-MM-DD' ('' when empty);  p.value = '2027-01-09'
+//   Any <input type="date"> on a page that loads this file, now or added later, gets the picker on its own: the input stays
+//   (so form code, .value, oninput / onchange and `required` keep working) and the button drives it.
 //   nseaTimeSelect({ value: '07:00', step: 15, name: 'time' }) -> a <select> of times ('HH:MM' values, '7:00 AM' labels)
 (function () {
   if (window.nseaDatePicker) return;
@@ -15,7 +17,17 @@
     '.ndp-grid span{font-size:.75em;color:#676d70;padding:2px 0}' +
     '.ndp-grid button{font:inherit;border:0;background:none;padding:6px 0;border-radius:6px;cursor:pointer}' +
     '.ndp-grid button:hover{background:#E6F4F2}.ndp-grid button[aria-pressed=true]{background:#006A5C;color:#fff}' +
-    '.ndp-grid button.today{outline:1px solid #006A5C}.ndp-grid button:disabled{color:#c3c7c9;cursor:default;background:none}';
+    '.ndp-grid button.today{outline:1px solid #006A5C}.ndp-grid button:disabled{color:#c3c7c9;cursor:default;background:none}' +
+    // Page styles for buttons, inputs and selects must not reshape the calendar.
+    '.ndp .ndp-pop button,.ndp .ndp-pop select{min-width:0;width:auto;height:auto;margin:0;color:#1B2325;text-transform:none;letter-spacing:0;line-height:1.3;box-shadow:none}' +
+    '.ndp .ndp-grid button{border:0;border-radius:6px;font:inherit;font-weight:400;background:none;padding:6px 0;width:100%}' +
+    '.ndp .ndp-grid button:hover{background:#E6F4F2}.ndp .ndp-grid button[aria-pressed=true]{background:#006A5C;color:#fff}.ndp .ndp-grid button:disabled{color:#c3c7c9;background:none}' +
+    '.ndp .ndp-head button{border:0;background:none;font-size:1.2em;font-weight:600;padding:2px 8px}' +
+    '.ndp .ndp-head select{font:inherit;font-size:.95em;font-weight:600;border:1px solid #ccd;border-radius:6px;background:#fff;padding:3px 4px}' +
+    '.ndp-pop{text-align:left;font:14px/1.4 Inter,system-ui,sans-serif;color:#1B2325;text-transform:none;letter-spacing:0}' +
+    '.ndp .ndp-btn{color:#1B2325;font-size:inherit;text-transform:none;letter-spacing:0;white-space:nowrap}.ndp .ndp-btn:disabled{color:#9BA0A3;cursor:default}' +
+    '.ndp input.ndp-src{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;margin:0;padding:0;border:0;opacity:0;pointer-events:none}' +
+    '@media print{.ndp-pop{display:none}.ndp-btn{border:0}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   function iso(y, m, d) { return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
@@ -32,6 +44,8 @@
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ndp-btn'; btn.setAttribute('aria-haspopup', 'dialog');
     var pop = document.createElement('div'); pop.className = 'ndp-pop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Choose a date');
     el.append(btn, pop);
+    // Inside a <label>, a click on the calendar's blank space must not press the label's first button.
+    pop.addEventListener('click', function (e) { if (!/^(BUTTON|SELECT|OPTION)$/.test(e.target.tagName)) e.preventDefault(); });
     var shown = (value || today()).slice(0, 7).split('-').map(Number); // [year, month 1-12]
     var api = { el: el, btn: btn, close: function () { pop.hidden = true; open = null; btn.setAttribute('aria-expanded', 'false'); } };
     function draw() {
@@ -45,7 +59,18 @@
       var next = document.createElement('button'); next.type = 'button'; next.textContent = '›'; next.setAttribute('aria-label', 'Next month');
       prev.onclick = function () { shown = m === 0 ? [y - 1, 12] : [y, m]; draw(); };
       next.onclick = function () { shown = m === 11 ? [y + 1, 1] : [y, m + 2]; draw(); };
-      var t = document.createElement('span'); t.textContent = first.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+      // Month and year drop-downs, so a far-off date (a date of birth) is a couple of taps.
+      var t = document.createElement('span');
+      var ms = document.createElement('select'); ms.setAttribute('aria-label', 'Month');
+      for (var k = 0; k < 12; k++) ms.add(new Option(new Date(Date.UTC(2000, k, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short' }), k));
+      ms.value = m;
+      var ys = document.createElement('select'); ys.setAttribute('aria-label', 'Year');
+      var lo = Math.min(min ? +min.slice(0, 4) : 1930, y), hi = Math.max(max ? +max.slice(0, 4) : new Date().getFullYear() + 6, y);
+      for (var yy = hi; yy >= lo; yy--) ys.add(new Option(yy, yy));
+      ys.value = y;
+      ms.onchange = ys.onchange = function (e) { e.stopPropagation(); shown = [+ys.value, +ms.value + 1]; draw(); pop.querySelector('select').focus(); };
+      ms.oninput = ys.oninput = function (e) { e.stopPropagation(); };
+      t.append(ms, ' ', ys);
       head.append(prev, t, next);
       var grid = document.createElement('div'); grid.className = 'ndp-grid';
       DOW.forEach(function (d) { var s = document.createElement('span'); s.textContent = d; grid.appendChild(s); });
@@ -69,6 +94,9 @@
       pop.hidden = false; open = api; btn.setAttribute('aria-expanded', 'true');
       if (value) shown = value.slice(0, 7).split('-').map(Number);
       draw();
+      pop.style.left = '0'; // keep the calendar on screen when the field sits near the right edge (phones)
+      var over = pop.getBoundingClientRect().right - document.documentElement.clientWidth + 6;
+      if (over > 0) pop.style.left = -Math.min(over, el.getBoundingClientRect().left - 6) + 'px';
       var sel = pop.querySelector('[aria-pressed=true]') || pop.querySelector('.today') || pop.querySelector('.ndp-grid button:not(:disabled)');
       if (sel) sel.focus();
     };
@@ -77,6 +105,47 @@
     draw();
     return api;
   };
+
+  // Put the picker on a plain <input type="date">.
+  function upgrade(input) {
+    if (!input.parentNode) return;
+    if (input.ndp) { // form code moved the input to a new place: bring the picker with it
+      if (input.parentNode !== input.ndp.el) { input.parentNode.insertBefore(input.ndp.el, input); input.ndp.el.appendChild(input); }
+      return;
+    }
+    var native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    var p = window.nseaDatePicker({
+      value: native.get.call(input), min: input.min, max: input.max,
+      onchange: function (v) {
+        native.set.call(input, v);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    input.ndp = p;
+    var name = input.getAttribute('aria-label'); if (name) p.btn.setAttribute('aria-description', name);
+    // min, max and disabled can change after the page is drawn: read them again each time the calendar is opened.
+    var toggle = p.btn.onclick;
+    function limits() { p.min = input.min; p.max = input.max; p.btn.disabled = input.disabled; }
+    p.btn.onclick = function () { limits(); if (!input.disabled) toggle(); };
+    limits();
+    Object.defineProperty(input, 'value', { configurable: true, get: function () { return native.get.call(input); }, set: function (v) { native.set.call(input, v); p.value = native.get.call(input); } });
+    new MutationObserver(limits).observe(input, { attributes: true, attributeFilter: ['min', 'max', 'disabled'] });
+    if (input.form) input.form.addEventListener('reset', function () { setTimeout(function () { p.value = native.get.call(input); }, 0); });
+    input.parentNode.insertBefore(p.el, input);
+    input.classList.add('ndp-src'); input.tabIndex = -1;
+    p.el.appendChild(input);
+  }
+  function scan(root) {
+    if (root.nodeType !== 1 && root.nodeType !== 9) return;
+    if (root.matches && root.matches('input[type=date]')) upgrade(root);
+    else root.querySelectorAll('input[type=date]').forEach(upgrade);
+  }
+  function start() {
+    scan(document);
+    new MutationObserver(function (list) { list.forEach(function (m) { m.addedNodes.forEach(scan); }); }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
   window.nseaTimeSelect = function (opts) {
     opts = opts || {};

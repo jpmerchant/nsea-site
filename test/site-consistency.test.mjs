@@ -34,3 +34,13 @@ test('every See also link goes to a real page', () => {
   const known = new Set(pages.map((p) => p.path).concat('/account/swimmer/'));
   for (const p of pages) for (const r of p.related || []) assert.ok(known.has(r), p.path + ' -> ' + r);
 });
+
+test('a folder embed is gated with everything in it (stroke dials)', async () => {
+  const { isGated } = await import('../worker/gate.mjs');
+  for (const s of ['freestyle', 'backstroke', 'breaststroke', 'butterfly'])
+    for (const f of ['', 'index.html', 'tool_data.json', 'pairs/a__b.json'])
+      assert.ok(isGated(`/embeds/dials/${s}/${f}`), `${s}/${f}`);
+  assert.ok(isGated('/embeds/dials/freestyle'));
+  assert.ok(isGated('/training/stroke-dials/'));
+  assert.ok(!isGated('/embeds/boards/records.html'));
+});

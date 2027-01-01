@@ -210,6 +210,7 @@ $('swim').innerHTML=D.swimmers.slice().sort((a,b)=>NSEAKit.byName(a,b)).map(s=>`
 ['scope','swim','inact','course','pct','dm'].forEach(i=>$(i).onchange=render);$('pr').onclick=()=>window.print();$('csv').onclick=csvOut;
 render();
 </script>
+<script src="/assets/datepicker.js"></script>
 <script src="/js/report-kit.js"></script>
 <script>
 // Load this page's data from the coach-only results database, then start the report.

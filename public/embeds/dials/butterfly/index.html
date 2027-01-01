@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Butterfly Error Dials</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday coaching tool, used on deck: big, plain, quick to read
+   IDEA an underwater camera at the side of the lane, good technique as a ghost behind the swimmer
+   PICTURE the animated SWUM swimmer, hand force arrows, ghost of good technique
+   COLOUR NSEA white ground, teal swimmer and water, coral for force and anything worse than good
+   TYPE Oswald for numbers and headings, Inter for text
+   LAYOUT laptop: stage + slider left, results right, then the dose table and coaching notes; phone: title, chips, stage, slider, results */
+:root{color-scheme:light;--bg:light-dark(#ffffff,#0f1716);--ink:light-dark(#1B2325,#e8eeed);--muted:light-dark(#676d70,#a5adaf);--line:light-dark(#E4E7E8,#26302f);--panel:light-dark(#FAFBFB,#152120);--teal:light-dark(#008675,#2bb3a0);--tealD:light-dark(#006A5C,#5fd0bf);--coral:#ee492f;--coralL:light-dark(#FCE7E3,#3a1c17);--water:light-dark(#d9f0ec,#0d2a27);--water2:light-dark(#b5e0d8,#0a3631);--sky:light-dark(#f4faf9,#121c1b);--ghost:light-dark(#9BA0A3,#5d6668)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1200px;margin:0 auto;padding:20px max(16px,3vw) 40px}
+h1{font:600 clamp(30px,4.2vw,44px)/1.05 Oswald,Arial,sans-serif;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h2{font:600 22px/1.15 Oswald,Arial,sans-serif;margin:0 0 10px;color:var(--tealD)}
+.lede{color:var(--muted);margin:0 0 16px;max-width:70ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.chip{font:600 15px Inter,Arial,sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip:hover{border-color:var(--teal)}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.modes{display:flex;gap:6px;margin:0 0 10px}
+.modes button{font:600 15px Inter,Arial,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.plus{font:600 14px Inter,Arial,sans-serif;color:var(--muted);margin:-6px 0 6px}
+.chips2 .chip[aria-pressed=true]{background:var(--coral);border-color:var(--coral)}
+.chip:disabled{opacity:.35;cursor:not-allowed}
+.dial2{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.overlay{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:14px}
+.heat td{text-align:center;font-variant-numeric:tabular-nums;border:2px solid var(--bg);border-radius:6px;cursor:pointer;color:#1B2325;font-weight:500}
+.heat th{text-align:center}
+.heat tbody th{text-align:left;width:3em;color:var(--muted);font-weight:500}
+.heat td.on{outline:3px solid var(--ink);outline-offset:-3px}
+.heat td.x{background:var(--line);color:var(--muted);font-weight:400}
+.stackline{font-size:15px;margin:4px 0 0}
+.main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+.stagebox{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--water)}
+.fig{position:relative;height:clamp(260px,38vw,430px)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.stagebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line)}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button,.play{font:500 14px Inter,Arial,sans-serif;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding:0 2px}
+.legend i{display:inline-block;width:18px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.dial{margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.dialtop{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.dialtop strong{font:600 26px/1.1 Oswald,Arial,sans-serif;color:var(--coral)}
+.dialtop span{color:var(--muted);font-size:14px}
+input[type=range]{width:100%;height:44px;margin:4px 0 0;accent-color:var(--coral);-webkit-appearance:none;appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--teal),var(--coral))}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--teal),var(--coral))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;border:3px solid var(--coral);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--coral)}
+.ticks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));font-size:13px;color:var(--muted);text-align:center}
+.ticks span:first-child{text-align:left}.ticks span:last-child{text-align:right}
+.desc{margin:10px 0 0;font-size:15px}
+.results{display:grid;gap:12px}
+.big{padding:14px 16px;border-radius:14px;border:1px solid var(--line)}
+.big .k{font-size:14px;color:var(--muted)}
+.big .v{font:600 clamp(34px,4vw,46px)/1 Oswald,Arial,sans-serif;white-space:nowrap}
+.big .d{font:500 15px Inter,Arial,sans-serif;white-space:nowrap}
+.worse{color:var(--coral)}.better{color:var(--teal)}.same{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mini{padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.mini .k{font-size:13px;color:var(--muted);line-height:1.3}
+.mini .v{font:600 26px/1.1 Oswald,Arial,sans-serif;white-space:nowrap}
+.mini .d{font-size:13px;white-space:nowrap}
+.gap{font-size:15px;margin:2px 0 0}
+.lower{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;margin-top:28px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.mix{display:grid;gap:8px;margin:6px 0 4px}
+.mixrow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.bar{display:flex;height:26px;border-radius:6px;overflow:hidden;background:var(--line)}
+.bar b{display:block;height:100%}
+.keys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:6px}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;color:var(--muted);font-size:13px}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+tr.on{background:var(--coralL)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.coach p{margin:0 0 10px}
+.cue{border-left:4px solid var(--coral);background:var(--panel);padding:10px 14px;border-radius:0 10px 10px 0;margin:6px 0 12px;font-weight:500}
+.notes{margin-top:28px;font-size:14px;color:var(--muted);max-width:85ch}
+.notes p{margin:0 0 8px}
+a{color:var(--tealD)}
+@media(max-width:900px){.main,.lower{grid-template-columns:minmax(0,1fr)}.results{grid-template-columns:repeat(2,minmax(0,1fr))}.results .big{grid-column:span 2}}
+@media(max-width:600px){.fig{height:250px}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.chip{flex:none}.results{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.results .big{grid-column:span 2}.mini{padding:10px 12px}.mini .v{font-size:22px}th,td{padding:6px 4px;font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1 class="nsea-standalone">Butterfly: degrees away from good</h1>
+<p class="lede">Pick a stroke error, or combine two, then slide each one from good technique toward worse. The swimmer swims it in a physics model of the human body in water; the grey ghost is the same swimmer with good technique. The headline number is the speed each version gets for the same effort.</p>
+
+<div class="modes" id="modes" role="group" aria-label="Mode">
+  <button data-m="one" aria-pressed="true">One error</button>
+  <button data-m="combo" aria-pressed="false">Combine two</button>
+</div>
+<div class="chips" id="chips" role="group" aria-label="Stroke error"></div>
+<div id="second" hidden>
+  <p class="plus">plus a second error</p>
+  <div class="chips chips2" id="chips2" role="group" aria-label="Second stroke error"></div>
+</div>
+
+<div class="main">
+  <div>
+    <div class="stagebox">
+      <div class="fig" id="fig"><canvas id="cv" aria-label="Animated swimmer"></canvas><div class="overlay" id="overlay" hidden></div></div>
+      <div class="stagebar">
+        <div class="seg" id="views" role="group" aria-label="Camera">
+          <button data-v="side" aria-pressed="true">Side</button>
+          <button data-v="front" aria-pressed="false">Head-on</button>
+          <button data-v="top" aria-pressed="false">From above</button>
+        </div>
+        <div class="seg" id="speeds" role="group" aria-label="Playback speed">
+          <button data-s="1" aria-pressed="false">Real time</button>
+          <button data-s="0.35" aria-pressed="true">Slow</button>
+          <button class="play" id="play">Pause</button>
+        </div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:8px">
+      <span><i style="background:var(--tealD)"></i>This much error</span>
+      <span><i style="background:var(--ghost);opacity:.6"></i>Good technique</span>
+      <span><i style="background:var(--coral)"></i>Water pushed back by each hand</span>
+    </div>
+    <div class="dial">
+      <div class="dialtop"><strong id="lvltxt">Good technique</strong><span id="lvlunit"></span></div>
+      <input type="range" id="lvl" min="0" max="5" step="1" value="0" aria-label="How far from good technique">
+      <div class="ticks" id="ticks"></div>
+      <p class="desc" id="what"></p>
+      <div class="dial2" id="dial2" hidden>
+        <div class="dialtop"><strong id="lvltxt2">Good technique</strong><span id="lvlunit2"></span></div>
+        <input type="range" id="lvl2" min="0" max="5" step="1" value="0" aria-label="How far the second error goes">
+        <div class="ticks" id="ticks2"></div>
+        <p class="desc" id="what2"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="results" id="results"></div>
+</div>
+
+<div class="lower">
+  <div class="card">
+    <h2 id="tabletitle">Every step of the dial</h2>
+    <div class="scroll"><table id="tbl"></table></div>
+    <h2 style="margin-top:20px">Where each hand's force goes</h2>
+    <div class="mix" id="mix"></div>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="card coach" id="coach"></div>
+</div>
+
+<div class="notes">
+  <p><strong>How to read this.</strong> One generic swimmer (1.71 m, 65 kg) swims each version in SWUM, a physics model of the human body moving through water (Nakashima lab, swum.org). Tempo is 1.20 seconds per stroke, except for the hand pause dial, where the same stroke is followed by a longer wait out front. Only the joint angles change, so every difference comes from the error itself. The numbers show direction and rough size, not a prediction for any swimmer.</p>
+  <p><strong>Speed for the same effort</strong> matters most in butterfly. The model has no strength limit, so an error can even look faster by working much harder. This number scales each version back to the good swimmer's effort (speed times the cube root of the power ratio). <strong>Head travel</strong> is how far the head moves up and down in a stroke. The force split follows eo SwimBETTER's categories, measured from the model's hand forces.</p>
+  <p><strong>Combining two errors.</strong> Every pair was swum at every combination of settings (700 extra runs). "Added up" is what the two errors cost on their own, summed; the gap between that and the combined result shows whether they make each other worse or partly cancel. A ✕ in the grid means the model swimmer broke down at that setting, which is past what the model can simulate, not a technique result.</p>
+  <p><strong>Not in the model:</strong> waves at the surface, strength and fatigue, and stroke-to-stroke variation. That matters in butterfly: the kick, the breath and up-and-down motion cost more in real water than they show here. Coaching cues come from the NSEA butterfly biomechanics reference (eo SwimBETTER butterfly targets; Havriluk, Swimming Technology Research).</p>
+</div>
+</div>
+
+<script>
+{
+const NAMES = {
+  wide: {chip:"Wide pull", hash:"wide-pull",
+    lvl:v=>`Hands sweep ${v}° wider`, what:"At the start of the pull the hands travel out to the sides instead of back, in a wide circle. Force leaks sideways and the arms are in a weak position.",
+    eo:"eo: more than 10% of a hand's force going outward.", cue:"Narrow keyhole: hands stay inside the elbows and push straight back."},
+  press: {chip:"Pressing down", hash:"press-down",
+    lvl:v=>v===100?"Straight arms all through the catch":`Elbows ${v}% straighter at the catch`, what:"The arms stay straight into the catch and the elbows bend late, so the hands push water down and lift the chest instead of moving the swimmer forward.",
+    eo:"eo: downward force above the 35–40% target.", cue:"Hands go under the shoulders fast, then bend the elbows."},
+  short: {chip:"Short push", hash:"short-push",
+    lvl:v=>`Last ${v}% of the pull cut short`, what:"The elbows stay bent and the hands leave before reaching the thighs. The swimmer gives up the end of the push, where force should peak. In the model it takes much more effort to make up for it.",
+    eo:"eo: upward force at exit, lower push share.", cue:"Thumbs touch the thighs, then exit."},
+  glide: {chip:"Hand pause", hash:"hand-pause",
+    lvl:v=>v?`Hands wait ${v.toFixed(2)} s longer out front`:"No extra wait", what:"The pull stays the same, but the hands stop out front after the entry. The body loses speed and has to get it back every stroke.",
+    eo:"eo: a long glide (entry and catch) time at race pace.", cue:"Hands in, then straight into the catch. No waiting."},
+  kick: {chip:"Weak second kick", hash:"weak-second-kick",
+    lvl:v=>v===100?"Full second kick":`Second kick at ${v}% of full size`, what:"The second kick, the one that goes with the push and recovery, fades away. The model shows only a small cost. In real water it is harder to get the arms out and over without it.",
+    eo:"Not measured by eo (hands only).", cue:"Kick the hands in, kick the hands out."},
+  late: {chip:"Mistimed kick", hash:"late-kick",
+    lvl:v=>v?`Kicks ${v}% of a stroke late`:"Kicks on time", what:"Both kicks arrive late against the arms. The kick no longer helps at the entry or at the end of the push.",
+    eo:"Arm-to-leg timing (Seifert, Chollet and Sanders 2010: elite gaps are under 4% of a stroke).", cue:"First kick lands as the hands enter; second kick as they leave."},
+  undul: {chip:"Too much up and down", hash:"up-and-down",
+    lvl:v=>v===100?"Good body movement":`Body movement at ${v}%`, what:"The chest and hips dive and rise more than they need to. The model shows a small cost; real water adds wave drag, which the model leaves out.",
+    eo:"Often shows as extra downward force.", cue:"Kick from the thighs and let the hips react."},
+  breath: {chip:"High breath", hash:"high-breath",
+    lvl:v=>v?`Head and chest lift ${v}° extra`:"Low breath", what:"The head and shoulders climb high to breathe, so the hips sink. The model shows a modest cost, and real water would add more.",
+    eo:"Often shows as more downward force on breathing strokes.", cue:"Chin skims forward, hands don't wait."}
+};
+const ORDER = Object.keys(NAMES);
+const MIX = [["propulsive","Pushed back","var(--teal)"],["downward","Pushed down","#0EA5E9"],["lateral","Sideways","#CA8A04"],["upward","Lifted up","#7C3AED"],["drag","Braking","var(--coral)"]];
+const W_SEG = [.15,.16,.17,.17,.15,.08,.12,.15,.15,.10,.10,.07,.07,.05,.05,.06,.06,.05,.05,.045,.045];
+const ARMS = new Set([15,16,17,18,19,20]);
+const $ = id => document.getElementById(id);
+const state = {mode:"one", err2:"late", lvl2:0, err:"press", lvl:0, view:"side", rate:0.35, playing:true, t0:performance.now(), t:0};
+let D = null, sR = 1, bounds = {};
+const PAIRS = {}, LOADING = {};
+
+const eq = r => r.speed*Math.cbrt(D.base.power_in/r.power_in);   // speed at the good swimmer's effort
+const sec = r => (60/r.spm).toFixed(2);
+const fmtPct = x => (x>0?"+":"")+x.toFixed(1)+"%";
+const cls = (x, worseIfNeg=true) => Math.abs(x)<0.3?"same":((x<0)===worseIfNeg?"worse":"better");
+const pairKey = (a,b) => ORDER.indexOf(a)<ORDER.indexOf(b) ? [a,b,false] : [b,a,true];
+function single(err,l){ return D.errors[err].rows[l]; }
+function comboRow(a,la,b,lb){ // returns a result row, {loading:true}, or {unstable:true}
+  if(la===0 && lb===0) return D.base;
+  if(lb===0) return single(a,la);
+  if(la===0) return single(b,lb);
+  const [x,y,sw] = pairKey(a,b), k = x+"+"+y;
+  if(!PAIRS[k]){ loadPair(k); return {loading:true}; }
+  const i = sw?lb:la, j = sw?la:lb;
+  return PAIRS[k].rows[i-1][j-1];
+}
+function loadPair(k){
+  if(LOADING[k]) return; LOADING[k]=true;
+  fetch(`pairs/${k.replace("+","__")}.json`).then(r=>r.json()).then(d=>{PAIRS[k]=d; extendBounds(d.rows.flat().filter(r=>r.anim)); render();})
+    .catch(()=>{LOADING[k]=false; $("overlay").hidden=false; $("overlay").textContent="This combination didn't load. Try again.";});
+}
+const row = () => state.mode==="combo" ? comboRow(state.err,state.lvl,state.err2,state.lvl2) : single(state.err,state.lvl);
+const anim = r => (r && r.anim) ? r : D.base;
+
+function chips(){
+  $("chips").innerHTML = ORDER.map(k=>`<button class="chip" data-e="${k}" aria-pressed="${k===state.err}">${NAMES[k].chip}</button>`).join("");
+  $("chips2").innerHTML = ORDER.map(k=>`<button class="chip" data-e2="${k}" aria-pressed="${k===state.err2}">${NAMES[k].chip}</button>`).join("");
+}
+function dialText(err,l){ const E=D.errors[err]; return l===0 ? (state.mode==="combo"?"Off":"Good technique") : NAMES[err].lvl(E.levels[l]); }
+
+function render(){
+  document.querySelectorAll("#modes button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.m===state.mode));
+  $("second").hidden = $("dial2").hidden = state.mode!=="combo";
+  if(state.mode==="combo") return renderCombo();
+  $("overlay").hidden = true;
+  const E = D.errors[state.err], r = row(), b = D.errors[state.err].rows[0], N = NAMES[state.err];
+  document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.e===state.err));
+  $("lvl").value = state.lvl;
+  $("lvltxt").textContent = state.lvl===0 ? "Good technique" : N.lvl(E.levels[state.lvl]);
+  $("lvltxt").style.color = state.lvl===0 ? "var(--teal)" : "var(--coral)";
+  $("lvlunit").textContent = "Dial: " + E.unit;
+  $("ticks").innerHTML = E.levels.map(v=>`<span>${v}</span>`).join("");
+  $("what").textContent = N.what;
+  const dv = (eq(r)/b.speed-1)*100, raw = (r.speed/b.speed-1)*100, de = (r.power_in/b.power_in-1)*100;
+  const gapm = 45.72*(1-eq(r)/b.speed);
+  const gapTxt = state.lvl===0 ? "This is the reference swimmer." :
+    Math.abs(gapm)<0.05 ? "Level with good technique after 50 yd." :
+    gapm>0 ? `About <strong>${gapm.toFixed(1)} m behind</strong> good technique after 50 yd of the same work.` : `About ${(-gapm).toFixed(1)} m ahead after 50 yd of the same work.`;
+  $("results").innerHTML = `
+    <div class="big"><div class="k">Speed for the same effort</div>
+      <div class="v">${eq(r).toFixed(2)} <span style="font-size:.5em">m/s</span></div>
+      <div class="d ${cls(dv)}">${state.lvl? fmtPct(dv)+" vs good" : "Good technique"}</div>
+      <p class="gap">${gapTxt}</p></div>
+    <div class="mini"><div class="k">Speed as swum</div><div class="v">${r.speed.toFixed(2)}</div><div class="d">${state.lvl?fmtPct(raw)+" vs good":"m/s"}</div></div>
+    <div class="mini"><div class="k">Effort it took</div><div class="v ${cls(-de)}">${state.lvl?fmtPct(de):"100%"}</div><div class="d">power vs good</div></div>
+    <div class="mini"><div class="k">Propulsive efficiency</div><div class="v">${(r.eff*100).toFixed(0)}%</div><div class="d ${cls(r.eff-b.eff)}">${state.lvl?((r.eff-b.eff)*100>0?"+":"")+((r.eff-b.eff)*100).toFixed(1)+" pts":"of effort used to go forward"}</div></div>
+    <div class="mini"><div class="k">Stroke tempo</div><div class="v">${sec(r)} s</div><div class="d">per stroke</div></div>
+    <div class="mini"><div class="k">Head travel</div><div class="v">${(r.head*100).toFixed(0)} cm</div><div class="d">up and down</div></div>
+    <div class="mini"><div class="k">Peak hand force</div><div class="v">${r.peak_force.toFixed(0)} N</div><div class="d">pushing back</div></div>`;
+  $("tabletitle").textContent = NAMES[state.err].chip + ": every step of the dial"; $("tbl").className = "";
+  $("tbl").innerHTML = `<thead><tr><th>Dial</th><th>Same effort</th><th>vs good</th><th>Speed</th><th>Effort</th><th>Efficiency</th></tr></thead><tbody>` +
+    E.rows.map((x,i)=>{const s=(eq(x)/b.speed-1)*100, e=(x.power_in/b.power_in-1)*100;
+      return `<tr data-i="${i}" class="${i===state.lvl?"on":""}"><td>${E.levels[i]}${E.unit.match(/^[%°s]/)?(E.unit[0]==="s"?" s":E.unit[0]):""}</td><td>${eq(x).toFixed(2)}</td><td class="${cls(s)}">${i?fmtPct(s):"good"}</td><td>${x.speed.toFixed(2)}</td><td class="${cls(-e)}">${i?fmtPct(e):"100%"}</td><td>${(x.eff*100).toFixed(0)}%</td></tr>`}).join("") + "</tbody>";
+  const bar = m => `<div class="bar">${MIX.map(([k,,c])=>`<b style="width:${m[k]}%;background:${c}" title="${k} ${m[k]}%"></b>`).join("")}</div>`;
+  $("mix").innerHTML = `<div class="mixrow"><span>Good</span>${bar(b.mix)}</div><div class="mixrow"><span>${state.lvl?"Now":"Good"}</span>${bar(r.mix)}</div>`;
+  $("keys").innerHTML = MIX.map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} ${r.mix[k].toFixed(0)}%${state.lvl?` <span class="${cls(k==="propulsive"? r.mix[k]-b.mix[k] : b.mix[k]-r.mix[k])}">(${(r.mix[k]-b.mix[k]>0?"+":"")}${(r.mix[k]-b.mix[k]).toFixed(1)})</span>`:""}</span>`).join("");
+  const worst = E.rows[5], ws = (eq(worst)/b.speed-1)*100, we = (worst.power_in/b.power_in-1)*100;
+  $("coach").innerHTML = `<h2>${N.chip}</h2><p>${N.what}</p>
+    <p><strong>In the model</strong>, at the far end of the dial (${N.lvl(E.levels[5])}) the swimmer is ${Math.abs(ws)<1?"less than 1":Math.abs(ws).toFixed(0)}% ${ws<0?"slower":"faster"} than good technique for the same effort${Math.abs(we)>=1.5?` (as swum it took ${Math.abs(we).toFixed(0)}% ${we>0?"more":"less"} effort)`:""}.</p>
+    <div class="cue">${N.cue}</div><p style="color:var(--muted);font-size:14px">${N.eo}</p>`;
+  try{ if(location.hash.slice(1)!==N.hash) history.replaceState(null,"","#"+N.hash); }catch(e){}
+}
+
+
+function heatColor(dv){ // speed change % -> background
+  const t = Math.min(1, Math.abs(dv)/22);
+  return dv<=0 ? `color-mix(in srgb, #ee492f ${Math.round(8+t*72)}%, #ffffff)` : `color-mix(in srgb, #008675 ${Math.round(10+t*50)}%, #ffffff)`;
+}
+function stackText(dv, added){
+  if(Math.abs(added) < 0.3) return "";
+  const diff = dv - added;
+  if(Math.abs(diff) < Math.max(0.4, Math.abs(added)*0.12)) return "They <strong>roughly add up</strong>.";
+  return diff < 0 ? "Together they're <strong>worse than the two added up</strong>: each one makes the other cost more."
+                  : "Together they <strong>cost less than the two added up</strong>: they partly cover for each other.";
+}
+function renderCombo(){
+  if(state.err2===state.err) state.err2 = ORDER.find(k=>k!==state.err);
+  document.querySelectorAll("#chips .chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.e===state.err));
+  document.querySelectorAll("#chips2 .chip").forEach(c=>{c.setAttribute("aria-pressed", c.dataset.e2===state.err2); c.disabled = c.dataset.e2===state.err;});
+  const A=state.err, B=state.err2, EA=D.errors[A], EB=D.errors[B], NA=NAMES[A], NB=NAMES[B], b=D.base;
+  $("lvl").value=state.lvl; $("lvl2").value=state.lvl2;
+  $("lvltxt").textContent = dialText(A,state.lvl); $("lvltxt").style.color = state.lvl?"var(--coral)":"var(--teal)";
+  $("lvltxt2").textContent = dialText(B,state.lvl2); $("lvltxt2").style.color = state.lvl2?"var(--coral)":"var(--teal)";
+  $("lvlunit").textContent = NA.chip+": "+EA.unit; $("lvlunit2").textContent = NB.chip+": "+EB.unit;
+  $("ticks").innerHTML = EA.levels.map(v=>`<span>${v}</span>`).join(""); $("ticks2").innerHTML = EB.levels.map(v=>`<span>${v}</span>`).join("");
+  $("what").textContent = NA.what; $("what2").textContent = NB.what;
+  const r = row(), ov = $("overlay");
+  ov.hidden = !(r.loading || r.unstable);
+  if(r.loading) ov.textContent = "Loading this combination…";
+  if(r.unstable) ov.innerHTML = "<strong>The model swimmer breaks down at this combination.</strong> That's past what the model can simulate, not a result. Try a smaller setting on either dial.";
+  const sA = single(A,state.lvl), sB = single(B,state.lvl2);
+  const pct = x => (eq(x)/b.speed-1)*100, eff = x => (x.power_in/b.power_in-1)*100;
+  if(r.loading || r.unstable){
+    $("results").innerHTML = `<div class="big"><div class="k">Swimming speed</div><div class="v">—</div><p class="gap">${r.loading?"Loading…":"No result: the model swimmer broke down."}</p></div>`;
+  } else {
+    const dv = pct(r), de = eff(r), on = state.lvl && state.lvl2;
+    const addV = pct(sA)+pct(sB), addE = eff(sA)+eff(sB);
+    const gapm = 45.72*(1-eq(r)/b.speed);
+    $("results").innerHTML = `
+      <div class="big"><div class="k">Speed for the same effort${on?", both errors":""}</div>
+        <div class="v">${eq(r).toFixed(2)} <span style="font-size:.5em">m/s</span></div>
+        <div class="d ${cls(dv)}">${(state.lvl||state.lvl2)? fmtPct(dv)+" vs good" : "Good technique"}</div>
+        <p class="gap">${Math.abs(gapm)<0.05? "Level with good technique after 50 yd." : gapm>0?`About <strong>${gapm.toFixed(1)} m behind</strong> good technique after 50 yd.`:`About ${(-gapm).toFixed(1)} m ahead after 50 yd, but see effort.`}</p>
+        ${on?`<p class="stackline">On their own: ${NA.chip.toLowerCase()} ${fmtPct(pct(sA))}, ${NB.chip.toLowerCase()} ${fmtPct(pct(sB))}; added up ${fmtPct(addV)}. ${stackText(dv,addV)}</p>`:""}</div>
+      <div class="mini"><div class="k">Speed as swum</div><div class="v">${r.speed.toFixed(2)}</div><div class="d">m/s</div></div>
+      <div class="mini"><div class="k">Effort it took</div><div class="v ${cls(-de)}">${(state.lvl||state.lvl2)?fmtPct(de):"100%"}</div><div class="d">${on?`added up: ${fmtPct(addE)}`:"power vs good"}</div></div>
+      <div class="mini"><div class="k">Propulsive efficiency</div><div class="v">${(r.eff*100).toFixed(0)}%</div><div class="d ${cls(r.eff-b.eff)}">${((r.eff-b.eff)*100>0?"+":"")+((r.eff-b.eff)*100).toFixed(1)} pts</div></div>
+      <div class="mini"><div class="k">Stroke tempo</div><div class="v">${sec(r)} s</div><div class="d">per stroke</div></div>
+      <div class="mini"><div class="k">Head travel</div><div class="v">${(r.head*100).toFixed(0)} cm</div><div class="d">up and down</div></div>
+      <div class="mini"><div class="k">Peak hand force</div><div class="v">${r.peak_force.toFixed(0)} N</div><div class="d">pushing back</div></div>`;
+  }
+  // heat grid: rows = first error, columns = second error, cells = same-effort speed vs good
+  $("tabletitle").textContent = `${NA.chip} + ${NB.chip}: same-effort speed vs good`;
+  let h = `<caption style="caption-side:top;text-align:left;font-size:13px;color:var(--muted);padding-bottom:6px">Rows: ${NA.chip.toLowerCase()} (${EA.unit}). Columns: ${NB.chip.toLowerCase()} (${EB.unit}). Tap a cell to swim it.</caption><thead><tr><th></th>${EB.levels.map(v=>`<th>${v}</th>`).join("")}</tr></thead><tbody>`;
+  for(let i=0;i<6;i++){
+    h += `<tr><th>${EA.levels[i]}</th>`;
+    for(let j=0;j<6;j++){
+      const c = comboRow(A,i,B,j), sel = i===state.lvl && j===state.lvl2;
+      if(c.loading) h += `<td class="x${sel?" on":""}" data-i="${i}" data-j="${j}">…</td>`;
+      else if(c.unstable) h += `<td class="x${sel?" on":""}" data-i="${i}" data-j="${j}" title="model breaks down">✕</td>`;
+      else { const v = pct(c); h += `<td class="${sel?"on":""}" data-i="${i}" data-j="${j}" style="background:${heatColor(v)}">${i||j?v.toFixed(1):"good"}</td>`; }
+    }
+    h += "</tr>";
+  }
+  $("tbl").className = "heat"; $("tbl").innerHTML = h + "</tbody>";
+  const bar = m => `<div class="bar">${MIX.map(([k,,c])=>`<b style="width:${m[k]}%;background:${c}"></b>`).join("")}</div>`;
+  if(r.mix && !r.unstable){
+    $("mix").innerHTML = `<div class="mixrow"><span>Good</span>${bar(b.mix)}</div><div class="mixrow"><span>Now</span>${bar(r.mix)}</div>`;
+    $("keys").innerHTML = MIX.map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} ${r.mix[k].toFixed(0)}% <span class="${cls(k==="propulsive"? r.mix[k]-b.mix[k] : b.mix[k]-r.mix[k])}">(${(r.mix[k]-b.mix[k]>0?"+":"")}${(r.mix[k]-b.mix[k]).toFixed(1)})</span></span>`).join("");
+  } else { $("mix").innerHTML=""; $("keys").innerHTML=""; }
+  const far = comboRow(A,5,B,5);
+  const farTxt = far.loading ? "" : far.unstable ? `<p><strong>In the model</strong>, both dials at the far end break the model swimmer: past what it can simulate.</p>` :
+    `<p><strong>In the model</strong>, with both dials at the far end the swimmer is ${Math.abs(pct(far)).toFixed(0)}% ${pct(far)<0?"slower":"faster"} than good technique for the same effort; on their own the two would add up to ${Math.abs(pct(single(A,5))+pct(single(B,5))).toFixed(0)}%. ${stackText(pct(far), pct(single(A,5))+pct(single(B,5)))}</p>`;
+  $("coach").innerHTML = `<h2>${NA.chip} + ${NB.chip}</h2>${farTxt}
+    <p><strong>${NA.chip}.</strong> ${NA.what}</p><div class="cue">${NA.cue}</div>
+    <p><strong>${NB.chip}.</strong> ${NB.what}</p><div class="cue">${NB.cue}</div>
+    <p style="color:var(--muted);font-size:14px">eo's rule: fix the dominant error first, one change at a time.</p>`;
+  try{ const hsh = NA.hash+"--"+NB.hash; if(location.hash.slice(1)!==hsh) history.replaceState(null,"","#"+hsh); }catch(e){}
+}
+function extendBounds(rows){
+  const keep = state.view;
+  for(const v of ["side","front","top"]){
+    state.view = v; const a = bounds[v];
+    for(const r of rows) for(const F of r.anim) for(const s of F)
+      for(const q of [s.slice(0,3), s.slice(3,6)]){const [h,vv]=project(q); a[0]=Math.min(a[0],h);a[1]=Math.max(a[1],h);a[2]=Math.min(a[2],vv);a[3]=Math.max(a[3],vv);}
+  }
+  state.view = keep;
+}
+
+/* ---------- drawing ---------- */
+const cv = $("cv"), ctx = cv.getContext("2d");
+function project(p){ // p = [x,y,z] in m (swimming toward -x) -> [h, v, depth]
+  const X=-p[0], Y=p[1]*sR, Z=p[2];
+  if(state.view==="side") return [X, Z, Y];
+  if(state.view==="front") return [-Y, Z, X];
+  return [X, -Y, Z];
+}
+function computeBounds(){
+  for(const v of ["side","front","top"]){
+    const keep = state.view; state.view = v;
+    let a=[1e9,-1e9,1e9,-1e9];
+    const all=[D.base, ...ORDER.flatMap(k=>D.errors[k].rows.filter(r=>r.anim))];
+    for(const r of all) for(const F of r.anim) for(const s of F){
+      for(const q of [s.slice(0,3), s.slice(3,6)]){const [h,vv]=project(q); a=[Math.min(a[0],h),Math.max(a[1],h),Math.min(a[2],vv),Math.max(a[3],vv)];}
+    }
+    bounds[v]=a; state.view = keep;
+  }
+}
+function frameAt(r, phase){
+  const A = r.anim, n = A.length, f = phase*n, i = Math.floor(f)%n, j=(i+1)%n, w=f-Math.floor(f);
+  return A[i].map((s,k)=>s.map((x,c)=>x+(A[j][k][c]-x)*w));
+}
+function handAt(r, phase){
+  const H=r.hand, n=H[0].length, f=phase*n, i=Math.floor(f)%n, j=(i+1)%n, w=f-Math.floor(f);
+  return [H[0][i]+(H[0][j]-H[0][i])*w, H[1][i]+(H[1][j]-H[1][i])*w];
+}
+const probe = document.createElement("span"); probe.style.display="none"; document.body.appendChild(probe);
+function css(v){ // resolve a CSS variable (including light-dark()) to a colour canvas understands
+  probe.style.color = `var(${v})`;
+  return getComputedStyle(probe).color;
+}
+function draw(){
+  const Wc = cv.clientWidth, Hc = cv.clientHeight, dpr = window.devicePixelRatio||1;
+  if(cv.width!==Math.round(Wc*dpr)){cv.width=Math.round(Wc*dpr);cv.height=Math.round(Hc*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const B = bounds[state.view], pad=0.12;
+  const bw=B[1]-B[0]+2*pad, bh=B[3]-B[2]+2*pad, sc=Math.min(Wc/bw, Hc/bh);
+  const ox = (Wc - (B[1]+B[0])*sc)/2, oy = Hc/2 + (B[3]+B[2])/2*sc;
+  const P = (h,v)=>[ox+h*sc, oy-v*sc];
+  // water
+  const water=css("--water"), water2=css("--water2"), sky=css("--sky");
+  if(state.view==="top"){ ctx.fillStyle=water; ctx.fillRect(0,0,Wc,Hc); }
+  else{
+    const sy = P(0,0)[1];
+    ctx.fillStyle=sky; ctx.fillRect(0,0,Wc,sy);
+    const g=ctx.createLinearGradient(0,sy,0,Hc); g.addColorStop(0,water); g.addColorStop(1,water2);
+    ctx.fillStyle=g; ctx.fillRect(0,sy,Wc,Hc-sy);
+    ctx.strokeStyle=css("--teal"); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,sy); ctx.lineTo(Wc,sy); ctx.stroke();
+  }
+  const r = anim(row()), base = D.base;
+  const now = state.t;
+  const phG = (now/D.meta.cycle_s)%1, phR = (now/r.cycle)%1;
+  swimmer(frameAt(base, phG), P, sc, css("--ghost"), 0.35, false);
+  const cur = row();
+  if(!cur || cur.loading || cur.unstable) return;
+  const F = frameAt(r, phR);
+  swimmer(F, P, sc, css("--tealD"), 0, true);
+  // hand force arrows (water pushed back)
+  const hf = handAt(r, phR), coral = css("--coral");
+  [[19,hf[0]],[20,hf[1]]].forEach(([k,f])=>{
+    if(f<=2) return;
+    const tip=F[k].slice(3,6), [h,v]=project(tip), [px,py]=P(h,v), rad=Math.max(3,Math.sqrt(f)*0.9);
+    ctx.fillStyle=coral; ctx.strokeStyle=coral; ctx.lineWidth=3; ctx.lineCap="round";
+    if(state.view==="front"){ ctx.globalAlpha=.85; ctx.beginPath(); ctx.arc(px,py,rad,0,7); ctx.fill(); ctx.globalAlpha=1; return; }
+    const L=f*0.004*sc, ex=px-L, ey=py;
+    ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(ex,ey); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex-2,ey); ctx.lineTo(ex+8,ey-6); ctx.lineTo(ex+8,ey+6); ctx.closePath(); ctx.fill();
+  });
+}
+const rgb = c => (c.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(Number);
+const mixc = (a,b,t) => { const A=rgb(a), B=rgb(b); return `rgb(${A.map((x,i)=>Math.round(x+(B[i]-x)*t)).join(",")})`; };
+function swimmer(F, P, sc, color, fade, shade){
+  // solid strokes only (no transparency, so joints don't darken); far-side limbs blend toward the water
+  const segs = F.map((s,k)=>{const a=project(s.slice(0,3)), b=project(s.slice(3,6)); return {k,a,b,d:(a[2]+b[2])/2};}).sort((x,y)=>x.d-y.d);
+  const dmin=segs[0].d, dmax=segs[segs.length-1].d, bg=css("--water");
+  const base = mixc(color, bg, fade);
+  ctx.lineCap="round"; ctx.lineJoin="round";
+  for(const s of segs){
+    const far = shade && dmax>dmin ? 1-(s.d-dmin)/(dmax-dmin) : 0;
+    ctx.strokeStyle = shade ? mixc(base, bg, 0.5*far) : base;
+    ctx.lineWidth = Math.max(2, W_SEG[s.k]*sc*0.8);
+    const [x1,y1]=P(s.a[0],s.a[1]), [x2,y2]=P(s.b[0],s.b[1]);
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  }
+}
+function loop(ts){
+  if(state.playing) state.t += (ts-(state.last||ts))/1000*state.rate;
+  state.last = ts;
+  if(D) draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- events ---------- */
+$("chips").addEventListener("click",e=>{const b=e.target.closest(".chip"); if(!b) return; state.err=b.dataset.e; render();});
+$("lvl").addEventListener("input",e=>{state.lvl=+e.target.value; render();});
+$("lvl2").addEventListener("input",e=>{state.lvl2=+e.target.value; render();});
+$("chips2").addEventListener("click",e=>{const b=e.target.closest(".chip"); if(!b||b.disabled) return; state.err2=b.dataset.e2; render();});
+$("modes").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; state.mode=b.dataset.m;
+  if(state.mode==="combo" && !state.lvl2){ state.lvl2 = 3; if(!state.lvl) state.lvl = 3; } render();});
+$("tbl").addEventListener("click",e=>{
+  const td=e.target.closest("td[data-j]"); if(td){ state.lvl=+td.dataset.i; state.lvl2=+td.dataset.j; render(); return; }
+  const tr=e.target.closest("tr[data-i]"); if(!tr) return; state.lvl=+tr.dataset.i; render();});
+$("views").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; state.view=b.dataset.v; document.querySelectorAll("#views button").forEach(x=>x.setAttribute("aria-pressed",x===b));});
+$("speeds").addEventListener("click",e=>{const b=e.target.closest("button[data-s]"); if(!b) return; state.rate=+b.dataset.s; document.querySelectorAll("#speeds button[data-s]").forEach(x=>x.setAttribute("aria-pressed",x===b));});
+$("play").addEventListener("click",()=>{state.playing=!state.playing; $("play").textContent=state.playing?"Pause":"Play";});
+function fromHash(){
+  const h = location.hash.slice(1), parts = h.split("--"), f = x=>ORDER.find(k=>NAMES[k].hash===x);
+  if(parts.length===2 && f(parts[0]) && f(parts[1])){ state.mode="combo"; state.err=f(parts[0]); state.err2=f(parts[1]); return true; }
+  if(f(h)){ state.mode="one"; state.err=f(h); return true; }
+  return false;
+}
+window.addEventListener("hashchange",()=>{ if(D && fromHash()) render(); });
+if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches){state.playing=false; $("play").textContent="Play";}
+
+fetch("tool_data.json").then(r=>r.json()).then(d=>{
+  D=d;
+  const F0=D.base.anim[0]; // which side is the right arm on? (segments 16 vs 17 roots)
+  sR = (F0[15][1]-F0[16][1])>=0 ? 1 : -1;
+  computeBounds();
+  state.lvl = 3; state.lvl2 = 3;
+  fromHash();
+  chips(); render();
+  requestAnimationFrame(loop);
+}).catch(()=>{ $("results").innerHTML='<div class="big">The model data did not load. Reload the page to try again.</div>'; });
+}
+</script>
+</body>
+</html>

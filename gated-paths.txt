@@ -58,6 +58,7 @@
 /training/split-profiles/*
 /training/race-sim/*
 /training/technique-change/*
+/training/stroke-dials/*
 /training/pace-clock/*
 /training/same/*
 /training/same/strength/*

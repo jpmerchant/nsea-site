@@ -241,6 +241,7 @@ if(D.qual.length)pick();else{$('pre').value='cus';render()}
 fetch('/api/admin/rpt/benchmarks?course=L',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(bm=>{LC=lcIndex(bm)})
  .catch(()=>{LC={by:{},ed:{}};LCERR='The long course cuts did not load, so long course times are only checked where a championship sheet is built in. Reload to try again.'}).then(render);
 </script>
+<script src="/assets/datepicker.js"></script>
 <script src="/js/report-kit.js"></script>
 <script>
 // Load this page's data from the coach-only results database, then start the report.

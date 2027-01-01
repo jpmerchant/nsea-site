@@ -1,12 +1,12 @@
 ---
 // Embeds an already-hosted tool. Pass `variants` to get a course (SCY/LCM) toggle.
-const { src, variants, height = 1200, title = 'Embedded tool' } = Astro.props;
+const { src, variants, height = 1200, title = 'Embedded tool', label = 'Course' } = Astro.props;
 const keys = variants ? Object.keys(variants) : [];
 const first = variants ? variants[keys[0]] : src;
 ---
 {variants && (
-  <div class="toggle" role="group" aria-label="Course">
-    {keys.map((k, i) => <button type="button" data-src={variants[k]} aria-pressed={i === 0 ? 'true' : 'false'}>{k}</button>)}
+  <div class="toggle" role="group" aria-label={label}>
+    {keys.map((k, i) => <button type="button" data-key={k} data-src={variants[k]} aria-pressed={i === 0 ? 'true' : 'false'}>{k}</button>)}
   </div>
 )}
 <iframe class="embed" id="tool-frame" src={first} title={title} style={`height:${height}px;`} loading="lazy"></iframe>
@@ -17,10 +17,18 @@ const first = variants ? variants[keys[0]] : src;
     const base = frame.getAttribute('src');
     frame.src = base + (base.includes('?') ? '&' : '?') + location.search.slice(1);
   }
+  // A link can open one side of the toggle: ?show=Backstroke, plus a #hash for the tool itself (e.g. #short-push).
+  const show = (new URLSearchParams(location.search).get('show') || '').toLowerCase();
+  const wanted = [...document.querySelectorAll('.toggle button')].find((b) => b.dataset.key.toLowerCase() === show);
+  if (frame && wanted) {
+    document.querySelectorAll('.toggle button').forEach((x) => x.setAttribute('aria-pressed', String(x === wanted)));
+    frame.src = wanted.dataset.src + location.hash;
+  }
   document.querySelectorAll('.toggle button').forEach((b) => {
     b.addEventListener('click', () => {
       document.querySelectorAll('.toggle button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
       b.setAttribute('aria-pressed', 'true');
+      if (b.dataset.src.startsWith('/')) frame.style.height = '300px'; // so a shorter side doesn't keep the taller height
       frame.src = b.dataset.src;
     });
   });

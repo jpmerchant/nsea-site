@@ -4,6 +4,7 @@
 <div id="ar" class="cp"><p class="cp-loading">Loading…</p></div>
 <noscript><p>The assessment request form needs JavaScript. Please email team@nseaswim.com.</p></noscript>
 
+<script is:inline src="/assets/datepicker.js"></script>
 <script is:inline>
 (function () {
   var root = document.getElementById('ar'), cfg = null, kids = [], evalTimer = null;
@@ -121,7 +122,7 @@
       el('h3', null, 'Swimmer ' + (idx + 1)),
       el('div', { class: 'cp-form' },
         field('Swimmer’s name', el('input', { maxlength: 80, autocomplete: 'off', oninput: function (e) { k.name = e.target.value; } })),
-        field('Date of birth', el('input', { type: 'date', onchange: function (e) { k.dob = e.target.value; recheck(k); } })),
+        field('Date of birth', el('input', { type: 'date', max: new Date().toLocaleDateString('en-CA'), onchange: function (e) { k.dob = e.target.value; recheck(k); } })),
         groupBox,
         el('p', { class: 'cp-small' }, 'Not sure which group fits? See the ', el('a', { href: '/programs/practice-groups/', target: '_blank' }, 'group descriptions'), '.'),
         field('Swimming experience', expSel), comp,

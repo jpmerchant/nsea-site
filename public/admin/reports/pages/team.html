@@ -156,6 +156,7 @@ const gs=[...new Set(D.swimmers.map(s=>s.pg))].sort();$('grp').innerHTML='<optio
 const ss=new Set();D.swimmers.forEach(s=>s.sw.forEach(x=>ss.add(seasonOf(x[2]))));$('seas').innerHTML='<option value="all">All-time bests</option>'+[...ss].sort().reverse().map(y=>`<option value="${y}">${seasLbl(y)} season</option>`).join('');
 initCuts(render);vc();render();
 </script>
+<script src="/assets/datepicker.js"></script>
 <script src="/js/report-kit.js"></script>
 <script>
 // Load this page's data from the coach-only results database, then start the report.

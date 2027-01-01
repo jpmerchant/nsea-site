@@ -78,7 +78,7 @@ const hasEmbed = p.embed || p.variants;
 
   {p.recognition && <Recognition />}
 
-  {hasEmbed && <ToolEmbed src={p.embed} variants={p.variants} height={p.height} title={p.title} />}
+  {hasEmbed && <ToolEmbed src={p.embed} variants={p.variants} height={p.height} title={p.title} label={p.toggleLabel} />}
 
   {Content && p.contentAfter && <div class="prose after-embed"><Content /></div>}
 

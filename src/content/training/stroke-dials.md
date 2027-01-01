@@ -1,0 +1,3 @@
+These come from [SWUM](/families/new-families/glossary/#swum), a physics model of the human body in water, run on one generic swimmer (5 ft 7 in, 143 lb). They show how an error tends to cost speed or effort. They are not a prediction for any particular swimmer.
+
+Words to know: [catch](/families/new-families/glossary/#catch), [dropped elbow](/families/new-families/glossary/#dropped-elbow), [crossover entry](/families/new-families/glossary/#crossover-entry), [Index of Coordination (IdC)](/families/new-families/glossary/#index-of-coordination), [propulsive efficiency](/families/new-families/glossary/#propulsive-efficiency), [stroke rate](/families/new-families/glossary/#stroke-rate).

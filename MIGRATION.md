@@ -1,10 +1,10 @@
 # NSEA Swim site rebuild: migration inventory
 
-_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 136 pages in the new structure._
+_Generated from `src/data/site.mjs` by `npm run report`. 72 live URLs on nseaswimteam.com; 137 pages in the new structure._
 
 Status key: **ready** = already built, HTML saved in `legacy/` · **pull** = lives on BUILD, content must be pulled · **rebuild** = exists today but merged/redesigned · **new** = does not exist yet.
 
-Counts: rebuild 15 · done 102 · ready 13 · new 6
+Counts: rebuild 15 · done 102 · ready 13 · new 7
 
 ## 1. Live page -> new location
 
@@ -250,6 +250,7 @@ These pages are excluded from the menu and the build until the owner releases th
 | `/training/split-profiles/` | Split Profiles 🔒 | tool | done | - | Family version of the coach report (nsea-site reports-src/split_profiles_template.html); data from /api/account/splits |
 | `/training/race-sim/` | Race Simulator 🔒 | tool | new | - | - |
 | `/training/technique-change/` | How Long Does a Technique Change Take? 🔒 | tool | done | - | Claude artifact: Technique Change Tank |
+| `/training/stroke-dials/` | Stroke Error Dials 🔒 | tool | new | - | nsea-technique-tools (GitHub Pages) |
 | `/training/pace-clock/` | How to Read the Pace Clock 🔒 | tool | done | - | Claude artifact: Reading the Pace Clock |
 | `/training/same/` | S.A.M.E. 🔒 | hub | rebuild | - | - |
 | `/training/same/strength/` | Strength: Shoulder Care 🔒 | tool | done | `/strength`, `/shoulder-strength` | Project: claude/nsea-shoulder-care-guide.html |

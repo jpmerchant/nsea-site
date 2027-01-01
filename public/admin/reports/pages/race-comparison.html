@@ -336,6 +336,7 @@ $('rst').onclick=()=>{for(const k in OV)delete OV[k];render()};$('pr').onclick=(
 $('main').onclick=e=>{const ed=e.target.closest('.ed');if(ed){openPick(ed.dataset.k,+ed.dataset.j);return}const t=e.target.closest('.tg');if(t){const k=t.dataset.o;OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render()}};
 fitCourse();drawSlots();render();
 </script>
+<script src="/assets/datepicker.js"></script>
 <script src="/js/report-kit.js"></script>
 <script>
 // Load this page's data from the coach-only results database, then start the report.
