@@ -156,9 +156,9 @@ export async function handleForms(req, env, url, fetchImpl = fetch) {
     if (req.method === 'GET' && path === '/') {
       const swimmers = swimmersForForms(access);
       const all = await loadWindows(env, fetchImpl);
-      // Open and upcoming forms, plus ones that closed in the last 60 days (so families can see what they sent).
-      const shown = all.filter((w) => w.closes_on && w.closes_on >= addDays(today, -60));
-      const cur = await currentAnswers(env, shown.map((w) => w.id), swimmers.map((s) => s.usa_id));
+      // Open and upcoming forms, ones that closed in the last 60 days, and any older form this family sent (their history).
+      const cur = await currentAnswers(env, all.map((w) => w.id), swimmers.map((s) => s.usa_id));
+      const shown = all.filter((w) => (w.closes_on && w.closes_on >= addDays(today, -60)) || cur.some((a) => a.window_id === w.id && a.answer !== WITHDRAWN));
       return json({
         today, can_sign: guardian, role: me.role, name: me.person_name || '', swimmers,
         forms: shown.map((w) => ({

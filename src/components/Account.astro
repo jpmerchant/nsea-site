@@ -4,9 +4,11 @@
 // The Forms section (opt-out and intent forms) comes from FamilyForms.astro; the Alerts section from MemberAlerts.astro.
 import FamilyForms from './FamilyForms.astro';
 import MemberAlerts from './MemberAlerts.astro';
+import Dashboard from './Dashboard.astro';
 ---
 <FamilyForms />
 <MemberAlerts />
+<Dashboard />
 <div id="acct" class="cp acct">
   <p class="cp-loading">Loading…</p>
 </div>
@@ -130,7 +132,10 @@ import MemberAlerts from './MemberAlerts.astro';
     mount(msg('ok', flash),
       next ? msg('info', 'That page is for NSEA families. Sign in and we’ll take you straight there.') : null,
       app && !next ? msg('info', 'Signing in to the NSEA Swim app: enter your email and we’ll send a 6-letter code. Type the code here (don’t tap the link in the email).') : null,
-      signinForm(note), requestForm());
+      signinForm(note), requestForm(),
+      // The Captyn login used to sit in the site header; it lives here now, and needs no NSEA sign-in.
+      panel(el('h2', null, 'Looking for Captyn?'), el('p', null, 'Meet sign-ups, payments and team messages are in Captyn, which has its own sign-in.'),
+        el('p', null, el('a', { class: 'btn', href: 'https://nseaswim.captyn.com/', target: '_blank', rel: 'noopener' }, 'Captyn login'))));
   }
 
   // ---------- finishing a sign-in link ----------
@@ -157,19 +162,28 @@ import MemberAlerts from './MemberAlerts.astro';
 
     var notice = !me.eligible ? msg('err', 'Your sign-in is not linked to an Active or Alumni NSEA swimmer yet, so members-only pages stay closed. Email ' + CONTACT + ' and we’ll link it.') : null;
 
-    var links = panel(el('h3', null, 'Members area'),
+    // Meet Day opens the family's own link.
+    function openMeetDay(e) {
+      var b = e.target; b.disabled = true;
+      api('POST', '/meetday', {}).then(function (r) { location.href = r.url; }).catch(function (err) { b.disabled = false; b.after(msg('err', err.message)); });
+    }
+    var dash = el('div', { class: 'acct-dash' });
+    if (window.nseaDashboard) window.nseaDashboard(dash, me, { meetDay: me.can.meetday ? openMeetDay : null });
+
+    var links = panel(el('h2', null, 'Jump to'),
       el('div', { class: 'acct-links' },
+        el('a', { class: 'btn solid', href: 'https://nseaswim.captyn.com/account/', target: '_blank', rel: 'noopener' }, 'Captyn'),
+        el('a', { class: 'btn solid', href: 'https://app.makoswim.io/', target: '_blank', rel: 'noopener' }, 'MaKo'),
+        me.can.meetday ? el('button', { class: 'btn solid', type: 'button', onclick: openMeetDay }, 'Meet Day') : null,
         el('a', { class: 'btn', href: '/families/newsletter/current/' }, 'Newsletter'),
         el('a', { class: 'btn', href: '/times/data-hub/' }, 'Data Hub'),
         el('a', { class: 'btn', href: '/training/' }, 'Training'),
         el('a', { class: 'btn', href: '/meets/recaps/' }, 'Meet Recaps'),
         el('a', { class: 'btn', href: '/tools/' }, 'All tools'),
-        me.can.carpool ? el('a', { class: 'btn', href: '/families/carpool/' }, 'Carpool Board') : null,
-        me.can.meetday ? el('button', { class: 'btn solid', type: 'button', onclick: function (e) {
-          var b = e.target; b.disabled = true;
-          api('POST', '/meetday', {}).then(function (r) { location.href = r.url; }).catch(function (err) { b.disabled = false; b.after(msg('err', err.message)); });
-        } }, 'Meet Day') : null),
-      me.can.meetday ? el('p', { class: 'cp-small' }, 'Meet Day opens your family’s own Meet Day link. To let grandparents and friends follow along, use Share Meet Day below instead of passing that link on.') : null);
+        me.can.carpool ? el('a', { class: 'btn', href: '/families/carpool/' }, 'Carpool Board') : null),
+      el('p', { class: 'cp-small' }, el('a', { href: '/families/new-families/glossary/#captyn' }, 'Captyn'), ' is for sign-ups, payments and team messages; ',
+        el('a', { href: '/families/new-families/glossary/#mako' }, 'MaKo'), ' is for training. Each has its own sign-in.'),
+      me.can.meetday ? el('p', { class: 'cp-small' }, 'Meet Day opens your family’s own link. To let grandparents and friends follow along, use Share Meet Day below instead of passing that link on.') : null);
 
     var share = me.can.meetday ? shareMeetDay() : null;
 
@@ -188,13 +202,6 @@ import MemberAlerts from './MemberAlerts.astro';
       el('label', null, 'Your name', el('input', { name: 'pname', maxlength: 60, value: me.name, autocomplete: 'name' })),
       el('label', null, 'Mobile (optional)', el('input', { name: 'phone', type: 'tel', maxlength: 30, value: me.phone, autocomplete: 'tel' })),
       el('button', { class: 'btn small', type: 'submit' }, 'Save'));
-
-    var swimmers = panel(el('h3', null, me.role === 'swimmer' ? 'Your swimmer record' : 'Swimmers'),
-      me.swimmers.length ? el('ul', { class: 'acct-list' }, me.swimmers.map(function (s) {
-        return el('li', null, el('a', { href: '/account/swimmer/?id=' + encodeURIComponent(s.usa_id) }, el('strong', null, s.name)),
-          (s.group ? ' · ' + s.group : '') + (s.status === 'alumni' ? ' · Alumni' : s.status === 'inactive' ? ' · not on the active roster' : '') + (s.school ? ' · ' + s.school : '') + (s.grade ? ' · ' + s.grade : ''));
-      })) : el('p', { class: 'cp-empty' }, 'No swimmers linked yet. Email ' + CONTACT + ' and we’ll link them.'),
-      me.swimmers.length ? el('p', { class: 'cp-small' }, 'Open a swimmer for My Swimmer: best times, progress and patches.' + (guardian ? ' You can add their school and grade there.' : '')) : null);
 
     var people = null, add = null;
     if (me.role !== 'swimmer') {
@@ -251,7 +258,7 @@ import MemberAlerts from './MemberAlerts.astro';
       forms = el('section', { id: 'forms', class: 'acct-forms' }, el('h2', null, 'Forms'), el('div'));
       window.nseaForms(forms.lastChild);
     }
-    mount(top, msg('ok', flash), notice, links, alerts, share, swimmers, forms, people, add, panel(el('h3', null, 'Your details'), details));
+    mount(top, msg('ok', flash), notice, dash, links, forms, el('h2', { class: 'acct-settings' }, 'Family settings'), alerts, share, people, add, panel(el('h3', null, 'Your details'), details));
     flash = '';
   }
   // Share Meet Day: a view-only link for relatives and friends who aren't in the family account (JP, Dec 16 2026).
@@ -325,7 +332,7 @@ import MemberAlerts from './MemberAlerts.astro';
 <style is:global>
   .acct-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
   .acct-links .btn:not(.solid) { background: #fff; color: var(--teal-dark); border: 2px solid var(--teal); }
-  .acct-list { margin: 0; padding-left: 18px; }
+  .acct-settings { margin-top: 36px; padding-top: 18px; border-top: 2px solid #d9e0e3; }
   .acct-share-url { width: 100%; font: inherit; padding: 10px; border: 1px solid #ccd; border-radius: 8px; margin: 4px 0 6px; background: #FAFBFB; }
   .acct-share-note { margin: 0 0 8px; padding: 10px 12px; border-left: 3px solid var(--teal); background: #F4F8F8; font-size: .95em; }
   .acct details summary { cursor: pointer; }

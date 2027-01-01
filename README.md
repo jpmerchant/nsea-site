@@ -8,7 +8,7 @@ One file, `src/data/site.mjs`, lists every page. It drives the menu, every landi
 
 Menu rules that keep it from sprawling again:
 
-1. **Six top-level menus** (About, Programs, Family Guide, Meets, Times & Records, Training), plus two buttons (Free Assessment, Captyn Login).
+1. **Six top-level menus** (About, Programs, Family Guide, Meets, Times & Records, Training), plus two buttons (Free Assessment, Sign in / My Family). The Captyn login lives on My Family.
 2. **Dropdowns show hubs, hubs show pages.** A dropdown lists only direct children (max 6), plus any page flagged `feature` (Check My Time, Calendar, Free Assessment). Nothing deeper ever appears in a menu.
 3. **Every group is a real landing page** (`type: 'hub'`), so a hub like Time Standards is a page families can land on, not just a menu label.
 4. **SCY/LCM is a toggle, not two pages.** Top 10 Swimmers, Top 10 Swims, Top 5 Relays, Individual Records and Relay Records each have one page with a course switch. That takes 12 live pages down to 5.

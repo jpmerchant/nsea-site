@@ -2,7 +2,7 @@ Each swimmer has their own page. Go to [My Family](/account/) and tap the swimme
 
 ## Best times and next cuts
 
-Your swimmer's best times by course ([SCY](/families/new-families/glossary/#short-course) or [LCM](/families/new-families/glossary/#long-course)), the level of each, and how far it is to the next cut. Tap an event to see its progress chart. **Plan ›** opens a race plan for that event.
+Your swimmer's best times by course ([SCY](/families/new-families/glossary/#short-course) or [LCM](/families/new-families/glossary/#long-course)), the level of each, and how far it is to the next cut. Tap an event to see its progress chart and, under **Every swim**, each time on record in that event. **Plan ›** opens a race plan for that event.
 
 <figure class="guide-shot"><img src="/assets/guide/times.png" alt="Best times table with levels and the next cut for each event" loading="lazy" /></figure>
 
@@ -14,8 +14,8 @@ Your swimmer's best times by course ([SCY](/families/new-families/glossary/#shor
 
 ## Also on the page
 
-* [IMX / IMR](/families/new-families/glossary/#imx-imr) progress: events done and still to swim this season.
-* Recent meets.
+* [IMX / IMR](/families/new-families/glossary/#imx-imr) progress: events done and still to swim this season. Pick a **Season** to look back.
+* **Meet history:** every meet on record. Tap one to see each swim.
 * Groups and attendance, where the team has it.
 * Technique results, for swimmers who have been tested.
 

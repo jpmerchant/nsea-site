@@ -74,8 +74,9 @@ export async function demoSwimmerPage(env, sw, usa, today, givenPatches) {
     const [course, dist, stroke] = key.split('|'); let best = Infinity;
     for (const [date, cs, mi] of list) {
       swims.push([date, course, +dist, +stroke, cs, MEETS[mi]]);
-      const m = meetMap.get(date) || meetMap.set(date, { meet: MEETS[mi], date, swims: 0, bests: 0, course }).get(date);
-      m.swims++; if (cs < best) { if (best < Infinity) m.bests++; best = cs; }
+      const m = meetMap.get(date) || meetMap.set(date, { meet: MEETS[mi], date, swims: 0, bests: 0, course, list: [] }).get(date);
+      const line = [+dist, +stroke, course, cs, 'OK', 0, 0]; m.list.push(line);
+      m.swims++; if (cs < best) { if (best < Infinity) { m.bests++; line[5] = 1; } best = cs; }
     }
     const last = list.reduce((a, b) => (b[1] < a[1] ? b : a)), [lv, next] = levelOf(key, last[1]);
     bests.push({ course, distance: +dist, stroke: +stroke, time_cs: last[1], swim_date: last[0], meet: MEETS[last[2]], level: lv, next });
@@ -86,7 +87,7 @@ export async function demoSwimmerPage(env, sw, usa, today, givenPatches) {
   return {
     usa_id: sw.usa_id, name: sw.name, group: GROUP_CODES[sw.group] || sw.group || P.group, status: sw.status, school, grad_year: gy || null, grade, grade_label: gradeLabel(grade),
     results: true, sex: P.sex, age: P.age, joined: P.joined, bests, swims,
-    meets: [...meetMap.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8), seasons: 2,
+    meets: [...meetMap.values()].sort((a, b) => b.date.localeCompare(a.date)), seasons: 2,
     im: imProgress(swims.map(([swim_date, course, distance, stroke, time_cs, meet]) => ({ status: 'OK', kind: 'I', course, distance, stroke, time_cs, swim_date, meet, age: P.age })), P.age, today),
     patches: [...patches, ...givenPatches], families: FAMILIES, demo: true,
   };
