@@ -36,7 +36,6 @@ import { newsletters } from './newsletters.mjs';
 import { recaps } from './recaps.mjs';
 
 const BOARDS = '/embeds/boards'; // served by this site (jp, Dec 16 2026); the GitHub Pages copy stays up for the old site until go-live
-const EVENTS = 'https://events.nseaswimteam.com';
 
 export const SITE = {
   name: 'NSEA Swim',
@@ -141,7 +140,8 @@ export const pages = [
 
   // ---------------------------------------------------------------- MEETS ----
   { path: '/meets/', type: 'hub', title: 'Meets', desc: 'The calendar, how meets work, and how to prepare.', status: 'rebuild', from: ['/calendar'] },
-  { path: '/meets/calendar/', type: 'tool', title: 'Calendar of Events', desc: 'Filter by group, type and location, and sync to Google Calendar.', status: 'ready', from: ['/calendar'], embed: EVENTS + '/', hideTitle: true, height: 1400, legacy: ['tools/events/ (site-src)'], feature: true },
+  { path: '/meets/calendar/', gated: true, type: 'tool', title: 'Calendar of Events', desc: 'Filter by group, type and location, and sync to Google Calendar.', status: 'done', from: ['/calendar'], calendar: true, hideTitle: true, legacy: ['tools/events/ (site-src)'], feature: true },
+  { path: '/meets/calendar/subscribe/', gated: true, type: 'page', title: 'Subscribe to a Calendar', desc: 'Add team events and deadlines to Google, Apple or Outlook.', status: 'done', subscribe: true },
   { path: '/meets/guide/', gated: true, type: 'tool', title: 'Guide to Swim Meets', desc: 'New to meets? Start here.', embed: '/embeds/swim-meets-guide.html', status: 'done', from: ['/about-swim-meets'], legacy: ['Project: claude/nsea-guide-to-swim-meets.html'] },
   { path: '/meets/prelims-finals/', gated: true, hideTitle: true, type: 'tool', title: 'Prelims & Finals Guide', desc: 'How championship-style meets work: making finals, scratching and the two-session day.', embed: '/embeds/prelims-finals-guide.html', status: 'new' },
   { path: '/meets/uniform/', gated: true, type: 'page', title: 'Meet Uniform', desc: 'What swimmers wear on deck.', status: 'done', from: ['/swim-suit-guide'], legacy: ['Pictures/NSEA/Caps/Meet Caps (cap proofs)', 'FINIS Suit Guide.pdf'] },

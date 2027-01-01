@@ -1,0 +1,388 @@
+---
+// The Calendar of Events as a page of this site (JP, Jan 1 2027). Events are read in the browser from the events
+// calendar's events.json, so edits from the console or the Season Planner show up without a site build.
+---
+<div class="nsea-cal" id="nsea-cal">
+
+<p class="note">All dates are tentative and subject to change as the season gets closer. Filter below, add single events to Google Calendar, or subscribe to a feed that updates automatically.</p>
+
+<div class="panel fgrid" id="filters">
+  <input type="search" id="q" placeholder="Search events, venues, tags" aria-label="Search">
+  <div class="dds">
+    <details class="dd" data-k="type"><summary id="s-type">Type</summary><div class="menu" id="f-type"></div></details>
+    <details class="dd" data-k="group"><summary id="s-group">Group</summary><div class="menu" id="f-group"></div></details>
+    <details class="dd" data-k="loc"><summary id="s-loc">Where</summary><div class="menu" id="f-loc"></div></details>
+    <details class="dd" data-k="req"><summary id="s-req">Requires</summary><div class="menu" id="f-req"></div></details>
+    <details class="dd" data-k="tag"><summary id="s-tag">Tags</summary><div class="menu" id="f-tag"></div></details>
+    <select id="month" aria-label="Month"></select>
+  </div>
+  <div class="row" id="active" aria-live="polite"></div>
+  <div class="row"><label class="tog"><input type="checkbox" id="past"> Show past events</label><label class="tog"><input type="checkbox" id="tbd" checked> Include dates still TBD</label><button class="cbtn" id="clear" type="button">Clear all</button><span class="count" id="count" aria-live="polite"></span></div>
+</div>
+
+<p class="terms">Terms on this page: <a href="/families/new-families/glossary/#qualifying-times">qualifying standards</a>, <a href="/families/new-families/glossary/#short-course">short course</a>, <a href="/families/new-families/glossary/#long-course">long course</a>, <a href="/families/new-families/glossary/#tech-suit">tech suits</a>, <a href="/families/new-families/glossary/#captyn">Captyn</a>.</p>
+
+<div class="panel sub">
+  <div class="row"><span class="lbl">Calendar</span>
+    <select id="feed" aria-label="Calendar feed"></select>
+    <a class="cbtn primary" id="gsub" target="_blank" rel="noopener">Subscribe in Google Calendar</a>
+    <button class="cbtn" id="copy" type="button">Copy feed link</button>
+    <button class="cbtn" id="dl" type="button">Download .ics of current filters</button></div>
+  <p class="note" style="margin:8px 0 0">Subscribed calendars refresh on Google's schedule (usually within a day). Events without a confirmed date are not in the feeds until a date is set. <a href="/meets/calendar/subscribe/">Subscribe by group (Google, Apple, Outlook)</a></p>
+</div>
+
+<div id="recent"></div>
+<div id="list"><p class="empty" data-status>Loading events…</p></div>
+</div>
+<style is:global>
+.nsea-cal{--teal-d:#006A5C;--coral-l:#FCE7E3;--gray-l:#9BA0A3;--soft:#FAFBFB;--chip:#fff;--bg:#fff;--mono:var(--f-mono);display:block}
+.nsea-cal .wrap{max-width:1200px;margin:0 auto;padding:16px}
+.nsea-cal h2{font:600 30px/1.15 Oswald,Inter,sans-serif;margin:4px 0 10px;text-transform:uppercase;letter-spacing:.02em;color:var(--ink)}
+.nsea-cal .note{color:var(--ink);margin:0 0 16px;font-size:14px;background:var(--coral-l);border-left:4px solid var(--coral);padding:10px 12px;border-radius:0 8px 8px 0}
+.nsea-cal .panel .note{background:none;border:0;padding:0;color:var(--gray)}
+.nsea-cal .panel{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.nsea-cal .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nsea-cal .lbl{font:700 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--gray);min-width:72px}
+.nsea-cal .fgrid{display:grid;gap:10px}
+.nsea-cal input[type=search]{width:100%}
+.nsea-cal input[type=search],.nsea-cal select{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);color:var(--ink);min-width:0}
+.nsea-cal input[type=search]{flex:1 1 220px}
+.nsea-cal .dds{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.nsea-cal .dd{position:relative}
+.nsea-cal .dd>summary,.nsea-cal #month{list-style:none;font:500 14px Inter;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:6px;height:100%;width:100%}
+.nsea-cal #month{appearance:auto;display:block}
+.nsea-cal .dd>summary::-webkit-details-marker{display:none}
+.nsea-cal .dd>summary::after{content:"";border:solid var(--gray);border-width:0 2px 2px 0;padding:3px;transform:rotate(45deg);margin:-3px 2px 0 0;flex:none}
+.nsea-cal .dd[open]>summary{border-color:var(--teal)}
+.nsea-cal .dd>summary.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.nsea-cal .dd>summary.on::after{border-color:#fff}
+.nsea-cal .dd>summary:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.nsea-cal .acal{position:relative;display:inline-block}
+.nsea-cal .acal>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.nsea-cal .acal>summary::-webkit-details-marker{display:none}
+.nsea-cal .acal>summary::after{content:"";border:solid currentColor;border-width:0 2px 2px 0;padding:3px;transform:rotate(45deg);margin:-3px 0 0 2px}
+.nsea-cal .acm{position:absolute;z-index:15;top:calc(100% + 4px);left:0;min-width:210px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(27,35,37,.2);padding:4px}
+.nsea-cal .acm a{display:block;padding:11px 12px;border-radius:8px;color:var(--ink);font:600 14px Inter;text-decoration:none;white-space:nowrap}
+.nsea-cal .acm a:hover,.nsea-cal .acm a:focus-visible{background:var(--chip);outline:none}
+.nsea-cal .req .acal{display:inline-block;vertical-align:middle}
+.nsea-cal .req .acal>summary{padding:3px 9px;font-size:13px}
+.nsea-cal .menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:min(320px,90vw);max-height:340px;overflow:auto;background:var(--chip);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(27,35,37,.16);padding:6px}
+.nsea-cal .opt{display:flex;gap:9px;align-items:center;padding:8px 8px;border-radius:6px;font-size:14px;cursor:pointer}
+.nsea-cal .opt:hover{background:var(--soft)}
+.nsea-cal .opt input{width:18px;height:18px;accent-color:var(--teal);flex:none}
+.nsea-cal .menu .done{width:100%;margin-top:6px;display:none}
+.nsea-cal .menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.nsea-cal .fchip{font:500 13px Inter;border:1px solid var(--teal);background:var(--chip);color:var(--teal-d);padding:4px 6px 4px 11px;border-radius:999px;cursor:pointer}
+.nsea-cal .fchip::after{content:" \00d7";font-weight:700}
+@media (max-width:760px){
+.nsea-cal .dds{grid-template-columns:1fr 1fr}
+.nsea-cal .dd{position:static}
+.nsea-cal .menu{position:fixed;left:10px;right:10px;bottom:10px;top:auto;width:auto;max-width:none;max-height:65vh;box-shadow:0 -4px 30px rgba(27,35,37,.35)}
+.nsea-cal .menu .done{display:block}
+.nsea-cal .opt{padding:12px 8px;font-size:16px}
+}
+.nsea-cal .fchip:focus-visible,.nsea-cal .cbtn:focus-visible,.nsea-cal summary:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.nsea-cal .cbtn{font:600 14px Inter;border:1px solid var(--teal);color:var(--teal-d);background:var(--chip);padding:7px 12px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
+.nsea-cal .cbtn.primary{background:var(--teal);color:#fff}
+.nsea-cal .cbtn:hover{filter:brightness(.95)}
+.nsea-cal label.tog{display:inline-flex;gap:6px;align-items:center;font-size:14px}
+.nsea-cal details summary{cursor:pointer;font-weight:600;font-size:14px}
+.nsea-cal .count{font:700 12px var(--mono);color:var(--teal-d);letter-spacing:.04em}
+.nsea-cal .month{font:600 22px Oswald,Inter,sans-serif;text-transform:uppercase;letter-spacing:.03em;margin:26px 0 8px;padding-bottom:4px;border-bottom:3px solid var(--teal);color:var(--teal-d)}
+.nsea-cal .ev{display:grid;grid-template-columns:78px minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.nsea-cal .date{text-align:center;border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:8px;padding:6px 4px;align-self:start;background:var(--soft)}
+.nsea-cal .date b{display:block;font:600 22px/1.1 Oswald,sans-serif;color:var(--teal-d)}
+.nsea-cal .date span{font:700 11px var(--mono);color:var(--gray);text-transform:uppercase;letter-spacing:.05em}
+.nsea-cal .date.tbd b{font-size:15px}
+.nsea-cal .date b{white-space:nowrap}
+@media (max-width:520px){
+.nsea-cal .date b{font-size:18px}
+}
+.nsea-cal .ttl{font:600 19px/1.25 Oswald,Inter,sans-serif;letter-spacing:.01em;margin:0 0 4px}
+.nsea-cal .badges{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.nsea-cal .b{font:700 11px var(--mono);letter-spacing:.03em;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--chip)}
+.nsea-cal .recent{margin:0 0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 14px;font-size:14px}
+.nsea-cal .recent summary{cursor:pointer;font:600 14px Inter;color:var(--teal-d)}
+.nsea-cal .recent ul{margin:8px 0 2px;padding-left:18px;line-height:1.7}
+.nsea-cal .cuts{margin-top:6px}
+.nsea-cal .cuts summary{cursor:pointer;font:600 13px Inter;color:var(--teal-d)}
+.nsea-cal .cutsel{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.nsea-cal .cutsel label{font:600 12px Inter;color:var(--gray)}
+.nsea-cal .cutsel select{font:14px Inter;margin-left:4px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.nsea-cal .cutwrap{overflow-x:auto;max-width:100%}
+.nsea-cal table.cut{border-collapse:collapse;font:13px var(--mono);min-width:100%}
+.nsea-cal table.cut th,.nsea-cal table.cut td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.nsea-cal table.cut thead th{font:700 11px Inter;background:var(--chip);position:sticky;top:0}
+.nsea-cal table.cut tbody th{text-align:left;font-weight:700}
+.nsea-cal table.cut2 th.ce,.nsea-cal table.cut2 td.ce{text-align:center;background:var(--chip);font:700 12px Inter;padding:5px 14px}
+.nsea-cal table.cut2 .cw{text-align:right}
+.nsea-cal table.cut2 .cm{text-align:left}
+.nsea-cal table.cut2 thead th.cs{font-weight:600;color:var(--gray)}
+.nsea-cal table.cut2{min-width:0;margin:0 auto}
+.nsea-cal .cuthead{font:700 13px Inter;margin:12px 0 4px;color:var(--teal-d)}
+.nsea-cal .cuts .cutbody{margin-top:8px}
+.nsea-cal .b.new{background:#E6F3F1;border-color:var(--teal);color:var(--teal-d)}
+.nsea-cal .b.type{color:#fff;background:var(--teal);border-color:var(--teal)}
+.nsea-cal .b.type.c-teal-dark{background:var(--teal-d);border-color:var(--teal-d)}
+.nsea-cal .b.type.c-coral{background:var(--coral);border-color:var(--coral)}
+.nsea-cal .b.type.c-gray{background:var(--gray);border-color:var(--gray)}
+.nsea-cal .b.info{background:#EEF1F3;border-color:var(--gray);color:var(--gray)}
+.nsea-cal .b.ts-ok{background:#E6F3F1;border-color:var(--teal);color:var(--teal-d)}
+.nsea-cal .b.ts-ask{background:var(--coral-l);border-color:var(--coral);color:#a32a16}
+.nsea-cal .reqs.info{border-left-color:var(--gray)}
+.nsea-cal .b.tent{background:var(--coral-l);border-color:var(--coral);color:#a32a16}
+.nsea-cal .meta{font-size:14px;color:var(--gray)}
+.nsea-cal .meta a{color:var(--teal-d);font-weight:600}
+.nsea-cal .reqs{margin-top:8px;display:grid;gap:6px;border-left:3px solid var(--teal);padding-left:10px}
+.nsea-cal .req{font-size:14px}
+.nsea-cal .req a{color:var(--teal-d);font-weight:600}
+.nsea-cal .rk{font:700 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--gray);margin-right:6px}
+.nsea-cal .req .b{display:inline-block;margin:0 4px 4px 0;white-space:nowrap}
+.nsea-cal .req .soon{background:var(--coral-l);border-color:var(--coral);color:#a32a16}
+.nsea-cal .req .done{color:var(--gray)}
+.nsea-cal .tags{font:400 12px var(--mono);color:var(--gray-l);margin-top:4px}
+.nsea-cal .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.nsea-cal .rev{background:#fff7d6;color:#5a4800;border:1px solid #e3c94b;border-radius:6px;padding:4px 8px;font-size:13px;margin-top:6px}
+.nsea-cal .empty{padding:30px;text-align:center;color:var(--gray)}
+.nsea-cal .sub select{flex:1 1 240px}
+@media (max-width:520px){
+.nsea-cal .ev{grid-template-columns:62px minmax(0,1fr);gap:10px}
+.nsea-cal .lbl{min-width:100%}
+}
+.nsea-cal .terms{font-size:13px;color:var(--gray);margin:0 0 12px}
+.nsea-cal .empty{padding:30px;text-align:center;color:var(--gray)}
+.nsea-cal .month{color:var(--teal-d)}
+.nsea-cal .ttl{color:var(--ink)}
+.nsea-cal .cbtn:hover{color:var(--teal-d)}
+.nsea-cal .cbtn.primary:hover{color:#fff}
+.nsea-cal .cbtn{line-height:1.45;text-align:center}
+</style>
+<script is:inline>
+(function () {
+const HOST = 'https://events.nseaswimteam.com/'; // the calendar's data and feeds stay here (repo nsea-events)
+const root = document.getElementById('nsea-cal');
+fetch(HOST + 'events.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((DATA) => {
+
+const $=s=>root.querySelector(s);
+const ADMIN=new URLSearchParams(location.search).has('admin');
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONFULL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const todayStr=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+const E=DATA.events;
+const S={q:'',month:'',type:new Set(),group:new Set(),loc:new Set(),tag:new Set(),req:new Set(),past:false,tbd:true};
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function mlabel(m){const [y,mo]=m.split('-');return MONFULL[+mo-1]+' '+y}
+const LAB={type:{},group:{},loc:{},tag:{},req:{}};
+function menu(el,items,key){items.forEach(([v,l])=>LAB[key][v]=l);
+  el.innerHTML=items.map(([v,l])=>v==='-'?'<hr>':`<label class="opt"><input type="checkbox" data-k="${key}" data-v="${esc(v)}"> ${esc(l)}</label>`).join('')+'<button type="button" class="cbtn done">Done</button>'}
+const types=Object.entries(DATA.typeLabels);
+menu($('#f-type'),types,'type');
+menu($('#f-group'),DATA.groups.map(g=>[g,g]),'group');
+const venues=[...new Map(E.filter(e=>e.venue).map(e=>[e.venue,e])).values()].sort((a,b)=>(b.home-a.home)||a.venueName.localeCompare(b.venueName));
+menu($('#f-loc'),[['__home','Home pool'],['__away','Away / travel'],['-',''],...venues.filter(e=>!e.home&&e.venue!=='TBD').map(e=>[e.venue,e.venue+(e.venueCity&&e.venueCity.split(',')[0]!==e.venue?' - '+e.venueCity:'')])],'loc');
+const tagCount={};E.forEach(e=>e.tags.forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+menu($('#f-req'),[['signup','Sign-up deadline'],['volunteer','Volunteers needed'],['selection','Selection process'],['standards','Qualifying standards'],['techsuit','Tech suits allowed / ask coach']],'req');
+menu($('#f-tag'),Object.keys(tagCount).sort().map(t=>[t,t+' ('+tagCount[t]+')']),'tag');
+const SUM={type:'Type',group:'Group',loc:'Where',req:'Requires',tag:'Tags'};
+function syncUI(){
+  document.querySelectorAll('.opt input').forEach(i=>i.checked=S[i.dataset.k].has(i.dataset.v));
+  let act='';
+  for(const k of ['type','group','loc','req','tag']){const n=S[k].size,s=$('#s-'+k);
+    s.textContent=SUM[k]+(n?' ('+n+')':'');s.classList.toggle('on',n>0);
+    S[k].forEach(v=>act+=`<button type="button" class="fchip" data-rm="${k}" data-v="${esc(v)}" aria-label="Remove filter ${esc(LAB[k][v]||v)}">${esc((LAB[k][v]||v).replace(/ \(\d+\)$/,''))}</button>`)}
+  if(S.month)act+=`<button type="button" class="fchip" data-rm="month" aria-label="Remove month filter">${mlabel(S.month)}</button>`;
+  $('#active').innerHTML=act;$('#active').style.display=act?'flex':'none';
+}
+const months=[...new Set(E.map(e=>e.month).filter(Boolean))].sort();
+$('#month').innerHTML='<option value="">All months</option>'+months.map(m=>`<option value="${m}">${mlabel(m)}</option>`).join('');
+$('#feed').innerHTML=DATA.feeds.map(f=>`<option value="${f.file}">${esc(f.label)} (${f.n})</option>`).join('');
+
+function fmtDate(e){
+  if(e.precision!=='day')return {a:'TBD',b:MON[+e.month.slice(5)-1]||'',cls:' tbd'};
+  const [y1,m1,d1]=e.start.split('-').map(Number),[y2,m2,d2]=e.end.split('-').map(Number);
+  if(e.start===e.end)return {a:d1,b:MON[m1-1]};
+  if(m1===m2)return {a:d1+'-'+d2,b:MON[m1-1]};
+  return {a:d1+' - '+d2,b:MON[m1-1]+'/'+MON[m2-1]};
+}
+function match(e){
+  if(!S.past&&e.precision==='day'&&e.end<todayStr)return false;
+  if(!S.past&&e.precision!=='day'&&e.month<todayStr.slice(0,7))return false;
+  if(!S.tbd&&e.precision!=='day')return false;
+  if(S.month&&e.month!==S.month&&!(e.precision==='day'&&e.start.slice(0,7)<=S.month&&e.end.slice(0,7)>=S.month))return false;
+  if(S.type.size&&!S.type.has(e.type))return false;
+  if(S.group.size&&!(e.groupsAll||e.groups.some(g=>S.group.has(g))))return false;
+  if(S.loc.size){const ok=[...S.loc].some(v=>v==='__home'?e.home:v==='__away'?(!!e.venue&&!e.home&&e.venue!=='TBD'):e.venue===v);if(!ok)return false}
+  if(S.tag.size&&![...S.tag].every(t=>e.tags.includes(t)))return false;
+  if(S.req.size&&![...S.req].every(r=>e.requires.includes(r)))return false;
+  if(S.q){const h=(e.title+' '+e.venueName+' '+e.venueCity+' '+e.venue+' '+e.tags.join(' ')+' '+e.eligibility+' '+e.description+' '+e.groups.join(' ')+' '+e.standards.map(s=>s.name).join(' ')).toLowerCase();
+    if(!S.q.toLowerCase().split(/\s+/).every(w=>h.includes(w)))return false}
+  return true;
+}
+// The calendar data still points "Check my time" at the old site; here it opens the Data Hub's Compare tab.
+function checkTime(u){try{const x=new URL(u);if(!/\/check-my-time\/?$/.test(x.pathname))return u;x.searchParams.set('tab','compare');return '/times/data-hub/'+x.search}catch(e){return u}}
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function fmtDay(s){const [y,m,d]=s.split('-').map(Number);return DOW[new Date(Date.UTC(y,m-1,d)).getUTCDay()]+' '+MON[m-1]+' '+d+', '+y}
+function daysUntil(s){const [y,m,d]=s.split('-').map(Number),[ty,tm,td]=todayStr.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(ty,tm-1,td))/864e5)}
+const TBY={SCY:DATA.times||{},LCM:DATA.timesLCM||{}},HAVE={SCY:{},LCM:{}},TIMES_HAVE={},SG=DATA.stdGroups||{};let TIMES=TBY.SCY;
+const expand=a=>a.flatMap(n=>SG[n]||[n]);
+for(const c in TBY)for(const sx in TBY[c])for(const ag in TBY[c][sx])for(const ev in TBY[c][sx][ag])for(const n in TBY[c][sx][ag][ev]){TIMES_HAVE[n]=1;HAVE[c][n]=1}
+const EVORDER=['50 FR','100 FR','200 FR','400 FR','500 FR','800 FR','1000 FR','1500 FR','1650 FR','50 BK','100 BK','200 BK','50 BR','100 BR','200 BR','50 FL','100 FL','200 FL','100 IM','200 IM','400 IM'];
+const AGS=['10&U','11-12','13-14','15-16','17-18','Open'];
+// age-group label from a standard's own name ("US Open 18&U" -> "18 & Under"); null when the standard has none (NC Senior)
+const stdAgeLabel=n=>{const m=/(\d+)\s*&\s*([UO])\b/i.exec(n);return m?m[1]+(m[2].toUpperCase()==='U'?' & Under':' & Over'):null};
+const agLabel=a=>a==='10&U'?'10 & Under':a;
+const hasTime=(sx,ag,n)=>{const D=(TIMES[sx]||{})[ag]||{};return EVORDER.some(v=>D[v]&&D[v][n])};
+// one section per age group the meet actually has; a lone unlabeled section means the meet has no age groups
+function cutSections(names){
+  const secs=[];
+  for(const n of names){
+    const ags=AGS.filter(a=>hasTime('W',a,n)||hasTime('M',a,n));
+    if(!ags.length)continue;
+    const lbl=stdAgeLabel(n);
+    const targets=(lbl||ags.includes('Open'))?[[lbl||'',ags.includes('Open')?'Open':ags[ags.length-1],lbl?(/Over/.test(lbl)?1:2):0]]:ags.map(a=>[agLabel(a),a,3+AGS.indexOf(a)]);
+    for(const [label,ag,ord] of targets){let s=secs.find(x=>x.label===label);if(!s)secs.push(s={label,ord,cols:[]});s.cols.push({n,ag})}}
+  // a bare standard (e.g. "US Open") beside a labeled sibling ("US Open 18&U") is the other age group
+  const bare=secs.find(x=>!x.label),under=secs.find(x=>/Under/.test(x.label)&&x.ord===2),over=secs.find(x=>/Over/.test(x.label));
+  if(bare&&under&&!over){bare.label='19 & Over';bare.ord=1}else if(bare&&over&&!under){bare.label='18 & Under';bare.ord=2}
+  return secs.sort((x,y)=>x.ord-y.ord)}
+function cutTable(sec){
+  const evs=EVORDER.filter(v=>sec.cols.some(c=>['W','M'].some(sx=>{const D=((TIMES[sx]||{})[c.ag]||{})[v];return D&&D[c.n]}))),k=sec.cols.length;
+  const cell=(sx,c,v)=>{const D=((TIMES[sx]||{})[c.ag]||{})[v];return D&&D[c.n]?esc(D[c.n]):'&ndash;'};
+  const multi=k>1;
+  const head=`<tr><th class="cw" colspan="${k}">Women</th><th class="ce"${multi?' rowspan="2"':''}>Event</th><th class="cm" colspan="${k}">Men</th></tr>`+(multi?`<tr>${sec.cols.map(c=>`<th class="cw cs">${esc(c.n)}</th>`).join('')}${sec.cols.map(c=>`<th class="cm cs">${esc(c.n)}</th>`).join('')}</tr>`:'');
+  const body=evs.map(v=>`<tr>${sec.cols.map(c=>`<td class="cw">${cell('W',c,v)}</td>`).join('')}<th class="ce">${esc(v)}</th>${sec.cols.map(c=>`<td class="cm">${cell('M',c,v)}</td>`).join('')}</tr>`).join('');
+  return (sec.label?`<h4 class="cuthead">${esc(sec.label)}</h4>`:'')+`<div class="cutwrap"><table class="cut cut2"><thead>${head}</thead><tbody>${body}</tbody></table></div>`}
+function cutHTML(id,sel,crs){
+  const e=E.find(x=>x.id===id),all=expand(e.standards.map(x=>x.name));
+  // course: the meet's own course first; offer the other course when the meet publishes cuts for both (SCY swims count against an LCM meet's SCY cuts)
+  const own=e.course||'SCY',other=own==='LCM'?'SCY':'LCM',SC=DATA.singleCourse||[];
+  const okIn=c=>n=>HAVE[c][n]&&(c===own||!SC.includes(n));
+  const courses=[own,other].filter(c=>all.some(okIn(c)));
+  const course=courses.includes(crs)?crs:(courses[0]||own);TIMES=TBY[course];
+  const names=all.filter(okIn(course));
+  const cpick=courses.length>1?`<label>Course <select data-cut="course">${courses.map(c=>`<option value="${c}"${c===course?' selected':''}>${c==='LCM'?'Long course (LCM)':'Short course (SCY)'}</option>`).join('')}</select></label>`:'';
+  const secs=cutSections(names);
+  if(!secs.length)return '<p class="meta">No cut times on file. See the meet standards link.</p>';
+  // age groupings present (more than one table): offer a picker, with Show all as the default
+  const labels=secs.map(x=>x.label);
+  const pick=labels.includes(sel)?sel:'all';
+  const picker=(secs.length>1||cpick)?`<div class="cutsel">${cpick}${secs.length>1?`<label>Age group <select data-cut="ag"><option value="all"${pick==='all'?' selected':''}>Show all</option>${labels.map(l=>`<option value="${esc(l)}"${pick===l?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`:''}</div>`:'';
+  return picker+secs.filter(x=>pick==='all'||x.label===pick).map(cutTable).join('')+`<p class="meta">${course==='LCM'?'Long course meters':'Short course yards'}. Times at or under the cut qualify. Standards can change; confirm in the meet info.</p>`}
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.cuts')&&d.open)d.querySelector('.cutbody').innerHTML=cutHTML(d.dataset.id,d.dataset.sel,d.dataset.course)},true);
+document.addEventListener('change',ev=>{const t=ev.target.closest&&ev.target.closest('select[data-cut]');if(!t)return;const d=t.closest('details.cuts');if(t.dataset.cut==='course')d.dataset.course=t.value;else d.dataset.sel=t.value;d.querySelector('.cutbody').innerHTML=cutHTML(d.dataset.id,d.dataset.sel,d.dataset.course)});
+const isCaptyn=u=>{try{return /(^|\.)captyn\.com$/i.test(new URL(u).hostname)}catch(x){return false}};
+function icsData(q){
+  const dt=q.get('dates')||'',[a,b]=dt.split('/'),e=x=>String(x||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//NSEA Swim//Events//EN','BEGIN:VEVENT','UID:'+a+'-'+(q.get('text')||'').replace(/[^a-z0-9]+/gi,'-').slice(0,40)+'@nseaswimteam.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),'DTSTART;VALUE=DATE:'+a,'DTEND;VALUE=DATE:'+(b||a),'SUMMARY:'+e(q.get('text')),'TRANSP:TRANSPARENT'];
+  if((q.get('details')||'').trim())L.push('DESCRIPTION:'+e(q.get('details').trim()));if(q.get('location'))L.push('LOCATION:'+e(q.get('location')));
+  L.push('END:VEVENT','END:VCALENDAR');return 'data:text/calendar;charset=utf-8,'+encodeURIComponent(L.join('\r\n')+'\r\n')}
+function addCal(gurl,label){
+  if(!gurl)return '';let q;try{q=new URL(gurl).searchParams}catch(x){return ''}
+  const fn=(q.get('text')||'event').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,50)||'event';
+  return `<details class="acal"><summary class="cbtn">${esc(label)}</summary><div class="acm"><a href="${gurl}" target="_blank" rel="noopener">Google Calendar</a><a href="${icsData(q)}" download="${esc(fn)}.ics">Apple / Outlook (.ics file)</a></div></details>`}
+function techRow(e){const T=e.tech;if(!T)return '';
+  const chips=(l,cls)=>l.map(g=>`<span class="b${cls}">${g==='All'?'All groups':esc(g)}</span>`).join('');
+  return `<div class="req"><span class="rk">Tech suits</span>${T.allowed.length?`<span class="meta">Allowed:</span> ${chips(T.allowed,' ts-ok')} `:''}${T.ask.length?`<span class="meta">Ask your coach:</span> ${chips(T.ask,' ts-ask')}`:''}${(()=>{if(T.allowed[0]==='All'||T.ask[0]==='All')return '';const left=(e.groupsAll?DATA.groups:e.groups).filter(g=>!T.allowed.includes(g)&&!T.ask.includes(g));return left.length?`<div class="meta" style="margin-top:2px">No tech suits: ${esc(left.join(', '))}.</div>`:''})()}</div>`}
+function reqs(e){
+  if(e.infoOnly)return `<div class="reqs info"><div class="req"><span class="rk">For information</span>NSEA is not entering swimmers in this event. It is listed so families know it is happening.</div></div>`;
+  let h='';
+  if(e.signupDeadline){const n=daysUntil(e.signupDeadline);
+    const flag=n<0?'<span class="b">Closed</span>':n===0?'<span class="b soon">Due today</span>':n<=7?`<span class="b soon">${n} day${n>1?'s':''} left</span>`:'';
+    h+=`<div class="req"><span class="rk">Sign up by</span><b${n<0?' class="done"':''}>${esc(fmtDay(e.signupDeadline))}</b> ${flag} ${e.signupLink?`<a href="${esc(e.signupLink)}" target="_blank" rel="noopener">${isCaptyn(e.signupLink)?'Enter in Captyn':'Sign up'}</a>`:'<span class="meta">(link coming)</span>'}${e.signupAddToGoogle&&n>=0?` &middot; ${addCal(e.signupAddToGoogle,'Add deadline to calendar')}`:''}</div>
+    ${e.signupLink&&isCaptyn(e.signupLink)&&e.type==='meet'?`<div class="req"><span class="rk">In Captyn</span>Entries, billing and the meet packet${e.infoStatus==='waiting'?' <span class="meta">(packet not posted yet)</span>':''}.</div>`:''}`}
+  if(e.volunteerDeadline||e.volunteerLink){const n=e.volunteerDeadline?daysUntil(e.volunteerDeadline):null;
+    const flag=n==null?'':n<0?'<span class="b">Closed</span>':n===0?'<span class="b soon">Due today</span>':n<=7?`<span class="b soon">${n} day${n>1?'s':''} left</span>`:'';
+    h+=`<div class="req"><span class="rk">Volunteer${e.volunteerDeadline?' by':''}</span>${e.volunteerDeadline?`<b${n<0?' class="done"':''}>${esc(fmtDay(e.volunteerDeadline))}</b> ${flag} `:''}${e.volunteerLink&&(n==null||n>=0)?`<a href="${esc(e.volunteerLink)}" target="_blank" rel="noopener">Volunteer sign-up</a>`:(e.volunteerLink?'':'<span class="meta">(link coming)</span>')}${e.volunteerAddToGoogle&&n>=0?` &middot; ${addCal(e.volunteerAddToGoogle,'Add deadline to calendar')}`:''}</div>`}
+  if(e.hasSelection)h+=`<div class="req"><span class="rk">Selection process</span>${e.selectionNotes?esc(e.selectionNotes)+' ':''}${e.selectionLink?`<a href="${esc(e.selectionLink)}" target="_blank" rel="noopener">How selection works</a>`:'<span class="meta">(details coming)</span>'}</div>`;
+  if(e.hasStandards){const has=expand(e.standards.map(x=>x.name)).some(n=>TIMES_HAVE[n]);
+    h+=`<div class="req"><span class="rk">Qualifying standards</span>${e.standards.map(s=>`<span class="b">${esc(s.name)}${s.bonus?' (bonus)':''}</span>`).join('')}${e.standards.length?'':'<span class="meta">see meet info</span> '}${e.toolUrl?`<a href="${esc(checkTime(e.toolUrl))}">Check my time</a>`:''}${e.standardsLink?`${e.toolUrl?' &middot; ':''}<a href="${esc(e.standardsLink)}" target="_blank" rel="noopener">Meet standards</a>`:''}
+    ${e.qualBasis==='since'&&e.qualStart?`<div class="meta" style="margin-top:4px">Times count since <b>${esc(fmtDay(e.qualStart))}</b>${e.qualEnd?`; team entry deadline <b>${esc(fmtDay(e.qualEnd))}</b>`:''}.</div>`:e.qualBasis==='best'?`<div class="meta" style="margin-top:4px">Your best recorded time counts${e.qualEnd?` (team entry deadline <b>${esc(fmtDay(e.qualEnd))}</b>)`:''}.</div>`:''}
+    ${has?`<details class="cuts" data-id="${esc(e.id)}"><summary>Show cut times</summary><div class="cutbody"></div></details>`:''}</div>`}
+  h+=techRow(e);
+  return h?`<div class="reqs">${h}</div>`:''}
+function card(e){
+  const d=fmtDate(e);
+  const grp=e.groupsAll?'All groups':e.groups.join(' / ');
+  const loc=e.venue&&e.venue!=='TBD'?`<div class="meta">${esc(e.venueName)}${e.venueCity?', '+esc(e.venueCity):''}${e.mapGoogle?` &middot; <a href="${e.mapGoogle}" target="_blank" rel="noopener">Google Maps</a> &middot; <a href="${e.mapApple}" target="_blank" rel="noopener">Apple Maps</a>`:''}</div>`
+    :(e.venue==='TBD'?'<div class="meta">Location TBD</div>':'');
+  return `<article class="ev"><div class="date${d.cls||''}"><b>${esc(d.a)}</b><span>${esc(d.b)}</span></div><div>
+  <h3 class="ttl">${esc(e.title)}</h3>
+  <div class="badges"><span class="b type c-${e.typeColor||'teal'}">${esc(e.typeLabel)}</span>${e.infoOnly?'<span class="b info" title="NSEA is not entering swimmers">Info only</span>':''}${e.tech&&e.tech.allowed.length?'<span class="b ts-ok" title="'+esc(e.techText)+'">Tech suits</span>':''}${e.change?`<span class="b new" title="${esc((e.change==='new'?'Added ':'Updated ')+e.changedOn+(e.changedWhat&&e.changedWhat.length?': '+e.changedWhat.join(', '):''))}">${e.change==='new'?'New':'Updated'}</span>`:''}${e.status==='Tentative'?'<span class="b tent">Tentative</span>':''}${e.infoStatus==='waiting'?'<span class="b tent" title="Waiting on the host for the meet info">Details pending</span>':''}${e.precision!=='day'?'<span class="b tent">Date TBD</span>':''}<span class="b">${esc(grp)}</span>${e.eligibility?`<span class="b">${esc(e.eligibility)}</span>`:''}</div>
+  ${loc}${e.description?`<div class="meta">${esc(e.description)}</div>`:''}
+  ${reqs(e)}
+  ${e.tags.length?`<div class="tags">${e.tags.map(t=>'#'+esc(t)).join(' ')}</div>`:''}
+  <div class="acts">${addCal(e.addToGoogle,'Add to calendar')}${e.link?`<a class="cbtn" href="${esc(e.link)}" target="_blank" rel="noopener">Details</a>`:''}</div>
+  ${ADMIN&&e.needsReview?`<div class="rev"><b>Review:</b> ${esc(e.reviewNote)}</div>`:''}
+  </div></article>`;
+}
+function recentBlock(){
+  const r=(DATA.recent||[]);if(!r.length)return '';
+  const fd=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||'');return m?new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString('en-US',{month:'short',day:'numeric'}):''};
+  return `<details class="recent"><summary>Recent changes (${r.length})</summary><ul>${r.slice(0,10).map(c=>`<li><b>${esc(c.title)}</b> &mdash; ${c.kind==='new'?'added':c.kind==='removed'?'removed':'updated'+(c.what.length?' ('+esc(c.what.join(', '))+')':'')} <span class="meta">${fd(c.on)}</span></li>`).join('')}${r.length>10?`<li class="meta">+ ${r.length-10} more</li>`:''}</ul></details>`}
+$('#recent').innerHTML=recentBlock();
+function render(){
+  const f=E.filter(match);
+  $('#count').textContent=f.length+' of '+E.length+' events';
+  if(!f.length){$('#list').innerHTML='<div class="empty">No events match these filters.</div>';return}
+  let out='',cur='';
+  for(const e of f){if(e.month!==cur){cur=e.month;out+=`<h3 class="month">${mlabel(cur)}</h3>`}out+=card(e)}
+  $('#list').innerHTML=out;
+  syncUI();
+  saveHash();
+}
+function saveHash(){
+  const p=new URLSearchParams();
+  if(S.q)p.set('q',S.q);if(S.month)p.set('m',S.month);
+  for(const k of ['type','group','loc','req','tag'])if(S[k].size)p.set(k,[...S[k]].join(','));
+  if(S.past)p.set('past','1');if(!S.tbd)p.set('tbd','0');
+  try{history.replaceState(null,'',(p.toString()?'#'+p:location.pathname+location.search))}catch(e){}
+}
+function loadHash(){
+  const p=new URLSearchParams(location.hash.slice(1));
+  S.q=p.get('q')||'';S.month=p.get('m')||'';
+  for(const k of ['type','group','loc','req','tag'])S[k]=new Set((p.get(k)||'').split(',').filter(Boolean));
+  S.past=p.get('past')==='1';S.tbd=p.get('tbd')!=='0';
+  $('#q').value=S.q;$('#month').value=S.month;$('#past').checked=S.past;$('#tbd').checked=S.tbd;
+}
+document.addEventListener('change',ev=>{const i=ev.target.closest('.opt input');if(!i)return;
+  const s=S[i.dataset.k],v=i.dataset.v;
+  if(i.dataset.k==='loc'&&(v==='__home'||v==='__away'))s.delete(v==='__home'?'__away':'__home');
+  i.checked?s.add(v):s.delete(v);render()});
+document.addEventListener('click',ev=>{
+  const rm=ev.target.closest('[data-rm]');
+  if(rm){if(rm.dataset.rm==='month'){S.month='';$('#month').value=''}else S[rm.dataset.rm].delete(rm.dataset.v);render();return}
+  if(ev.target.closest('.menu .done')){ev.target.closest('details').open=false;return}
+  const d=ev.target.closest('details.dd,details.acal');
+  document.querySelectorAll('details.dd[open],details.acal[open]').forEach(x=>{if(x!==d)x.open=false})});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')document.querySelectorAll('details.dd[open],details.acal[open]').forEach(x=>{x.open=false;x.querySelector('summary').focus()})});
+$('#q').addEventListener('input',e=>{S.q=e.target.value.trim();render()});
+$('#month').addEventListener('change',e=>{S.month=e.target.value;render()});
+$('#past').addEventListener('change',e=>{S.past=e.target.checked;render()});
+$('#tbd').addEventListener('change',e=>{S.tbd=e.target.checked;render()});
+$('#clear').addEventListener('click',()=>{S.q='';S.month='';S.past=false;S.tbd=true;for(const k of ['type','group','loc','req','tag'])S[k].clear();$('#q').value='';$('#month').value='';$('#past').checked=false;$('#tbd').checked=true;render()});
+
+function feedUrl(){return HOST+'feeds/'+$('#feed').value}
+function updSub(){const u=feedUrl();$('#gsub').href='https://calendar.google.com/calendar/r?cid='+encodeURIComponent(u.replace(/^https?:/,'webcal:'))}
+$('#feed').addEventListener('change',updSub);
+$('#copy').addEventListener('click',async()=>{const b=$('#copy');try{await navigator.clipboard.writeText(feedUrl());b.textContent='Copied'}catch(e){window.prompt('Copy this link',feedUrl())}setTimeout(()=>b.textContent='Copy feed link',1500)});
+const icsEsc=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+const ymd=s=>s.replace(/-/g,'');
+function nextDay(s){const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)}
+$('#dl').addEventListener('click',()=>{
+  const evs=E.filter(match).filter(e=>e.precision==='day');
+  const st=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//NSEA Swim//Filtered export//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:NSEA Swim (filtered)'];
+  evs.forEach(e=>{L.push('BEGIN:VEVENT','UID:'+e.id+'@nseaswimteam.com','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+ymd(e.start),'DTEND;VALUE=DATE:'+ymd(nextDay(e.end)),'SUMMARY:'+icsEsc(e.title),'STATUS:'+(e.status==='Tentative'?'TENTATIVE':'CONFIRMED'),'TRANSP:TRANSPARENT');
+    if(e.location)L.push('LOCATION:'+icsEsc(e.location));
+    L.push('DESCRIPTION:'+icsEsc([e.infoOnly&&'For information only: NSEA is not entering swimmers.',e.eligibility&&'Eligibility: '+e.eligibility,e.techText,e.description].filter(Boolean).join('\n')),'END:VEVENT')});
+  L.push('END:VCALENDAR');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join('\r\n')+'\r\n'],{type:'text/calendar'}));a.download='nsea-swim-filtered.ics';document.body.appendChild(a);a.click();a.remove();
+});
+loadHash();updSub();render();
+}).catch((e) => {
+  console.error('calendar', e);
+  root.querySelector('[data-status]').textContent = 'We couldn’t load the team calendar just now. Please try again in a few minutes.';
+});
+})();
+</script>

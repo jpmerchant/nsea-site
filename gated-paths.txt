@@ -14,6 +14,7 @@
 /families/how-to/session-opt-out/*
 /families/newsletter/current/*
 /families/newsletter/archive/*
+/families/newsletter/issues/2026-12-31/*
 /families/newsletter/issues/2026-12-24/*
 /families/newsletter/issues/2026-12-18/*
 /families/newsletter/issues/2026-12-11/*
@@ -30,6 +31,8 @@
 /families/team-store/group-equipment/*
 /families/team-store/tech-suit-guide/*
 /families/carpool/*
+/meets/calendar/*
+/meets/calendar/subscribe/*
 /meets/guide/*
 /meets/prelims-finals/*
 /meets/uniform/*

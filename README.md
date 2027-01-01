@@ -85,6 +85,11 @@ A subdomain is optional. Use the free `workers.dev` address Cloudflare assigns w
 5. **Leave `events.nseaswimteam.com` where it is.** Families subscribe to its calendar feeds; moving it would silently break their calendars.
 6. Apex domain (`nseaswimteam.com`): a bare domain needs Cloudflare DNS. Either move the nameservers to Cloudflare at go-live or keep `www` as the canonical address.
 
+**Calendar of Events.** `/meets/calendar/`, its subscribe page and the home page's deadlines box are pages of this site
+(`EventsCalendar.astro`, `CalendarSubscribe.astro`, `Deadlines.astro`). They read `events.nseaswimteam.com/events.json` in
+the browser; the data, the editor's target and the `.ics` feeds stay in `nsea-events`. The old BUILD site still frames
+that repo's own pages, so a change to the calendar's look has to be made in both until go-live.
+
 **Gated pages** are the `gated: true` pages in `src/data/site.mjs` (also listed in `gated-paths.txt`). The site's own family sign-in covers them (see "Family accounts and the members area" below), not Cloudflare Access.
 
 ### Editing the roster from the console
