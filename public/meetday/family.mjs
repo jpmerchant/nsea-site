@@ -3,6 +3,7 @@
 // Keeps the last copy on the phone so it opens with no signal, and checks for changes every 25 seconds.
 import { ladder } from './standards.mjs';
 import { dayWrap, dayOver, evShort } from './daywrap.mjs';
+import { cardsFor, sheetHtml } from './cards.mjs';
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -110,6 +111,7 @@ function render() {
   if (r.v === 'team') return renderTeam(V, r.a);
   if (r.v === 'info') return renderInfo(V);
   if (r.v === 'standards' && V.standards) return renderStandards(V);
+  if (r.v === 'cards' && V.swimmers.length) return renderCards(V, r.a);
   return renderToday(V, r.a);
 }
 function tabs(r) {
@@ -237,6 +239,7 @@ function renderToday(V, dayArg) {
     <p class="small muted" style="margin:2px 0 0">${esc((V.swimmers.length ? V.swimmers : V.mates || []).map((s) => s.name).join(' · '))}${guest() ? '' : ' · ' + followLine(V)}${V.standards ? ' · <a class="small" href="#/standards">Time standards ›</a>' : ''}</p></div>
     ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ds.map((d) => `<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d === day}">${esc(dayShort(d))}${d === todayIso() ? ' · today' : ''}</button>`).join('')}</div>` : ''}
     ${nextHtml}
+    ${V.swimmers.length && todayIso() <= V.meet.end ? '<p style="margin:0 0 10px"><a class="btn sm" href="#/cards">Print index cards</a></p>' : ''}
     ${wrapped ? recap(V, day) : ''}
     ${todayIso() <= V.meet.end ? beforeCard(V, day) : ''}
     ${wallCard(V)}
@@ -315,6 +318,18 @@ function recapText(V, day) {
     L.push(`${many(V) ? s.name.split(' ')[0] + ': ' : ''}${evName(s.title)} ${fmt(s.result.time)}${s.dEntry != null ? ` (${sgn(s.dEntry)})` : ''}${s.best ? ' best time' : ''}${s.cuts.length ? ' · new ' + s.cuts.map((c) => c.text || c.label).join(', ') : ''}${s.result.official ? '' : ' (unofficial)'}`);
   }
   return L.join('\n');
+}
+
+// Index cards for the deck: the whole meet or one day, printed from here.
+function renderCards(V, dayArg) {
+  const ds = meetDays(V), day = ds.includes(dayArg) ? dayArg : null;
+  const cards = cardsFor(V, day);
+  app.innerHTML = `<div class="no-print"><div class="hello"><p class="kicker">${esc(V.meet.short)}</p><h1>Index cards</h1>
+    <p class="small muted" style="margin:2px 0 0">One card for each swimmer and session, four to a page. Print, then cut along the dashed lines. A heat or lane that isn’t posted yet prints blank to write in.</p></div>
+    ${ds.length > 1 ? `<div class="chips" style="margin-bottom:10px">${[null, ...ds].map((d) => `<button class="chip" data-act="cards" data-d="${d || ''}" aria-pressed="${d === day}">${d ? esc(dayShort(d)) : 'Whole meet'}</button>`).join('')}</div>` : ''}
+    ${cards.length ? `<div class="btns" style="margin-bottom:6px"><button class="btn solid" data-act="print">Print ${cards.length} card${cards.length > 1 ? 's' : ''}</button></div>
+    <p class="small muted">Nothing happens? Open your Meet Day link in Safari or Chrome instead of the Home Screen app.</p>` : '<div class="card"><p class="muted">No swims to print.</p></div>'}</div>
+    <div style="--ic-zoom:${Math.min(1, (app.clientWidth - 24) / 460).toFixed(3)}">${sheetHtml(cards)}</div>`;
 }
 
 function renderMeet(V) {
@@ -442,6 +457,8 @@ document.addEventListener('click', async (ev) => {
   const a = t.dataset.act;
   try {
     if (a === 'day') { go('#/today/' + t.dataset.d); return; }
+    if (a === 'cards') { go('#/cards/' + t.dataset.d); return; }
+    if (a === 'print') { window.print(); return; }
     if (a === 'sess') { go('#/team/' + t.dataset.s); return; }
     if (a === 'meet') { S.meetId = t.dataset.id; store.set('meet', S.meetId); S.view = store.get('view:' + S.meetId); render(); refresh(); return; }
     if (a === 'feedback') {
