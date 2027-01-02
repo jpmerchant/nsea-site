@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#008675">
+<title>NSEA Meet Manager: entries and seeding</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand">NSEA <span>Meet Manager</span></span>
+  <span class="tag">Entries and seeding · trial</span>
+  <a class="state" href="./">Time Drops shadow screen</a>
+</header>
+<main>
+  <section class="card">
+    <div class="row">
+      <label class="btn solid">Load entry and event files<input id="files" type="file" multiple accept=".hy3,.hyv,.zip" hidden></label>
+      <label class="btn">Compare with Meet Manager<input id="program" type="file" accept=".htm,.html" hidden></label>
+      <label>Lanes <select id="lanes"><option>4</option><option selected>5</option><option>6</option><option>8</option><option>10</option></select></label>
+      <button class="btn ghost" id="redraw" type="button">Redraw ties and NT</button>
+      <button class="btn ghost" id="reset" type="button">Clear</button>
+    </div>
+    <p class="note" id="note" role="status" hidden></p>
+    <p class="muted" id="meet">Choose Captyn’s entry file (.hy3) and the meet’s event file (.hyv, or the Meet Events zip). The files stay in this browser.</p>
+  </section>
+  <section id="compare" hidden></section>
+  <section class="card" id="setup" hidden></section>
+  <section id="heats"></section>
+</main>
+<script type="module" src="seed.mjs"></script>
+</body>
+</html>
